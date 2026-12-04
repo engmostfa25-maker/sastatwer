@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="A new Flutter project.">
+
+  <!--
+    Uncomment the tag below to lay the app out underneath the parts of the
+    screen that the device obstructs, such as a display cutout, the rounded
+    corners of the screen, or a home indicator.
+
+    Without it, the browser keeps the app clear of them, and `SafeArea` and
+    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
+    screen, and it is up to the app to keep its own content out of the way,
+    which is what `SafeArea` is for.
+  -->
+  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="tatweer_flutter_app">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>tatweer_flutter_app</title>
+  <link rel="manifest" href="manifest.json">
+  <script>
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(regs) {
+          for (var r of regs) r.unregister();
+        });
+      }
+      if ('caches' in window) {
+        caches.keys().then(function(names) {
+          for (var n of names) caches.delete(n);
+        });
+      }
+    }
+
+    // ========================================================
+    // TATWEER AI LIVE VOICE ENGINE (Arabic Speech & Synthesis)
+    // ========================================================
+    window._activeSpeechRec = null;
+
+    window.startWebSpeechRecognition = function(onResult, onEnd, onError) {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        if (onError) onError('المتصفح لا يدعم التعرف الصوتي المباشر');
+        return;
+      }
+      if (window._activeSpeechRec) {
+        try { window._activeSpeechRec.abort(); } catch(_) {}
+      }
+      try {
+        const rec = new SpeechRec();
+        rec.lang = 'ar-EG';
+        rec.continuous = false;
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+
+        rec.onresult = function(event) {
+          if (event.results && event.results[0] && event.results[0][0]) {
+            const text = event.results[0][0].transcript;
+            console.log('[AI Voice Coach] Recognized:', text);
+            if (onResult) onResult(text);
+          }
+        };
+
+        rec.onerror = function(e) {
+          console.warn('[AI Voice Coach] Rec error:', e.error);
+          if (onError) onError(e.error || 'خطأ في الميكروفون');
+        };
+
+        rec.onend = function() {
+          window._activeSpeechRec = null;
+          if (onEnd) onEnd();
+        };
+
+        window._activeSpeechRec = rec;
+        rec.start();
+        console.log('[AI Voice Coach] Listening started automatically');
+      } catch(err) {
+        console.warn('[AI Voice Coach] Start error:', err);
+        if (onError) onError(err.message || 'تعذر تشغيل المايك');
+      }
+    };
+
+    window.stopWebSpeechRecognition = function() {
+      if (window._activeSpeechRec) {
+        try { window._activeSpeechRec.stop(); } catch(_) {}
+        window._activeSpeechRec = null;
+      }
+    };
+
+    window.speakArabicTTS = function(text, onComplete) {
+      if (!('speechSynthesis' in window)) {
+        if (onComplete) onComplete();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      // Clean special characters for speech
+      const clean = text.replace(/[*#_~`]/g, '').trim();
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.lang = 'ar-SA';
+      utterance.rate = 1.05;
+      utterance.pitch = 0.95; // Confident, energetic, masculine coach timbre
+
+      // Prioritize natural neural male/energetic Arabic voice
+      const voices = window.speechSynthesis.getVoices();
+      const preferredVoice = voices.find(v => v.lang.startsWith('ar') && (v.name.includes('Neural') || v.name.includes('Shakir') || v.name.includes('Maged') || v.name.includes('Tarik') || v.name.includes('Hamed') || v.name.includes('Male')))
+        || voices.find(v => v.lang.startsWith('ar-EG'))
+        || voices.find(v => v.lang.startsWith('ar'));
+      if (preferredVoice) utterance.voice = preferredVoice;
+
+      let called = false;
+      const done = function() {
+        if (!called) {
+          called = true;
+          if (onComplete) onComplete();
+        }
+      };
+
+      utterance.onend = done;
+      utterance.onerror = done;
+
+      // Fallback timeout in case onend is dropped
+      const words = clean.split(' ').length;
+      setTimeout(done, Math.max(3000, words * 380));
+
+      window.speechSynthesis.speak(utterance);
+      console.log('[AI Voice Coach] Speaking aloud:', clean);
+    };
+
+    window.stopArabicTTS = function() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      if (window._activeAudioPlayer) {
+        try { window._activeAudioPlayer.pause(); } catch(_) {}
+        window._activeAudioPlayer = null;
+      }
+    };
+
+    window.playAudioUrl = function(url, onComplete) {
+      if (window._activeAudioPlayer) {
+        try { window._activeAudioPlayer.pause(); } catch(_) {}
+        window._activeAudioPlayer = null;
+      }
+      try {
+        const audio = new Audio(url);
+        window._activeAudioPlayer = audio;
+        let done = false;
+        const finish = function() {
+          if (!done) {
+            done = true;
+            if (onComplete) onComplete();
+          }
+        };
+        audio.onended = finish;
+        audio.onerror = function(err) {
+          console.warn('[WebAudio] Playback failed, fallback:', err);
+          finish();
+        };
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(function(err) {
+            console.warn('[WebAudio] Autoplay error, fallback:', err);
+            finish();
+          });
+        }
+      } catch(e) {
+        if (onComplete) onComplete();
+      }
+    };
+  </script>
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

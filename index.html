@@ -1,0 +1,2147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Tatweer SAS - نظام إدارة الصالات الرياضية والنوادي الذكي</title>
+  <meta name="description" content="Tatweer SAS - النظام السحابي المتكامل لإدارة الصالات الرياضية، بوابات الدخول الذكية، والاشتراكات المالية">
+  
+  <!-- PWA & Mobile App Meta -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="تطوير">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+
+  <!-- Dynamic Bilingual Mobile App Name (تطوير vs Tatweer) -->
+  <script>
+    (function () {
+      try {
+        var userLang = (navigator.language || navigator.userLanguage || 'ar').toLowerCase();
+        var isArabic = userLang.startsWith('ar');
+        var appTitle = isArabic ? 'تطوير' : 'Tatweer';
+        
+        var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+        if (appleTitle) appleTitle.content = appTitle;
+        
+        var manifestTag = document.querySelector('link[rel="manifest"]');
+        if (manifestTag) {
+          manifestTag.href = isArabic ? '/manifest-ar.json' : '/manifest-en.json';
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Mobile App Standalone Guard: Launch directly into Login -->
+  <script>
+    (function () {
+      try {
+        var isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+                           window.navigator.standalone === true ||
+                           document.referrer.includes('android-app://') ||
+                           new URLSearchParams(window.location.search).get('source') === 'pwa';
+        if (isStandalone) {
+          window.location.replace('/login.html');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Google Fonts: Cairo for Arabic, Plus Jakarta Sans for English -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef3ff',
+              100: '#dce5ff',
+              200: '#bfd1ff',
+              300: '#94b3ff',
+              400: '#608bff',
+              500: '#335eff',
+              600: '#0245ec', // Electric Royal Blue
+              700: '#0036c4',
+              800: '#052d9c',
+              900: '#0a297b',
+              950: '#06174a',
+            },
+            lime: {
+              DEFAULT: '#c9f900',
+              accent: '#c9f900',
+            },
+            palette: {
+              lavender: '#b69fff',
+              honey: '#fdbc58',
+              sky: '#a6ccff',
+              pink: '#fa84e8',
+              charcoal: '#0d0f1b',
+              sage: '#557877',
+              rose: '#ccb1a6',
+            }
+          },
+          fontFamily: {
+            ar: ['Cairo', 'sans-serif'],
+            en: ['"Plus Jakarta Sans"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Native App Experience: Disable Pinch & Double-Tap Zoom -->
+  <script>
+    (function() {
+      // 1. Prevent iOS gesture zoom
+      document.addEventListener('gesturestart', function(e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener('gesturechange', function(e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener('gestureend', function(e) { e.preventDefault(); }, { passive: false });
+
+      // 2. Prevent multi-finger pinch zoom
+      document.addEventListener('touchstart', function(e) {
+        if (e.touches && e.touches.length > 1) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      // 3. Prevent double-tap to zoom
+      var lastTouchEnd = 0;
+      document.addEventListener('touchend', function(e) {
+        var now = Date.now();
+        if (now - lastTouchEnd <= 300) {
+          // Only prevent default if not clicking an input, button or link
+          var target = e.target;
+          var isInteractive = target && (target.tagName === 'INPUT' || target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.closest('button') || target.closest('a'));
+          if (!isInteractive) {
+            e.preventDefault();
+          }
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+    })();
+  </script>
+
+</head>
+<body class="font-ar bg-[#fbfbfe] text-slate-800 selection:bg-brand-500 selection:text-white antialiased overflow-x-hidden">
+
+  <!-- Ambient Glow Background (Soft & Clean) -->
+  <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+    <div class="absolute -top-32 right-1/4 w-[500px] h-[500px] bg-[#0245ec]/5 rounded-full blur-[140px]"></div>
+    <div class="absolute top-1/3 left-10 w-[450px] h-[450px] bg-[#b69fff]/10 rounded-full blur-[140px]"></div>
+    <div class="absolute bottom-10 right-10 w-[450px] h-[450px] bg-emerald-500/5 rounded-full blur-[140px]"></div>
+  </div>
+
+  <!-- Header / Navigation -->
+  <header class="sticky top-0 z-50 backdrop-blur-xl bg-white/90 border-b border-slate-200/80 shadow-xs transition-all duration-300" id="main-header">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-20 sm:h-24 flex items-center justify-between gap-2 w-full">
+      
+      <!-- Logo -->
+      <a href="#" class="flex items-center gap-2 sm:gap-3 group shrink-0">
+        <img src="/logo_header.png" alt="Tatweer SAS" class="h-12 sm:h-16 w-auto object-contain rounded-lg" />
+      </a>
+
+      <!-- Desktop & Laptop Navigation Menu (Hidden) -->
+      <!--
+      <nav class="hidden lg:flex items-center gap-3 xl:gap-5 shrink-0">
+        <a href="#features" class="text-xs xl:text-sm font-semibold text-slate-600 hover:text-[#0245ec] transition-colors py-1" data-i18n="navFeatures">وحدات النظام</a>
+        <a href="#payment-gateway" class="text-xs xl:text-sm font-bold text-slate-900 hover:text-[#0245ec] transition-all py-1 flex items-center gap-2 px-2.5 py-1 rounded-xl bg-blue-50/90 border border-blue-200/80 text-blue-900 shadow-2xs">
+          <div class="flex items-center -space-x-1.5 space-x-reverse shrink-0">
+            <img src="/images/payments/paymob.svg" alt="Paymob" class="h-3.5 w-3.5 rounded-full border border-white object-cover bg-white" />
+            <img src="/images/payments/fawry.svg" alt="Fawry" class="h-3.5 w-3.5 rounded-full border border-white object-cover bg-white" />
+          </div>
+          <span>بوابات الدفع (Payment Gateway)</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        </a>
+        <a href="#pillars" class="text-xs xl:text-sm font-semibold text-slate-600 hover:text-[#0245ec] transition-colors py-1" data-i18n="navPillars">المحاور الرئيسية</a>
+        <a href="#calculator" class="text-xs xl:text-sm font-semibold text-slate-600 hover:text-[#0245ec] transition-colors py-1" data-i18n="navCalculator">حاسبة الأرباح</a>
+        <a href="#pricing" class="text-xs xl:text-sm font-semibold text-slate-600 hover:text-[#0245ec] transition-colors py-1" data-i18n="navPricing">خطط الاشتراكات</a>
+        <a href="#faq" class="text-xs xl:text-sm font-semibold text-slate-600 hover:text-[#0245ec] transition-colors py-1" data-i18n="navFaq">الأسئلة الشائعة</a>
+      </nav>
+      -->
+
+      <!-- Right Action Controls (Adaptive for all viewports) -->
+      <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        <!-- Language Switcher Button (EN - AR) -->
+        <button id="lang-toggle-btn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition-all cursor-pointer shadow-2xs" title="Switch Language / تغيير اللغة (EN - AR)">
+          <i data-lucide="globe" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+          <span id="lang-label" class="font-mono text-xs font-bold tracking-wider"><span class="text-[#0245ec] font-extrabold">AR</span><span class="text-slate-300 mx-1">-</span><span class="text-slate-400">EN</span></span>
+        </button>
+
+        <!-- Direct Login Portal Button -->
+        <a href="/login.html" class="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition-all shadow-2xs">
+          <i data-lucide="log-in" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+          <span data-i18n="navLogin">تسجيل الدخول</span>
+        </a>
+
+        <!-- CTA Button (Visible on tablets and desktops) -->
+        <a href="#pricing" class="hidden sm:inline-flex items-center justify-center px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#0245ec] text-white shadow-md shadow-[#0245ec]/25 hover:bg-[#0034b8] hover:shadow-lg hover:shadow-[#0245ec]/35 hover:scale-[1.02] active:scale-[0.98] transition-all" data-i18n="btnGetStarted">
+          طلب نسخة تجريبية
+        </a>
+
+        <!-- Tablet & Mobile Menu Toggle Button (Visible on < 1024px) -->
+        <button id="mobile-menu-btn" class="lg:hidden p-1.5 sm:p-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0245ec]/30" aria-label="Toggle menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Mobile & Tablet Dropdown Drawer (Smooth, full-width, touch-optimized) -->
+    <div id="mobile-menu" class="hidden lg:hidden px-5 pt-4 pb-6 bg-white/95 border-b border-slate-200 backdrop-blur-2xl shadow-xl transition-all">
+      <div class="flex flex-col gap-2.5 max-w-md mx-auto">
+        <a href="#features" class="mobile-nav-link text-slate-700 hover:text-[#0245ec] py-1.5 px-3 rounded-lg hover:bg-slate-50 font-semibold text-sm transition-colors" data-i18n="navFeatures">وحدات النظام</a>
+        
+        <!-- Explicit Payment Gateway Mobile Nav Link with Mini Logos -->
+        <a href="#payment-gateway" class="mobile-nav-link text-blue-900 bg-blue-50/80 border border-blue-200/80 hover:bg-blue-100 py-2 px-3 rounded-xl font-bold text-sm transition-all flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <div class="flex items-center -space-x-1.5 space-x-reverse shrink-0">
+              <img src="/images/payments/paymob.svg" alt="Paymob" class="h-4 w-4 rounded-full border border-white object-cover bg-white" />
+              <img src="/images/payments/fawry.svg" alt="Fawry" class="h-4 w-4 rounded-full border border-white object-cover bg-white" />
+            </div>
+            <span>بوابات الدفع الإلكتروني (Payment Gateway)</span>
+          </span>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-600 text-white">معتمد</span>
+        </a>
+
+        <a href="#mobile-apps" class="mobile-nav-link text-slate-700 hover:text-[#0245ec] py-1.5 px-3 rounded-lg hover:bg-slate-50 font-semibold text-sm transition-colors flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-4 h-4 text-[#0245ec]"></i>
+          <span>تطبيقات iOS و Android</span>
+        </a>
+        <a href="#pillars" class="mobile-nav-link text-slate-700 hover:text-[#0245ec] py-1.5 px-3 rounded-lg hover:bg-slate-50 font-semibold text-sm transition-colors" data-i18n="navPillars">المحاور الرئيسية</a>
+        <a href="#calculator" class="mobile-nav-link text-slate-700 hover:text-[#0245ec] py-1.5 px-3 rounded-lg hover:bg-slate-50 font-semibold text-sm transition-colors" data-i18n="navCalculator">حاسبة الأرباح</a>
+        <a href="#pricing" class="mobile-nav-link text-slate-700 hover:text-[#0245ec] py-1.5 px-3 rounded-lg hover:bg-slate-50 font-semibold text-sm transition-colors" data-i18n="navPricing">خطط الاشتراكات</a>
+        <a href="#testimonials" class="mobile-nav-link text-slate-700 hover:text-[#0245ec] py-1.5 px-3 rounded-lg hover:bg-slate-50 font-semibold text-sm transition-colors" data-i18n="navReviews">قصص النجاح</a>
+        <a href="#faq" class="mobile-nav-link text-slate-700 hover:text-[#0245ec] py-1.5 px-3 rounded-lg hover:bg-slate-50 font-semibold text-sm transition-colors" data-i18n="navFaq">الأسئلة الشائعة</a>
+        
+        <div class="pt-2 border-t border-slate-100 mt-1 flex flex-col gap-2">
+          <button onclick="document.getElementById('lang-toggle-btn').click()" class="w-full flex items-center justify-between py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs">
+            <span class="flex items-center gap-2"><i data-lucide="globe" class="w-4 h-4 text-[#0245ec]"></i> <span data-i18n="mobileSwitchLang">تغيير اللغة (EN - AR)</span></span>
+            <span class="text-[#0245ec] font-mono font-black" id="mobile-lang-tag">EN - AR</span>
+          </button>
+          <a href="#pricing" class="mobile-nav-link w-full flex items-center justify-center py-3 rounded-xl font-bold bg-[#0245ec] text-white shadow-md shadow-[#0245ec]/25 text-sm" data-i18n="btnGetStarted">
+            طلب نسخة تجريبية
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="relative pt-10 pb-16 sm:pt-16 sm:pb-24 lg:pt-20 lg:pb-32 overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-4xl mx-auto w-full px-1 sm:px-0">
+          <!-- Announcement Pill: Mobile Apps Alert (Fully mobile wrap compliant) -->
+          <a href="#mobile-apps" class="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl sm:rounded-full border border-blue-200 bg-white/95 text-slate-800 text-[11px] sm:text-sm font-bold mb-5 sm:mb-6 shadow-xs hover:border-[#0245ec] hover:shadow-md hover:shadow-[#0245ec]/10 transition-all group cursor-pointer text-center mx-auto leading-normal">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-[#0245ec] text-white shrink-0">
+              <i data-lucide="smartphone" class="w-3 h-3"></i>
+              <span data-i18n="heroNewBadge">جديد</span>
+            </span>
+            <span class="text-slate-700 font-semibold text-[11px] sm:text-sm" data-i18n="heroPillText">تطبيق Tatweer SAS متوفر الآن على iOS و Android</span>
+            <span class="inline-flex items-center text-[#0245ec] text-[11px] sm:text-xs font-bold group-hover:-translate-x-1 transition-transform shrink-0">
+              <span data-i18n="heroExploreApps">استكشف التطبيقات</span> <i data-lucide="arrow-left" class="w-3.5 h-3.5 mr-1 rtl:inline-block ltr:hidden"></i><i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1 rtl:hidden ltr:inline-block"></i>
+            </span>
+          </a>
+
+          <!-- Main Title (Fluid Responsive Typography with Natural Line Breaks) -->
+          <h1 class="text-2xl sm:text-4xl md:text-5xl lg:text-[50px] font-extrabold leading-snug sm:leading-tight md:leading-normal text-slate-900 mb-5 sm:mb-6">
+            <span class="block" data-i18n="heroTitlePart1">أدر صالتك الرياضية بذكاء واحترافية</span>
+            <span class="text-[#0245ec] block mt-1.5 sm:mt-2.5" data-i18n="heroTitleHighlight">من الاشتراكات حتى بوابات الدخول</span>
+          </h1>
+
+          <!-- Subtitle -->
+          <p class="text-sm sm:text-base md:text-lg text-slate-600 max-w-2xl mx-auto mb-8 sm:mb-10 leading-relaxed font-normal px-2 sm:px-0" data-i18n="heroSubtitle">
+            نظام تشغيلي متكامل يجمع إدارة الأعضاء، والتحكم الذكي ببوابات الدخول، وجدولة المدربين والحصص، ونقاط البيع (POS)، والتقارير المالية لزيادة أرباح ناديك.
+          </p>
+
+          <!-- Action Buttons (Responsive stacking on mobile, side-by-side on tablet/desktop) -->
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mb-10 sm:mb-14 max-w-md sm:max-w-none mx-auto w-full px-2">
+            <a href="#pricing" class="w-full sm:w-auto px-6 sm:px-8 py-3.5 rounded-xl text-sm sm:text-base font-bold bg-[#0245ec] text-white shadow-lg shadow-[#0245ec]/25 hover:bg-[#0034b8] hover:shadow-xl hover:shadow-[#0245ec]/35 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 group">
+              <span data-i18n="heroPrimaryCta">ابدأ تجربة مجانية (14 يوم)</span>
+              <i data-lucide="arrow-left" class="w-4 h-4 sm:w-5 sm:h-5 group-hover:-translate-x-1 transition-transform rtl:inline-block ltr:hidden"></i>
+              <i data-lucide="arrow-right" class="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform rtl:hidden ltr:inline-block"></i>
+            </a>
+            
+            <a href="#demo-modal" id="open-demo-btn" class="w-full sm:w-auto px-6 sm:px-7 py-3.5 rounded-xl text-sm sm:text-base font-bold border-2 border-slate-200 bg-white hover:border-[#0245ec] hover:text-[#0245ec] text-slate-700 shadow-xs flex items-center justify-center gap-2.5 transition-all">
+              <i data-lucide="play-circle" class="w-5 h-5 text-[#0245ec] shrink-0"></i>
+              <span data-i18n="heroSecondaryCta">مشاهدة عرض توضيحي (Demo)</span>
+            </a>
+          </div>
+
+          <!-- Trust Badges (Crisp, High-Contrast, Adaptive Wrap) -->
+          <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs sm:text-sm text-slate-600 font-semibold w-full max-w-full">
+            <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-100/70 sm:bg-transparent px-2.5 py-1.5 sm:p-0 rounded-lg text-[11px] sm:text-xs">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0"></i>
+              <span data-i18n="trustNoCredit">ربط فوري مع بوابات Turnstile و RFID</span>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-100/70 sm:bg-transparent px-2.5 py-1.5 sm:p-0 rounded-lg text-[11px] sm:text-xs">
+              <i data-lucide="receipt" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0"></i>
+              <span data-i18n="trustInstantSetup">فواتير إلكترونية وضريبية معتمدة</span>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-100/70 sm:bg-transparent px-2.5 py-1.5 sm:p-0 rounded-lg text-[11px] sm:text-xs">
+              <i data-lucide="smartphone" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0"></i>
+              <span data-i18n="trustSocCompliant">تطبيقات مخصصة للمشتركين والمدربين</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Hero Dashboard Mockup (Gym Operations & Live Gates) -->
+        <div class="mt-8 sm:mt-14 relative mx-auto max-w-5xl rounded-2xl sm:rounded-3xl border border-slate-200/90 bg-white p-2.5 sm:p-5 shadow-2xl shadow-slate-200/60 backdrop-blur-xl w-full max-w-full overflow-hidden">
+          <!-- Window Controls Bar (Mobile-safe layout) -->
+          <div class="flex items-center justify-between pb-3 mb-3 sm:mb-4 border-b border-slate-100 px-2 sm:px-3 gap-2">
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-rose-400 inline-block"></span>
+              <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400 inline-block"></span>
+              <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-emerald-400 inline-block"></span>
+            </div>
+            <div class="hidden sm:flex items-center gap-2 text-xs font-mono text-slate-500 bg-slate-50 px-3 py-1 rounded-md border border-slate-200 truncate">
+              <i data-lucide="lock" class="w-3 h-3 text-emerald-600 shrink-0"></i>
+              <span class="truncate">app.tatweersas.com/gym/main-branch</span>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-emerald-600 font-bold shrink-0">
+              <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span data-i18n="liveEngineActive">بوابات الدخول متصلة ونشطة</span>
+            </div>
+          </div>
+
+          <!-- Inside Dashboard Content Grid (Adaptive cols) -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 p-1 sm:p-2">
+            
+            <!-- Metric Card 1 (Lavender touch - Live Capacity) -->
+            <div class="rounded-2xl border border-slate-100 bg-[#f8f9ff] p-3.5 sm:p-4 relative overflow-hidden">
+              <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                <span class="text-xs font-bold text-slate-500" data-i18n="cardMetric1Title">الأعضاء داخل الصالة الآن</span>
+                <span class="text-xs text-emerald-600 font-bold flex items-center gap-0.5"><span data-i18n="metricCapacity">سعة 68%</span> <i data-lucide="activity" class="w-3 h-3"></i></span>
+              </div>
+              <div class="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 mb-2" data-i18n="metricMembersCount">85 مشترك</div>
+              <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                <div class="bg-gradient-to-r from-[#0245ec] to-[#b69fff] h-full w-[68%] rounded-full"></div>
+              </div>
+            </div>
+
+            <!-- Metric Card 2 (Warm Honey touch - Daily Sales) -->
+            <div class="rounded-2xl border border-slate-100 bg-[#fffdf8] p-3.5 sm:p-4 relative overflow-hidden">
+              <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                <span class="text-xs font-bold text-slate-500" data-i18n="cardMetric2Title">مبيعات الاشتراكات والـ POS اليوم</span>
+                <span class="text-xs text-emerald-600 font-bold flex items-center gap-0.5">+18.5% <i data-lucide="trending-up" class="w-3 h-3"></i></span>
+              </div>
+              <div class="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 mb-2" data-i18n="cardMetric2Val">14,850 ج.م</div>
+              <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                <div class="bg-gradient-to-r from-[#fdbc58] to-amber-500 h-full w-[84%] rounded-full"></div>
+              </div>
+            </div>
+
+            <!-- Metric Card 3 (Sky Blue touch - PT Sessions) -->
+            <div class="rounded-2xl border border-slate-100 bg-[#f6faff] p-3.5 sm:p-4 relative overflow-hidden">
+              <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                <span class="text-xs font-bold text-slate-500" data-i18n="cardMetric3Title">جلسات التدريب الشخصي (PT)</span>
+                <span class="text-xs text-[#0245ec] font-bold" data-i18n="metricScheduled">42 مجدولة</span>
+              </div>
+              <div class="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 mb-2" data-i18n="metricDone">36 منجزة</div>
+              <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                <div class="bg-gradient-to-r from-[#a6ccff] to-[#0245ec] h-full w-[86%] rounded-full"></div>
+              </div>
+            </div>
+
+            <!-- Chart Simulation Panel: Peak Hours & Foot Traffic -->
+            <div class="md:col-span-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:p-5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                  <h4 class="text-xs sm:text-sm font-bold text-slate-900" data-i18n="chartTitle">مراقبة الكثافة وساعات الذروة (Peak Hours)</h4>
+                  <p class="text-[11px] sm:text-xs text-slate-500" data-i18n="chartSubtitle">توزيع حضور الأعضاء المباشر على مدار اليوم لتجنب التكدس</p>
+                </div>
+                <div class="flex gap-2 text-xs shrink-0 self-start sm:self-auto">
+                  <span class="px-2.5 py-1 rounded bg-[#0245ec]/10 text-[#0245ec] font-bold" data-i18n="metricToday">اليوم</span>
+                  <span class="px-2.5 py-1 rounded bg-slate-200 text-slate-600 font-medium" data-i18n="chartManualLabel">سعة الأمس</span>
+                </div>
+              </div>
+
+              <!-- Visual CSS Bar Simulation (Responsive, safe gap & fonts) -->
+              <div class="h-40 sm:h-44 flex items-end gap-1.5 sm:gap-3 pt-6 px-1 sm:px-2 justify-between">
+                <div class="flex flex-col items-center gap-2 flex-1 group">
+                  <div class="w-full flex items-end justify-center gap-1 sm:gap-1.5 h-28 sm:h-32">
+                    <div class="w-1/2 bg-slate-200 rounded-t h-[20%]"></div>
+                    <div class="w-1/2 bg-gradient-to-t from-[#0245ec] to-[#608bff] rounded-t h-[35%] group-hover:brightness-110 transition-all"></div>
+                  </div>
+                  <span class="text-[9px] sm:text-[11px] text-slate-500 font-mono text-center whitespace-nowrap chart-time-label">06:00 ص</span>
+                </div>
+
+                <div class="flex flex-col items-center gap-2 flex-1 group">
+                  <div class="w-full flex items-end justify-center gap-1 sm:gap-1.5 h-28 sm:h-32">
+                    <div class="w-1/2 bg-slate-200 rounded-t h-[45%]"></div>
+                    <div class="w-1/2 bg-gradient-to-t from-[#0245ec] to-[#608bff] rounded-t h-[55%] group-hover:brightness-110 transition-all"></div>
+                  </div>
+                  <span class="text-[9px] sm:text-[11px] text-slate-500 font-mono text-center whitespace-nowrap chart-time-label">10:00 ص</span>
+                </div>
+
+                <div class="flex flex-col items-center gap-2 flex-1 group">
+                  <div class="w-full flex items-end justify-center gap-1 sm:gap-1.5 h-28 sm:h-32">
+                    <div class="w-1/2 bg-slate-200 rounded-t h-[35%]"></div>
+                    <div class="w-1/2 bg-gradient-to-t from-[#0245ec] to-[#608bff] rounded-t h-[45%] group-hover:brightness-110 transition-all"></div>
+                  </div>
+                  <span class="text-[9px] sm:text-[11px] text-slate-500 font-mono text-center whitespace-nowrap chart-time-label">02:00 م</span>
+                </div>
+
+                <div class="flex flex-col items-center gap-2 flex-1 group">
+                  <div class="w-full flex items-end justify-center gap-1 sm:gap-1.5 h-28 sm:h-32">
+                    <div class="w-1/2 bg-slate-200 rounded-t h-[75%]"></div>
+                    <div class="w-1/2 bg-gradient-to-t from-[#0245ec] to-[#608bff] rounded-t h-[95%] group-hover:brightness-110 transition-all"></div>
+                  </div>
+                  <span class="text-[9px] sm:text-[11px] text-slate-500 font-mono text-center whitespace-nowrap chart-time-label">06:00 م</span>
+                </div>
+
+                <div class="flex flex-col items-center gap-2 flex-1 group">
+                  <div class="w-full flex items-end justify-center gap-1 sm:gap-1.5 h-28 sm:h-32">
+                    <div class="w-1/2 bg-slate-200 rounded-t h-[60%]"></div>
+                    <div class="w-1/2 bg-gradient-to-t from-[#b69fff] to-[#0245ec] rounded-t h-[80%] group-hover:brightness-110 transition-all"></div>
+                  </div>
+                  <span class="text-[9px] sm:text-[11px] text-slate-500 font-mono text-center whitespace-nowrap chart-time-label">09:00 م</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Event Feed Simulator (Access Control Stream) -->
+            <div class="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700" data-i18n="feedTitle">سجل بوابات الدخول اللحظي</h4>
+                  <span class="text-[10px] text-[#0245ec] font-black font-mono" data-i18n="feedNow">مباشر</span>
+                </div>
+                
+                <div class="space-y-3" id="live-feed-list">
+                  <div class="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-xs flex items-start gap-2.5">
+                    <div class="w-6 h-6 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                      <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="text-xs">
+                      <p class="font-bold text-slate-800" data-i18n="feed1Text">أحمد الشمري (عضو VIP) - دخول عبر QR Code</p>
+                      <span class="text-[10px] text-slate-400" data-i18n="feedTime1">قبل 12 ثانية • بوابة 01</span>
+                    </div>
+                  </div>
+
+                  <div class="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-xs flex items-start gap-2.5">
+                    <div class="w-6 h-6 rounded-md bg-[#0245ec]/10 text-[#0245ec] flex items-center justify-center shrink-0 mt-0.5">
+                      <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="text-xs">
+                      <p class="font-bold text-slate-800" data-i18n="feed2Text">سارة العلي - تجديد باقة اللياقة (6 أشهر)</p>
+                      <span class="text-[10px] text-slate-400" data-i18n="feedTime2">قبل دقيقة واحدة • إلكتروني</span>
+                    </div>
+                  </div>
+
+                  <div class="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-xs flex items-start gap-2.5">
+                    <div class="w-6 h-6 rounded-md bg-purple-100 text-purple-700 flex items-center justify-center shrink-0 mt-0.5">
+                      <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="text-xs">
+                      <p class="font-bold text-slate-800" data-i18n="feed3Text">قاعة CrossFit - اكتملت السعة (25/25 متدرب)</p>
+                      <span class="text-[10px] text-slate-400" data-i18n="feedTime3">قبل 4 دقائق • كابتن يوسف</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
+                <span data-i18n="feedStatusLabel">حالة البوابات الإلكترونية</span>
+                <span class="text-emerald-600 font-bold" data-i18n="feedStatusVal">100% متصلة وسريعة</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- The 3 Pillars Section (المحاور الثلاثة الرئيسية للنظام) -->
+    <section id="pillars" class="py-16 border-y border-slate-200 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto mb-12">
+          <span class="text-xs uppercase font-extrabold tracking-widest text-[#0245ec] bg-[#0245ec]/10 px-3 py-1 rounded-full mb-3 inline-block" data-i18n="pillarsBadge">الهيكلية الشاملة</span>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900" data-i18n="pillarsTitle">ثلاثة محاور متكاملة تقود نجاح صالتك</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <!-- Pillar 1 -->
+          <div class="p-6 rounded-3xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-[#0245ec]/50 hover:shadow-lg transition-all">
+            <div class="w-12 h-12 rounded-2xl bg-[#0245ec] text-white flex items-center justify-center mb-4 shadow-md shadow-[#0245ec]/25">
+              <i data-lucide="sliders" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2" data-i18n="pillar1Title">1. العمليات التشغيلية واليومية</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              <span data-i18n="pillar1Desc">إدارة حركة الدخول عبر البوابات الإلكترونية، مراقبة الكثافة وساعات الذروة، وتنظيم جدول استخدام القاعات والمعدات الرياضية بدون فوضى.</span>
+            </p>
+          </div>
+
+          <!-- Pillar 2 -->
+          <div class="p-6 rounded-3xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-[#fdbc58]/80 hover:shadow-lg transition-all">
+            <div class="w-12 h-12 rounded-2xl bg-[#fdbc58] text-white flex items-center justify-center mb-4 shadow-md shadow-[#fdbc58]/30">
+              <i data-lucide="credit-card" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2" data-i18n="pillar2Title">2. الإدارة المالية والاشتراكات</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              <span data-i18n="pillar2Desc">باقات اشتراكات مرنة، سياسات التجميد (Freeze)، الفوترة الإلكترونية والضريبية، نقطة بيع POS للمكملات، وتتبع المصروفات وصيانة الأصول.</span>
+            </p>
+          </div>
+
+          <!-- Pillar 3 -->
+          <div class="p-6 rounded-3xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-[#b69fff] hover:shadow-lg transition-all">
+            <div class="w-12 h-12 rounded-2xl bg-[#b69fff] text-white flex items-center justify-center mb-4 shadow-md shadow-[#b69fff]/30">
+              <i data-lucide="heart-pulse" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2" data-i18n="pillar3Title">3. تجربة المشترك والمدرب</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              <span data-i18n="pillar3Desc">تطبيق موبايل ذكي لحجز حصص CrossFit واليوغا، قياسات InBody وتطور الأوزان، متابعة الحصص الشخصية (PT)، ونظام عمولات عادل للمدربين.</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trusted By Logos Section -->
+    <section class="py-12 border-b border-slate-200 bg-[#fcfcff]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <p class="text-xs uppercase tracking-widest text-slate-400 font-bold mb-8" data-i18n="trustedByTitle">تثق بنا أكثر من 450 صالة رياضية ومركز لياقة بدنية رائد</p>
+        <div class="flex flex-wrap items-center justify-center gap-8 sm:gap-14 opacity-75 grayscale hover:grayscale-0 transition-all duration-300">
+          <div class="flex items-center gap-2 font-bold text-lg text-slate-700"><i data-lucide="dumbbell" class="w-5 h-5 text-[#0245ec]"></i> Titan Gym</div>
+          <div class="flex items-center gap-2 font-bold text-lg text-slate-700"><i data-lucide="activity" class="w-5 h-5 text-purple-600"></i> Pulse Fitness</div>
+          <div class="flex items-center gap-2 font-bold text-lg text-slate-700"><i data-lucide="flame" class="w-5 h-5 text-amber-500"></i> IronFit Clubs</div>
+          <div class="flex items-center gap-2 font-bold text-lg text-slate-700"><i data-lucide="trophy" class="w-5 h-5 text-emerald-600"></i> Arena CrossFit</div>
+          <div class="flex items-center gap-2 font-bold text-lg text-slate-700"><i data-lucide="award" class="w-5 h-5 text-cyan-600"></i> Oxygen Sports</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section (The 5 Functional Modules + Mobile App) -->
+    <section id="features" class="py-24 relative">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-16">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0245ec]/10 text-[#0245ec] text-xs font-bold uppercase tracking-wider mb-3" data-i18n="featuresSectionBadge">
+            وحدات النظام المتكاملة
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mb-4" data-i18n="featuresSectionTitle">
+            كل ما تحتاجه لإدارة ناديك الرياضي بكفاءة واحترافية
+          </h2>
+          <p class="text-slate-600 text-base sm:text-lg" data-i18n="featuresSectionSubtitle">
+            صُممت خصيصاً لتغطية دورة حياة المشترك، وضبط العمليات اليومية، وتعظيم الإيرادات المالية.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          
+          <!-- Module 1: Member Management (Lavender) -->
+          <div class="p-8 rounded-3xl border border-slate-200 bg-white hover:border-[#b69fff] hover:shadow-xl hover:shadow-[#b69fff]/10 transition-all duration-300 group">
+            <div class="w-12 h-12 rounded-2xl bg-[#b69fff] text-white flex items-center justify-center mb-6 shadow-md shadow-[#b69fff]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="user-check" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900 mb-3" data-i18n="f1Title">إدارة المشتركين والملفات الصحية</h3>
+            <p class="text-slate-600 text-sm leading-relaxed" data-i18n="f1Desc">
+              تسجيل فوري، بيانات الطوارئ، قياسات InBody وتطور الأوزان، وإدارة مرنة لخطط وتجميد الاشتراكات (Freeze).
+            </p>
+          </div>
+
+          <!-- Module 2: Access Control (Warm Honey) -->
+          <div class="p-8 rounded-3xl border border-slate-200 bg-white hover:border-[#fdbc58] hover:shadow-xl hover:shadow-[#fdbc58]/10 transition-all duration-300 group">
+            <div class="w-12 h-12 rounded-2xl bg-[#fdbc58] text-white flex items-center justify-center mb-6 shadow-md shadow-[#fdbc58]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="scan-face" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900 mb-3" data-i18n="f2Title">التحكم الذكي ببوابات الدخول (Access Control)</h3>
+            <p class="text-slate-600 text-sm leading-relaxed" data-i18n="f2Desc">
+              دعم مسح QR Code عبر التطبيق، بصمة الوجه/اليد، وبطاقات RFID مع التحقق التلقائي لمنع الدخول غير المصرح به.
+            </p>
+          </div>
+
+          <!-- Module 3: Scheduling & PT (Electric Blue) -->
+          <div class="p-8 rounded-3xl border border-slate-200 bg-white hover:border-[#0245ec] hover:shadow-xl hover:shadow-[#0245ec]/10 transition-all duration-300 group">
+            <div class="w-12 h-12 rounded-2xl bg-[#0245ec] text-white flex items-center justify-center mb-6 shadow-md shadow-[#0245ec]/25 group-hover:scale-110 transition-transform">
+              <i data-lucide="calendar-days" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900 mb-3" data-i18n="f3Title">جدولة الحصص والمدربين (Scheduling & PT)</h3>
+            <p class="text-slate-600 text-sm leading-relaxed" data-i18n="f3Desc">
+              حجز حصص التدريب الجماعي (CrossFit, Spinning, Yoga)، قوائم الانتظار، تتبع جلسات PT، وحساب عمولات المدربين.
+            </p>
+          </div>
+
+          <!-- Module 4: POS & Billing (Bubblegum Pink) -->
+          <div class="p-8 rounded-3xl border border-slate-200 bg-white hover:border-[#fa84e8] hover:shadow-xl hover:shadow-[#fa84e8]/10 transition-all duration-300 group">
+            <div class="w-12 h-12 rounded-2xl bg-[#fa84e8] text-white flex items-center justify-center mb-6 shadow-md shadow-[#fa84e8]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="shopping-cart" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900 mb-3" data-i18n="f4Title">نقطة البيع والفواتير (POS & Billing)</h3>
+            <p class="text-slate-600 text-sm leading-relaxed" data-i18n="f4Desc">
+              إدارة متجر المكملات والبار، فواتير ضريبية إلكترونية، تعدد وسائل الدفع (نقدي، بطاقات، أقساط)، ومتابعة المصروفات.
+            </p>
+          </div>
+
+          <!-- Module 5: Analytics & Retention (Neon Lime Accent) -->
+          <div class="p-8 rounded-3xl border border-slate-200 bg-white hover:border-[#c9f900] hover:shadow-xl hover:shadow-[#c9f900]/10 transition-all duration-300 group">
+            <div class="w-12 h-12 rounded-2xl bg-[#c9f900] text-slate-950 flex items-center justify-center mb-6 shadow-md shadow-[#c9f900]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="line-chart" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900 mb-3" data-i18n="f5Title">التقارير والمؤشرات الحيوية (Analytics)</h3>
+            <p class="text-slate-600 text-sm leading-relaxed" data-i18n="f5Desc">
+              معدلات الاحتفاظ بالأعضاء (Retention Rate)، تتبع تسرب المشتركين (Churn)، ساعات الذروة، وصافي الأرباح التفصيلي.
+            </p>
+          </div>
+
+          <!-- Module 6: Member & Coach Mobile App -->
+          <div class="p-8 rounded-3xl border border-slate-200 bg-white hover:border-[#0245ec] hover:shadow-xl hover:shadow-[#0245ec]/10 transition-all duration-300 group">
+            <div class="w-12 h-12 rounded-2xl bg-[#0245ec] text-white flex items-center justify-center mb-6 shadow-md shadow-[#0245ec]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="smartphone" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900 mb-3" data-i18n="f6Title">تطبيق متطور للمشترك والمدرب</h3>
+            <p class="text-slate-600 text-sm leading-relaxed" data-i18n="f6Desc">
+              تطبيق جوال متكامل يتيح للمشتركين الدخول بالباركود، حجز الحصص، ومتابعة الحمية والتمارين مع مدربهم الشخصي.
+            </p>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- DEDICATED MOBILE APPS SHOWCASE (iOS & Android) -->
+    <!-- ======================================================== -->
+    <section id="mobile-apps" class="py-20 sm:py-24 bg-gradient-to-b from-white via-blue-50/40 to-white border-t border-slate-200/80 relative overflow-hidden">
+      <!-- Glow ambient backdrop -->
+      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#0245ec]/5 rounded-full blur-[140px] pointer-events-none"></div>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+        
+        <!-- Section Header -->
+        <div class="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
+          <!-- Centered App Icon Brand Badge -->
+          <div class="flex justify-center mb-6">
+            <div class="relative w-20 h-20 sm:w-24 sm:h-24">
+              <div class="absolute -inset-1.5 bg-gradient-to-tr from-[#0245ec] to-blue-400 rounded-3xl blur-md opacity-30"></div>
+              <img src="/app-icon.png" alt="Tatweer SAS Mobile App Icon" class="relative w-full h-full rounded-2xl sm:rounded-3xl shadow-xl border-2 border-white object-cover" />
+              <div class="absolute -bottom-1 -right-1 bg-emerald-500 text-white p-1 rounded-full border-2 border-white shadow-xs flex items-center justify-center">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+          </div>
+
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-100/80 text-[#0245ec] text-xs font-bold uppercase tracking-wider mb-4 border border-blue-200/60 shadow-xs">
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+            <span data-i18n="appsBadge">تطبيقات الموبايل المعتمدة • Native iOS & Android</span>
+          </div>
+          <h2 class="text-2xl sm:text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-snug sm:leading-tight mb-3">
+            <span data-i18n="appsMainTitle1">نظامك الرياضي بالكامل</span> <br class="hidden sm:inline">
+            <span class="text-[#0245ec]" data-i18n="appsMainTitle2">في جيب المشترك والمدير 24/7</span>
+          </h2>
+          <p class="text-slate-600 text-xs sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto px-2">
+            <span data-i18n="appsSubtitle">تطبيقات جوال سريعة وسلسة مصممة لأجهزة iPhone و Android مع دعم البصمة، بوابات الدخول الذكية QR، وتتبع التمارين والمدفوعات اللحظية.</span>
+          </p>
+
+          <!-- Official App Store & Google Play Badges Row -->
+          <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 w-full max-w-full px-2">
+            
+            <!-- Google Play Official Badge -->
+            <a href="/downloads/TatweerGym-App.apk" download="TatweerGym-App.apk" onclick="handleApkDownload(event, 'TatweerGym-App.apk', 'Google Play')" dir="ltr" class="group relative flex items-center justify-center sm:justify-start gap-3.5 px-5 py-3 rounded-2xl bg-[#0a0d14] hover:bg-[#121826] text-white shadow-xl shadow-slate-900/10 border border-slate-700/80 hover:border-emerald-500/70 hover:shadow-2xl hover:shadow-emerald-500/20 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer text-left no-underline select-none w-full sm:w-auto">
+              <div class="w-8 h-8 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6 shrink-0 group-hover:scale-110 transition-transform duration-300" viewBox="0 0 512 512">
+                  <path fill="#00c3ff" d="M38.5 25.4c-4.9 5.3-7.8 13.5-7.8 24.3v412.6c0 10.8 2.9 19 7.8 24.3l1.3 1.3 231.1-231.1v-5.4L39.8 24.1l-1.3 1.3z"/>
+                  <path fill="#00e676" d="M348.1 342.7l-77.2-77.2v-5.4l77.2-77.2 1.7 1 91.4 51.9c26.1 14.8 26.1 39.1 0 54l-91.4 51.9-1.7 1z"/>
+                  <path fill="#ff334c" d="M349.8 341.7l-78.9-78.9L38.5 487.6c8.6 9.1 22.8 10.2 38.8 1.2l272.5-147.1z"/>
+                  <path fill="#ffba00" d="M349.8 170.3L77.3 23.2C61.3 14.1 47.1 15.3 38.5 24.4l232.4 224.8 78.9-78.9z"/>
+                </svg>
+              </div>
+              <div class="flex flex-col">
+                <span class="text-[10px] text-slate-400 font-medium leading-none font-sans uppercase tracking-wider">GET IT ON</span>
+                <span class="text-base sm:text-lg font-bold text-white tracking-tight leading-none mt-1 font-sans">Google Play</span>
+              </div>
+              <span class="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-300 bg-emerald-400/10 px-2 py-0.5 rounded-full ml-1 border border-emerald-400/20">
+                ★ 4.8
+              </span>
+            </a>
+
+            <!-- Apple App Store Official Badge -->
+            <a href="/downloads/TatweerGym-Member.apk" download="TatweerGym-Member.apk" onclick="handleApkDownload(event, 'TatweerGym-Member.apk', 'App Store')" dir="ltr" class="group relative flex items-center justify-center sm:justify-start gap-3.5 px-5 py-3 rounded-2xl bg-[#0a0d14] hover:bg-[#121826] text-white shadow-xl shadow-slate-900/10 border border-slate-700/80 hover:border-[#0245ec]/70 hover:shadow-2xl hover:shadow-[#0245ec]/20 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer text-left no-underline select-none w-full sm:w-auto">
+              <div class="w-8 h-8 flex items-center justify-center shrink-0">
+                <svg class="w-7 h-7 fill-white group-hover:scale-110 transition-transform duration-300" viewBox="0 0 24 24">
+                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.86.96-2.95-1 .04-2.15.65-2.82 1.44-.59.68-1.1 1.77-.96 2.83 1.11.09 2.19-.55 2.82-1.32z"/>
+                </svg>
+              </div>
+              <div class="flex flex-col">
+                <span class="text-[10px] text-slate-400 font-medium leading-none font-sans uppercase tracking-wider">DOWNLOAD ON THE</span>
+                <span class="text-base sm:text-lg font-bold text-white tracking-tight leading-none mt-1 font-sans">App Store</span>
+              </div>
+              <span class="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-300 bg-amber-400/10 px-2 py-0.5 rounded-full ml-1 border border-amber-400/20">
+                ★ 4.9
+              </span>
+            </a>
+
+            <!-- Instant Web App Live Preview Button -->
+            <a href="/login.html" class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold border border-slate-200 shadow-sm hover:border-[#0245ec] hover:text-[#0245ec] transition-all duration-300 w-full sm:w-auto text-center">
+              <i data-lucide="log-in" class="w-4 h-4 text-[#0245ec]"></i>
+              <span>دخول التطبيق الفوري الآن (تسجيل الدخول)</span>
+            </a>
+
+            <!-- Inclusion Badge -->
+            <div class="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3.5 py-3 rounded-2xl border border-emerald-200 w-full sm:w-auto text-center">
+              <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
+              <span>متاح مجاناً مع جميع باقات المنظومة</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Two Mobile Showcase Cards Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 items-stretch">
+          
+          <!-- Card 1: Member Experience App (تطبيق المتدرب واللاعب) -->
+          <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-8 shadow-lg shadow-slate-200/40 relative overflow-hidden flex flex-col justify-between hover:border-[#0245ec]/40 transition-all">
+            <div class="relative z-10">
+              
+              <!-- Clean App Card Header (No Logo - Pure High-End Badges & Meta) -->
+              <div class="flex items-center justify-between flex-wrap gap-2 pb-3.5 mb-4 border-b border-slate-100">
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-black bg-blue-50 text-[#0245ec] border border-blue-100/90 shadow-2xs">
+                    <i data-lucide="smartphone" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+                    <span data-i18n="appMemberBadge">تطبيق المشتركين واللاعبين</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80">
+                    <i data-lucide="sparkles" class="w-3 h-3 text-amber-500"></i>
+                    <span data-i18n="appMemberQrLive">QR متجدد لحظياً</span>
+                  </span>
+                </div>
+                <span class="text-[10px] sm:text-[11px] font-bold text-slate-400 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100 shrink-0">iOS & Android</span>
+              </div>
+
+              <h3 class="text-base sm:text-2xl font-black text-slate-900 mb-2 leading-snug">
+                <span data-i18n="appMemberTitle">تطبيق المشترك: دخول بالباركود، تتبع التمارين، والوجبات</span>
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4 sm:mb-5">
+                <span data-i18n="appMemberDesc">تجربة عصرية للمتدربين تمنحهم باركود دخول ديناميكي يتجدد كل 30 ثانية لمنع مشاركة العضوية، مع جدول تمارين اليوم، عداد الماكروز وشرب الماء، وحاسبة فحص InBody.</span>
+              </p>
+
+              <!-- Feature Bullets (Optimized for Mobile) -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 mb-5 sm:mb-6 text-xs font-bold text-slate-700">
+                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/40 border border-slate-100 transition-colors">
+                  <div class="w-7 h-7 rounded-xl bg-blue-100/80 text-[#0245ec] flex items-center justify-center shrink-0">
+                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                  </div>
+                  <span data-i18n="appMemberF1">بوابات ذكية بـ QR ديناميكي</span>
+                </div>
+                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/40 border border-slate-100 transition-colors">
+                  <div class="w-7 h-7 rounded-xl bg-blue-100/80 text-[#0245ec] flex items-center justify-center shrink-0">
+                    <i data-lucide="timer" class="w-4 h-4"></i>
+                  </div>
+                  <span data-i18n="appMemberF2">مؤقت فترات الراحة بالتمارين</span>
+                </div>
+                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/40 border border-slate-100 transition-colors">
+                  <div class="w-7 h-7 rounded-xl bg-blue-100/80 text-[#0245ec] flex items-center justify-center shrink-0">
+                    <i data-lucide="apple" class="w-4 h-4"></i>
+                  </div>
+                  <span data-i18n="appMemberF3">حساب السعرات والماكروز والماء</span>
+                </div>
+                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/40 border border-slate-100 transition-colors">
+                  <div class="w-7 h-7 rounded-xl bg-blue-100/80 text-[#0245ec] flex items-center justify-center shrink-0">
+                    <i data-lucide="snowflake" class="w-4 h-4"></i>
+                  </div>
+                  <span data-i18n="appMemberF4">تجميد وتجديد الاشتراك أونلاين</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Preview CTA -->
+            <div class="pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm gap-2">
+              <a href="/login.html" class="inline-flex items-center gap-2 font-black text-[#0245ec] hover:text-[#0034b8] group transition-colors">
+                <span data-i18n="appMemberCta">معاينة واجهة تطبيق المشترك مباشرة</span>
+                <i data-lucide="arrow-left" class="w-4 h-4 group-hover:-translate-x-1 transition-transform rtl:inline-block ltr:hidden"></i>
+                <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform rtl:hidden ltr:inline-block"></i>
+              </a>
+              <span class="text-[10px] sm:text-[11px] font-bold text-slate-400 shrink-0">v2.4 Live</span>
+            </div>
+          </div>
+
+          <!-- Card 2: Manager & Coach App (تطبيق الإدارة والمدرب) -->
+          <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-8 shadow-lg shadow-slate-200/40 relative overflow-hidden flex flex-col justify-between hover:border-purple-300 transition-all">
+            <div class="relative z-10">
+              
+              <!-- Clean App Card Header (No Logo - Pure High-End Badges & Meta) -->
+              <div class="flex items-center justify-between flex-wrap gap-2 pb-3.5 mb-4 border-b border-slate-100">
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-black bg-purple-50 text-purple-700 border border-purple-100/90 shadow-2xs">
+                    <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 text-purple-600"></i>
+                    <span data-i18n="appAdminBadge">تطبيق الإدارة والمدربين</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold text-purple-700 bg-purple-50 border border-purple-200/80">
+                    <i data-lucide="shield" class="w-3 h-3 text-purple-600"></i>
+                    <span data-i18n="appAdminFullControl">لوحة تحكم كاملة</span>
+                  </span>
+                </div>
+                <span class="text-[10px] sm:text-[11px] font-bold text-slate-400 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100 shrink-0">Gym OS Mobile</span>
+              </div>
+
+              <h3 class="text-base sm:text-2xl font-black text-slate-900 mb-2 leading-snug">
+                <span data-i18n="appAdminTitle">تطبيق الإدارة: سعة الصالة الحية والمبيعات في يدك</span>
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4 sm:mb-5">
+                <span data-i18n="appAdminDesc">يُمكّن صاحب الجيم والمدربين من متابعة إشغال الصالة لحظياً، قبول طلبات التجديد، تسجيل المتدربين، فحص تقارير الـ Check-in الأسبوعية، وإرسال الإشعارات الجماعية.</span>
+              </p>
+
+              <!-- Feature Bullets (Optimized for Mobile) -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 mb-5 sm:mb-6 text-xs font-bold text-slate-700">
+                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-purple-50/40 border border-slate-100 transition-colors">
+                  <div class="w-7 h-7 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="gauge" class="w-4 h-4"></i>
+                  </div>
+                  <span data-i18n="appAdminF1">متابعة إشغال الصالة والبوابات</span>
+                </div>
+                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-purple-50/40 border border-slate-100 transition-colors">
+                  <div class="w-7 h-7 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="wallet" class="w-4 h-4"></i>
+                  </div>
+                  <span data-i18n="appAdminF2">إيرادات ومبيعات POS اللحظية</span>
+                </div>
+                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-purple-50/40 border border-slate-100 transition-colors">
+                  <div class="w-7 h-7 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                  </div>
+                  <span data-i18n="appAdminF3">فحص متابعات المتدربين (Check-ins)</span>
+                </div>
+                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-purple-50/40 border border-slate-100 transition-colors">
+                  <div class="w-7 h-7 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="bell" class="w-4 h-4"></i>
+                  </div>
+                  <span data-i18n="appAdminF4">إرسال إشعارات وتنبيهات جماعية</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Preview CTA -->
+            <div class="pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm gap-2">
+              <a href="/gym.html" target="_blank" class="inline-flex items-center gap-2 font-black text-purple-600 hover:text-purple-700 group transition-colors">
+                <span data-i18n="appAdminCta">معاينة لوحة الإدارة المتنقلة مباشرة</span>
+                <i data-lucide="arrow-left" class="w-4 h-4 group-hover:-translate-x-1 transition-transform rtl:inline-block ltr:hidden"></i>
+                <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform rtl:hidden ltr:inline-block"></i>
+              </a>
+              <span class="text-[10px] sm:text-[11px] font-bold text-slate-400 shrink-0">تزامن سحابي فوري</span>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- PAYMENT GATEWAY & FINANCIAL CHANNELS SHOWCASE -->
+    <!-- ======================================================== -->
+    <section id="payment-gateway" class="py-20 sm:py-24 bg-white border-y border-slate-200/80 relative overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <!-- Header -->
+        <div class="text-center max-w-3xl mx-auto mb-14">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold uppercase tracking-wider mb-4 shadow-2xs">
+            <i data-lucide="credit-card" class="w-4 h-4 text-blue-600"></i>
+            <span data-i18n="pgBadge">بوابات الدفع الإلكتروني المعتمدة • Payment Gateway Integrated</span>
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-snug mb-4">
+            <span data-i18n="pgTitlePart1">تحصيل اشتراكاتك تلقائياً وبأعلى سرعة</span> <br class="hidden sm:inline">
+            <span class="text-[#0245ec]" data-i18n="pgTitlePart2">مع ربط بوابات الدفع الإلكتروني (Payment Gateways)</span>
+          </h2>
+          <p class="text-slate-600 text-sm sm:text-base leading-relaxed max-w-2xl mx-auto">
+            <span data-i18n="pgSubtitle">يدعم Tatweer SAS الربط المباشر مع كبرى بوابات الدفع المحلية والعالمية، لتمكين مشتركي الجيم من التجديد أونلاين عبر الفيزا، كود فوري، المحافظ الإلكترونية، أو InstaPay لحظياً.</span>
+          </p>
+        </div>
+
+        <!-- 4 Core Gateway Cards with Official Original Logos -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          
+          <!-- Gateway 1: Paymob -->
+          <div class="p-6 rounded-2xl border border-slate-200 bg-white hover:border-blue-600 hover:shadow-xl transition-all group flex flex-col justify-between">
+            <div>
+              <div class="h-16 flex items-center mb-5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <img src="/images/payments/paymob.svg" alt="Paymob Gateway" class="h-10 w-auto object-contain group-hover:scale-105 transition-transform" />
+              </div>
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-black text-slate-900 text-base" data-i18n="pgPaymobTitle">بوابة Paymob</h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200"><span data-i18n="pgPaymobRegion">مصر والشرق الأوسط</span></span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed mb-4">
+                <span data-i18n="pgPaymobDesc">قبول بطاقات Visa و MasterCard و Meeza، محافظ الهواتف (فودافون كاش، أورنج، وي، اتصالات)، وخطط التقسيط البنكي.</span>
+              </p>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+              <span data-i18n="pgPaymobStatus">تأكيد السداد وتفعيل البوابة آلياً</span>
+            </div>
+          </div>
+
+          <!-- Gateway 2: Fawry Pay -->
+          <div class="p-6 rounded-2xl border border-slate-200 bg-white hover:border-amber-500 hover:shadow-xl transition-all group flex flex-col justify-between">
+            <div>
+              <div class="h-16 flex items-center mb-5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <img src="/images/payments/fawry.svg" alt="Fawry Pay" class="h-10 w-auto object-contain group-hover:scale-105 transition-transform" />
+              </div>
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-black text-slate-900 text-base" data-i18n="pgFawryTitle">Fawry Pay (فوري)</h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200"><span data-i18n="pgFawryOutlets">+300k منفذ</span></span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed mb-4">
+                <span data-i18n="pgFawryDesc">إصدار كود سداد فوري يرسل للمشترك عبر WhatsApp، يتيح له الدفع في كافة منافذ فوري وأجهزة الـ POS على مستوى الجمهورية.</span>
+              </p>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+              <span data-i18n="pgFawryStatus">إشعار Webhook لحظي عند الدفع</span>
+            </div>
+          </div>
+
+          <!-- Gateway 3: InstaPay & Direct Bank Transfer -->
+          <div class="p-6 rounded-2xl border border-slate-200 bg-white hover:border-purple-600 hover:shadow-xl transition-all group flex flex-col justify-between">
+            <div>
+              <div class="h-16 flex items-center mb-5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <img src="/images/payments/instapay.svg" alt="InstaPay Egypt" class="h-10 w-auto object-contain group-hover:scale-105 transition-transform" />
+              </div>
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-black text-slate-900 text-base" data-i18n="pgInstapayTitle">InstaPay (إنستاباي)</h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200"><span data-i18n="pgInstapayBadge">البنك المركزي</span></span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed mb-4">
+                <span data-i18n="pgInstapayDesc">توجيه مباشر لرابط السداد عبر عنوان IPA أو رقم الهاتف، مع إمكانية رفع إيصال السداد والمطابقة اللحظية مع حساب الصالة.</span>
+              </p>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+              <span data-i18n="pgInstapayStatus">تحويل فوري بدون عمولة إضافية</span>
+            </div>
+          </div>
+
+          <!-- Gateway 4: Apple Pay & Wallets -->
+          <div class="p-6 rounded-2xl border border-slate-200 bg-white hover:border-slate-900 hover:shadow-xl transition-all group flex flex-col justify-between">
+            <div>
+              <div class="h-16 flex items-center mb-5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="flex items-center gap-2.5">
+                  <img src="/images/payments/apple-pay.svg" alt="Apple Pay" class="h-8 w-auto object-contain" />
+                  <img src="/images/payments/vodafone-cash.svg" alt="Vodafone Cash" class="h-8 w-auto object-contain" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-black text-slate-900 text-base" data-i18n="pgAppleTitle">Apple Pay & المحافظ</h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200"><span data-i18n="pgAppleBadge">تطبيق الموبايل</span></span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed mb-4">
+                تجديد العضوية بلمسة واحدة بالبصمة داخل <span data-i18n="pgAppleBadge">تطبيق الموبايل</span>، بالإضافة للمحافظ الإلكترونية (فودافون كاش ومثيلاتها).
+              </p>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+              <span data-i18n="pgAppleStatus">إيصال رقمي فوري على WhatsApp</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Official Payment Logos Showcase Grid (اللوجوهات الأصلية المعتمدة) -->
+        <div class="mt-12 p-6 sm:p-8 rounded-3xl bg-slate-50 border border-slate-200 shadow-2xs">
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 border-b border-slate-200/80 pb-4 text-center sm:text-right">
+            <div>
+              <span class="text-xs font-bold text-[#0245ec] uppercase tracking-wider block mb-1">الشبكات والبوابات المعتمدة رسمياً</span>
+              <h4 class="text-lg font-black text-slate-900"><span data-i18n="pgChannelsTitle">قنوات الدفع المتصلة بنظام Tatweer SAS</span></h4>
+            </div>
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-2xs">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>تكامل مصرفي مباشر 100%</span>
+            </div>
+          </div>
+
+          <!-- All 8 Authentic Logos Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4 items-center">
+            
+            <!-- Paymob -->
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-600 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Paymob Payment Gateway">
+              <img src="/images/payments/paymob.svg" alt="Paymob" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            </div>
+
+            <!-- Fawry -->
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-amber-500 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Fawry Pay فوري">
+              <img src="/images/payments/fawry.svg" alt="Fawry" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            </div>
+
+            <!-- InstaPay -->
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-purple-600 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="InstaPay إنستاباي">
+              <img src="/images/payments/instapay.svg" alt="InstaPay" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            </div>
+
+            <!-- Vodafone Cash -->
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-red-600 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Vodafone Cash فودافون كاش">
+              <img src="/images/payments/vodafone-cash.svg" alt="Vodafone Cash" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            </div>
+
+            <!-- Visa -->
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-800 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Visa Card">
+              <img src="/images/payments/visa.svg" alt="Visa" class="h-8 max-w-full object-contain group-hover:scale-105 transition-transform">
+            </div>
+
+            <!-- Mastercard -->
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Mastercard">
+              <img src="/images/payments/mastercard.svg" alt="Mastercard" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            </div>
+
+            <!-- Meeza -->
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-emerald-600 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Meeza ميزة">
+              <img src="/images/payments/meeza.svg" alt="Meeza" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            </div>
+
+            <!-- Apple Pay -->
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-slate-900 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Apple Pay">
+              <img src="/images/payments/apple-pay.svg" alt="Apple Pay" class="h-8 max-w-full object-contain group-hover:scale-105 transition-transform">
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Integrated Brands Strip -->
+        <div class="mt-8 p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-4 text-center sm:text-right">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+            </div>
+            <div>
+              <div class="font-bold text-slate-900 text-sm">أمان ومعايير تشفير مصرفية متوافقة مع PCI-DSS</div>
+              <div class="text-xs text-slate-500">لا نقوم بتخزين أي بيانات حساسة للبطاقات - جميع العمليات معالجة عبر سيرفرات بوابات الدفع المشفرة 256-bit.</div>
+            </div>
+          </div>
+          <a href="#pricing" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-xs shrink-0">
+            اكتشف باقات الربط السحابي
+          </a>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Interactive Gym ROI & Savings Calculator Section -->
+    <section id="calculator" class="py-20 bg-slate-100/70 border-y border-slate-200">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-2xl mx-auto mb-12">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-3" data-i18n="calcBadge">
+            احسب العائد والتوفير المالي لناديك
+          </div>
+          <h2 class="text-3xl font-black text-slate-900 tracking-tight mb-3" data-i18n="calcTitle">
+            كم ستوفر صالتك الرياضية شهرياً مع Tatweer SAS؟
+          </h2>
+          <p class="text-slate-600 text-sm sm:text-base" data-i18n="calcSubtitle">
+            حدد عدد المشتركين ومتوسط قيمة الاشتراك لاكتشاف العائد المباشر من ضبط الدخول وزيادة التجديدات.
+          </p>
+        </div>
+
+        <div class="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-5 sm:p-8 md:p-10 shadow-xl shadow-slate-200/50 backdrop-blur-xl">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            
+            <!-- Controls Column (Spans 7 cols on laptop/desktop) -->
+            <div class="lg:col-span-7 space-y-6">
+              <div>
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                  <label for="team-size-slider" class="text-xs sm:text-sm font-bold text-slate-700" data-i18n="calcTeamLabel">عدد الأعضاء المسجلين بالجيم:</label>
+                  <span id="team-size-display" class="text-base sm:text-lg font-extrabold text-[#0245ec]">500 عضو</span>
+                </div>
+                <input type="range" id="team-size-slider" min="50" max="3000" value="500" step="50" class="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                <div class="flex justify-between text-[11px] text-slate-400 mt-1 font-mono">
+                  <span>50</span>
+                  <span>500</span>
+                  <span>1,500</span>
+                  <span>3,000+</span>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                  <label for="avg-salary-slider" class="text-xs sm:text-sm font-bold text-slate-700" data-i18n="calcSalaryLabel">متوسط قيمة الاشتراك الشهري (ج.م):</label>
+                  <span id="avg-salary-display" class="text-base sm:text-lg font-extrabold text-[#0245ec]">650 ج.م / شهرياً</span>
+                </div>
+                <input type="range" id="avg-salary-slider" min="300" max="3000" value="650" step="50" class="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                <div class="flex justify-between text-[11px] text-slate-400 mt-1 font-mono">
+                  <span>300 ج.م</span>
+                  <span>1,500 ج.م</span>
+                  <span>3,000 ج.م</span>
+                </div>
+              </div>
+
+              <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+                <i data-lucide="info" class="w-5 h-5 text-[#0245ec] shrink-0"></i>
+                <p class="text-xs text-slate-600 leading-normal" data-i18n="calcNote">
+                  مبني على منع التسرب وضبط الدخول عبر البوابات بنسبة 100% ورفع نسبة تجديد الاشتراكات بمعدل 22%.
+                </p>
+              </div>
+            </div>
+
+            <!-- Result Cards Column (2-col grid on tablet, stacked on mobile/desktop) -->
+            <div class="lg:col-span-5 flex flex-col sm:grid sm:grid-cols-2 lg:flex lg:flex-col gap-4">
+              <div class="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-[#eef3ff] to-[#f4f0ff] border border-[#0245ec]/20 text-center relative overflow-hidden shadow-xs">
+                <div class="text-xs font-bold text-[#0245ec] uppercase tracking-wider mb-1" data-i18n="calcResultHoursLabel">ساعات العمل الإداري الموفرة شهرياً</div>
+                <div id="calc-hours-val" class="text-3xl sm:text-4xl font-black text-slate-900 mb-1">110 ساعة</div>
+                <span class="text-[11px] text-indigo-700 font-semibold" data-i18n="calcResultHoursSub">توفير وقت موظفي الاستقبال ومتابعة الاشتراكات</span>
+              </div>
+
+              <div class="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 text-center relative overflow-hidden shadow-xs">
+                <div class="text-xs font-bold text-emerald-800 uppercase tracking-wider mb-1" data-i18n="calcResultMoneyLabel">الزيادة التقديرية في الإيرادات الشهرية</div>
+                <div id="calc-money-val" class="text-3xl sm:text-4xl font-black text-emerald-600 mb-1">71,500 ج.م</div>
+                <span class="text-[11px] text-emerald-700 font-medium" data-i18n="calcResultMoneySub">من منع التسلل وزيادة تجديد الاشتراكات ومبيعات الـ POS</span>
+              </div>
+
+              <a href="#pricing" class="sm:col-span-2 lg:col-span-1 w-full text-center py-3.5 rounded-xl font-bold bg-[#0245ec] hover:bg-[#0034b8] text-white text-sm transition-all shadow-lg shadow-[#0245ec]/25" data-i18n="calcCta">
+                احصل على استشارة مخصصة لناديك
+              </a>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Pricing Section (Tailored for Gyms & Fitness Centers) -->
+    <section id="pricing" class="py-20 sm:py-24 relative">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-12">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-bold uppercase tracking-wider mb-3" data-i18n="pricingBadge">
+            باقات اشتراك مرنة
+          </div>
+          <h2 class="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-4" data-i18n="pricingTitle">
+            اختر الباقة المناسبة لحجم صالتك الرياضية
+          </h2>
+          <p class="text-slate-600 text-sm sm:text-base max-w-2xl mx-auto" data-i18n="pricingSubtitle">
+            جميع الباقات تشمل التحديثات المستمرة والدعم الفني والربط مع بوابات الدخول الإلكترونية.
+          </p>
+
+          <!-- Traditional Standard Segmented Control Switcher -->
+          <div class="flex items-center justify-center mt-8">
+            <div class="inline-flex items-center p-1.5 rounded-2xl bg-slate-100 border border-slate-200/90 shadow-2xs">
+              <button id="btn-billing-monthly" type="button" onclick="setBillingPeriod(false)" class="segmented-btn px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs bg-white text-[#0245ec] cursor-pointer" data-i18n="billingMonthly">
+                دفع شهري
+              </button>
+              <button id="btn-billing-annual" type="button" onclick="setBillingPeriod(true)" class="segmented-btn px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-2 cursor-pointer">
+                <span data-i18n="billingAnnual">دفع سنوي</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white shadow-2xs" data-i18n="billingDiscount">وفر 20%</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pricing Cards Grid (Adaptive layout for mobile, tablet, laptop, desktop) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 items-stretch">
+          
+          <!-- Starter Plan: Boutique Studios -->
+          <div class="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 flex flex-col justify-between hover:border-slate-300 hover:shadow-lg transition-all">
+            <div>
+              <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg sm:text-xl font-bold text-slate-900" data-i18n="planStarterName">الصالات الناشئة (Boutique)</h3>
+              </div>
+              <p class="text-xs text-slate-500 mb-6 leading-relaxed" data-i18n="planStarterDesc">
+                مثالية للاستوديوهات الرياضية وصالات التدريب الصغيرة حتى فرع واحد.
+              </p>
+              
+              <div class="flex items-baseline gap-1 mb-6 sm:mb-8">
+                <span class="text-3xl sm:text-4xl font-black text-slate-900 plan-price" data-monthly="1490" data-annual="1190">1,490 ج.م</span>
+                <span class="text-xs text-slate-500 plan-period" data-i18n="perMonth">/ شهرياً</span>
+              </div>
+
+              <ul class="space-y-3.5 text-xs sm:text-sm text-slate-600 mb-8">
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span data-i18n="p1Feat1">حتى 300 عضو نشط</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span data-i18n="p1Feat2">بوابة دخول إلكترونية واحدة (Turnstile)</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span data-i18n="p1Feat3">إدارة الاشتراكات والتجميد (Freeze)</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span data-i18n="p1Feat4">نظام الفواتير الإلكترونية وضريبة القيمة المضافة</span>
+                </li>
+              </ul>
+            </div>
+
+            <button type="button" onclick="openOnboardingWizard()" class="w-full py-3.5 rounded-xl border border-slate-300 font-bold text-sm text-slate-700 hover:bg-slate-50 transition-all cursor-pointer" data-i18n="planStarterBtn">
+              ابدأ التجربة المجانية
+            </button>
+          </div>
+
+          <!-- Professional Plan: Pro Gym (Featured) -->
+          <div class="rounded-3xl border-2 border-[#0245ec] bg-white p-6 sm:p-8 flex flex-col justify-between relative shadow-xl shadow-[#0245ec]/10 transform lg:-translate-y-2">
+            <!-- Badge -->
+            <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 plan-badge-center px-3.5 py-1 rounded-full bg-[#c9f900] text-slate-950 text-[11px] sm:text-xs font-black uppercase tracking-wider shadow-sm border border-slate-300" data-i18n="planProBadge">
+              الأكثر طلباً للنوادي
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center mb-4 pt-2">
+                <h3 class="text-lg sm:text-xl font-bold text-slate-900" data-i18n="planProName">الصالات الاحترافية (Pro Gym)</h3>
+              </div>
+              <p class="text-xs text-slate-500 mb-6 leading-relaxed" data-i18n="planProDesc">
+                الخيار الأفضل للصالات المتكاملة التي تقدم تدريباً شخصياً وحصصاً جماعية ونقطة بيع.
+              </p>
+              
+              <div class="flex items-baseline gap-1 mb-6 sm:mb-8">
+                <span class="text-3xl sm:text-4xl font-black text-[#0245ec] plan-price" data-monthly="2890" data-annual="2390">2,890 ج.م</span>
+                <span class="text-xs text-slate-500 plan-period" data-i18n="perMonth">/ شهرياً</span>
+              </div>
+
+              <ul class="space-y-3.5 text-xs sm:text-sm text-slate-700 mb-8 font-medium">
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-[#0245ec] shrink-0"></i>
+                  <span data-i18n="p2Feat1">حتى 1,500 عضو نشط</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-[#0245ec] shrink-0"></i>
+                  <span data-i18n="p2Feat2">ربط غير محدود لبوابات الدخول والأجهزة</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-[#0245ec] shrink-0"></i>
+                  <span data-i18n="p2Feat3">نقطة بيع كاملة (POS) لبيع المكملات والبار</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-[#0245ec] shrink-0"></i>
+                  <span data-i18n="p2Feat4">جدولة حصص التدريب وعمولات المدربين</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-[#0245ec] shrink-0"></i>
+                  <span data-i18n="p2Feat5">تطبيق الجوال المخصص للمشتركين والمدربين</span>
+                </li>
+              </ul>
+            </div>
+
+            <button type="button" onclick="openOnboardingWizard()" class="w-full py-3.5 rounded-xl font-bold text-sm bg-[#0245ec] text-white shadow-md shadow-[#0245ec]/25 hover:bg-[#0034b8] hover:shadow-lg transition-all cursor-pointer" data-i18n="planProBtn">
+              اشترك الآن مع التجربة المجانية
+            </button>
+          </div>
+
+          <!-- Enterprise Plan: Multi-Branch & Chains (Centered on tablet, 3rd col on desktop) -->
+          <div class="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 flex flex-col justify-between hover:border-slate-300 hover:shadow-lg transition-all md:col-span-2 lg:col-span-1 md:max-w-md md:mx-auto md:w-full lg:max-w-none">
+            <div>
+              <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg sm:text-xl font-bold text-slate-900" data-i18n="planEnterpriseName">السلاسل والفروع الكبرى (Enterprise)</h3>
+              </div>
+              <p class="text-xs text-slate-500 mb-6 leading-relaxed" data-i18n="planEnterpriseDesc">
+                حل مخصص للمجمعات الرياضية وسلاسل الأندية متعددة الفروع مع ربط مركزي.
+              </p>
+              
+              <div class="flex items-baseline gap-1 mb-6 sm:mb-8">
+                <span class="text-3xl sm:text-4xl font-black text-slate-900 plan-price" data-monthly="6990" data-annual="5590">6,990 ج.م</span>
+                <span class="text-xs text-slate-500 plan-period" data-i18n="perMonth">/ شهرياً</span>
+              </div>
+
+              <ul class="space-y-3.5 text-xs sm:text-sm text-slate-600 mb-8">
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span data-i18n="p3Feat1">فروع متعددة وأعضاء غير محدودين</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span data-i18n="p3Feat2">تطبيق جوال خاص بهوية وشعار ناديك (White-Label)</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span data-i18n="p3Feat3">إدارة الأصول وصيانة المعدات وتتبع الإهلاك</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span data-i18n="p3Feat4">ربط مالي ومحاسبي مخصص (ERP Integration)</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span data-i18n="p3Feat5">مدير حساب مخصص وتدريب ميداني لطاقم العمل</span>
+                </li>
+              </ul>
+            </div>
+
+            <button type="button" onclick="openOnboardingWizard()" class="w-full py-3.5 rounded-xl border border-slate-300 font-bold text-sm text-slate-700 hover:bg-slate-50 transition-all cursor-pointer" data-i18n="planEnterpriseBtn">
+              تحدث مع مستشار الأنظمة
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Testimonials Section -->
+    <section id="testimonials" class="py-24 bg-slate-100/60 border-y border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-16">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-100 text-cyan-800 text-xs font-bold uppercase tracking-wider mb-3" data-i18n="testimonialsBadge">
+            آراء أصحاب ومدراء الجيم
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mb-4" data-i18n="testimonialsTitle">
+            ماذا يقول قادة قطاع اللياقة البدنية عن Tatweer SAS؟
+          </h2>
+          <p class="text-slate-600 text-base" data-i18n="testimonialsSubtitle">
+            انضم إلى مئات الصالات الرياضية التي نقلت إدارتها إلى المستوى الاحترافي القادم.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+          
+          <!-- Testimonial 1 -->
+          <div class="p-8 rounded-3xl border border-slate-200 bg-white flex flex-col justify-between shadow-xs hover:shadow-md transition-all">
+            <div>
+              <div class="flex text-amber-400 gap-1 mb-4">
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+              </div>
+              <p class="text-slate-700 text-sm leading-relaxed mb-6" data-i18n="test1Quote">
+                "منذ ربط نظام Tatweer SAS مع بوابات الدخول الإلكترونية، انتهت تماماً ظاهرة دخول غير المشتركين، وارتفعت نسبة تجديد الاشتراكات بنسبة 35% بفضل التذكيرات الآلية عبر WhatsApp."
+              </p>
+            </div>
+            <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#0245ec] to-[#b69fff] flex items-center justify-center font-bold text-white text-sm">
+                FD
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-slate-900" data-i18n="test1Author">كابتن فهد الدوسري</h4>
+                <p class="text-xs text-slate-500" data-i18n="test1Role">مالك ومدير سلسلة Titan Gym</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Testimonial 2 -->
+          <div class="p-8 rounded-3xl border border-slate-200 bg-white flex flex-col justify-between shadow-xs hover:shadow-md transition-all">
+            <div>
+              <div class="flex text-amber-400 gap-1 mb-4">
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+              </div>
+              <p class="text-slate-700 text-sm leading-relaxed mb-6" data-i18n="test2Quote">
+                "نظام جدولة الحصص وحساب عمولات المدربين وفر على إدارتنا المالية عشرات الساعات أسبوعياً. تطبيق المشتركين سهل وبسيط وأعضاء النادي معجبون جداً بتجربتهم."
+              </p>
+            </div>
+            <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-cyan-600 to-[#0245ec] flex items-center justify-center font-bold text-white text-sm">
+                NQ
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-slate-900" data-i18n="test2Author">نورا القحطاني</h4>
+                <p class="text-xs text-slate-500" data-i18n="test2Role">مديرة العمليات، Pulse Ladies Fitness</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Testimonial 3 -->
+          <div class="p-8 rounded-3xl border border-slate-200 bg-white flex flex-col justify-between shadow-xs hover:shadow-md transition-all">
+            <div>
+              <div class="flex text-amber-400 gap-1 mb-4">
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+              </div>
+              <p class="text-slate-700 text-sm leading-relaxed mb-6" data-i18n="test3Quote">
+                "نقطة البيع المدمجة وإدارة مخزون المكملات والبار دقيقة جداً. التقارير المالية أصبحت واضحة وبنقرة واحدة أعرف إيرادات كل فرع بدقة تامة."
+              </p>
+            </div>
+            <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#fdbc58] to-rose-400 flex items-center justify-center font-bold text-white text-sm">
+                TM
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-slate-900" data-i18n="test3Author">م. طارق منصور</h4>
+                <p class="text-xs text-slate-500" data-i18n="test3Role">الرئيس التنفيذي، IronFit Clubs</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- FAQ Accordion Section -->
+    <section id="faq" class="py-24 relative">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center mb-16">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0245ec]/10 text-[#0245ec] text-xs font-bold uppercase tracking-wider mb-3" data-i18n="faqBadge">
+            الأسئلة الأكثر شيوعاً
+          </div>
+          <h2 class="text-3xl font-black text-slate-900 tracking-tight mb-4" data-i18n="faqTitle">
+            إجابات شاملة لجميع استفساراتك التقنية والتشغيلية
+          </h2>
+          <p class="text-slate-600 text-base" data-i18n="faqSubtitle">
+            فريق خبرائنا جاهز لمساعدتك في تهيئة وبرمجة ناديك للعمل بأحدث التقنيات.
+          </p>
+        </div>
+
+        <div class="space-y-4" id="faq-accordion">
+          
+          <!-- Item 1: Turnstiles -->
+          <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-[#0245ec]/40 transition-all faq-item">
+            <button class="w-full p-4 sm:p-6 text-right rtl:text-right ltr:text-left flex items-center justify-between gap-4 font-bold text-slate-900 hover:text-[#0245ec] transition-colors focus:outline-none faq-question cursor-pointer">
+              <span data-i18n="q1">ما هي أنواع بوابات الدخول (Turnstiles) والأجهزة التي يدعمها النظام؟</span>
+              <i data-lucide="chevron-down" class="w-5 h-5 transition-transform duration-300 shrink-0 text-slate-400 faq-icon"></i>
+            </button>
+            <div class="faq-answer px-4 sm:px-6 pb-4 sm:pb-6 text-slate-600 text-sm leading-relaxed hidden">
+              <p data-i18n="a1">يدعم النظام الربط المباشر مع جميع بوابات الدخول الإلكترونية القياسية (Tripod Turnstiles, Flap Barriers, Full Height) ويدعم أجهزة قراءة QR Code، كروت RFID، وقارئات بصمة الإصبع وبصمة الوجه.</p>
+            </div>
+          </div>
+
+          <!-- Item 2: Freeze Rules -->
+          <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-[#0245ec]/40 transition-all faq-item">
+            <button class="w-full p-4 sm:p-6 text-right rtl:text-right ltr:text-left flex items-center justify-between gap-4 font-bold text-slate-900 hover:text-[#0245ec] transition-colors focus:outline-none faq-question cursor-pointer">
+              <span data-i18n="q2">كيف يتعامل النظام مع تجميد الاشتراكات (Membership Freeze)؟</span>
+              <i data-lucide="chevron-down" class="w-5 h-5 transition-transform duration-300 shrink-0 text-slate-400 faq-icon"></i>
+            </button>
+            <div class="faq-answer px-4 sm:px-6 pb-4 sm:pb-6 text-slate-600 text-sm leading-relaxed hidden">
+              <p data-i18n="a2">يمكنك تحديد شروط التجميد بدقة من لوحة التحكم (الحد الأقصى لأيام التجميد لكل باقة، عدد مرات التجميد المسموحة، وتطبيق رسوم تجميد اختيارية). عند التجميد يتم إيقاف صلاحية الدخول من البوابات تلقائياً.</p>
+            </div>
+          </div>
+
+          <!-- Item 3: Tax Invoices -->
+          <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-[#0245ec]/40 transition-all faq-item">
+            <button class="w-full p-4 sm:p-6 text-right rtl:text-right ltr:text-left flex items-center justify-between gap-4 font-bold text-slate-900 hover:text-[#0245ec] transition-colors focus:outline-none faq-question cursor-pointer">
+              <span data-i18n="q3">هل يدعم النظام الفوترة الإلكترونية والمتطلبات الضريبية؟</span>
+              <i data-lucide="chevron-down" class="w-5 h-5 transition-transform duration-300 shrink-0 text-slate-400 faq-icon"></i>
+            </button>
+            <div class="faq-answer px-4 sm:px-6 pb-4 sm:pb-6 text-slate-600 text-sm leading-relaxed hidden">
+              <p data-i18n="a3">نعم، النظام يصدر فواتير إلكترونية متوافقة مع متطلبات هيئة الزكاة والضريبة والجمارك (ZATCA / مرحلة الربط والتكامل) مع رمز الاستجابة السريع (QR Code) المشفر والضريبة المضافة.</p>
+            </div>
+          </div>
+
+          <!-- Item 4: Mobile App -->
+          <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-[#0245ec]/40 transition-all faq-item">
+            <button class="w-full p-4 sm:p-6 text-right rtl:text-right ltr:text-left flex items-center justify-between gap-4 font-bold text-slate-900 hover:text-[#0245ec] transition-colors focus:outline-none faq-question cursor-pointer">
+              <span data-i18n="q4">هل يتوفر تطبيق جوال لأعضاء الجيم والمدربين؟</span>
+              <i data-lucide="chevron-down" class="w-5 h-5 transition-transform duration-300 shrink-0 text-slate-400 faq-icon"></i>
+            </button>
+            <div class="faq-answer px-4 sm:px-6 pb-4 sm:pb-6 text-slate-600 text-sm leading-relaxed hidden">
+              <p data-i18n="a4">نعم، يتوفر تطبيق متكامل لأنظمة iOS و Android يمكن الأعضاء من تسجيل الدخول بالباركود الرقمي، حجز الحصص الجماعية، تتبع نتائج InBody، وتجديد الاشتراك عبر Apple Pay وبطاقات الدفع.</p>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Call to Action Banner / Contact Form Section -->
+    <section class="py-16 sm:py-20 relative overflow-hidden">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="rounded-2xl sm:rounded-3xl p-6 sm:p-10 md:p-14 bg-gradient-to-r from-[#0245ec] via-[#0036c4] to-[#0a297b] text-white shadow-2xl shadow-[#0245ec]/25 relative overflow-hidden">
+          
+          <div class="relative z-10 text-center max-w-2xl mx-auto">
+            <h2 class="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight mb-3 sm:mb-4" data-i18n="ctaTitle">
+              جاهز لتطوير إدارة صالتك الرياضية اليوم؟
+            </h2>
+            <p class="text-blue-100 text-sm sm:text-base md:text-lg mb-6 sm:mb-8 leading-relaxed font-normal" data-i18n="ctaSubtitle">
+              ابدأ تجربتك المجانية لمدة 14 يوماً مع كامل الميزات، أو اطلب عرضاً توضيحياً مباشراً مع فريق المتخصصين لدينا.
+            </p>
+
+            <!-- Single Prominent Demo Button that triggers the multi-step registration modal -->
+            <div class="flex items-center justify-center pt-2">
+              <button type="button" onclick="openOnboardingWizard()" id="btn-request-demo-cta" class="inline-flex items-center justify-center gap-2.5 px-8 sm:px-10 py-4 rounded-2xl font-black text-sm sm:text-base bg-[#c9f900] text-slate-950 hover:bg-[#b8e600] active:scale-95 transition-all shadow-xl shadow-black/20 hover:shadow-2xl cursor-pointer group">
+                <i data-lucide="calendar-check" class="w-5 h-5 text-slate-950"></i>
+                <span data-i18n="ctaSubmit">طلب عرض تجريبي مجاني</span>
+                <i data-lucide="arrow-left" class="w-4 h-4 text-slate-950 rtl:rotate-0 ltr:rotate-180 group-hover:-translate-x-1 transition-transform"></i>
+              </button>
+            </div>
+            
+            <p class="text-xs text-blue-200 mt-4 flex items-center justify-center gap-1.5 leading-normal">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#c9f900] shrink-0"></i>
+              <span data-i18n="ctaPrivacy">سنقوم بجدولة عرض حي عبر Zoom يشرح ربط النظام مع أجهزتك وصالتك.</span>
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer (Adaptive 1 col on phone, 2 cols on tablet, 5 cols on laptop/desktop) -->
+  <footer class="border-t border-slate-200 bg-white py-12 sm:py-16 text-slate-500 text-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 mb-12">
+        
+        <!-- Brand Info -->
+        <div class="sm:col-span-2 lg:col-span-2">
+          <a href="#" class="flex items-center gap-3 mb-4">
+            <img src="/logo_header.png" alt="Tatweer SAS" class="h-12 sm:h-16 w-auto object-contain bg-white rounded-xl p-1 border border-slate-100 shadow-2xs" />
+          </a>
+          <p class="text-xs text-slate-500 max-w-sm mb-6 leading-relaxed" data-i18n="footerBio">
+            المنصة السحابية الرائدة المتخصصة في إدارة الصالات الرياضية ومراكز اللياقة، بوابات الدخول الذكية، ونقاط البيع المتكاملة.
+          </p>
+          <div class="flex items-center gap-3">
+            <!-- Facebook -->
+            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-[#1877F2] hover:border-[#1877F2] hover:bg-blue-50/60 transition-all hover:scale-105 shadow-2xs" aria-label="فيسبوك - Facebook" title="فيسبوك">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+              </svg>
+            </a>
+
+            <!-- Instagram -->
+            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-[#E4405F] hover:border-[#E4405F] hover:bg-pink-50/60 transition-all hover:scale-105 shadow-2xs" aria-label="انستجرام - Instagram" title="انستجرام">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="20" height="20" x="2" y="2" rx="5" ry="5"></rect>
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line>
+              </svg>
+            </a>
+
+            <!-- TikTok -->
+            <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" class="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-black hover:border-slate-800 hover:bg-slate-100 transition-all hover:scale-105 shadow-2xs" aria-label="تيك توك - TikTok" title="تيك توك">
+              <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.58a8.27 8.27 0 0 0 4.84 1.56V6.69h-.94z"/>
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Links Col 1 -->
+        <div>
+          <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider mb-4" data-i18n="footerCol1Title">وحدات النظام</h4>
+          <ul class="space-y-2.5 text-xs">
+            <li><a href="#features" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkFeatures">إدارة المشتركين</a></li>
+            <li><a href="#features" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkAutomations">بوابات الدخول الذكية</a></li>
+            <li><a href="#calculator" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkCalculator">جدولة الحصص والـ PT</a></li>
+            <li><a href="#pricing" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkPricing">نقاط البيع والفواتير</a></li>
+          </ul>
+        </div>
+
+        <!-- Links Col 2 -->
+        <div>
+          <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider mb-4" data-i18n="footerCol2Title">الموارد والدعم</h4>
+          <ul class="space-y-2.5 text-xs">
+            <li><a href="#" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkDocs">دليل ربط البوابات (Hardware)</a></li>
+            <li><a href="#" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkCommunity">أكاديمية إدارة النوادي</a></li>
+            <li><a href="#" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkBlog">مدونة اللياقة والأعمال</a></li>
+            <li><a href="#" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkStatus">حالة السيرفرات السحابية</a></li>
+          </ul>
+        </div>
+
+        <!-- Links Col 3 -->
+        <div>
+          <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider mb-4" data-i18n="footerCol3Title">الشركة والقانونية</h4>
+          <ul class="space-y-2.5 text-xs">
+            <li><a href="#" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkAbout">عن Tatweer SAS</a></li>
+            <li><a href="#" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkPrivacy">سياسة الخصوصية</a></li>
+            <li><a href="#" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkTerms">شروط الخدمة</a></li>
+            <li><a href="#" class="hover:text-[#0245ec] transition-colors" data-i18n="fLinkSecurity">معايير الأمان والامتثال</a></li>
+          </ul>
+        </div>
+
+      </div>
+
+      <div class="pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4 text-center sm:text-right rtl:sm:text-right ltr:sm:text-left">
+        <p data-i18n="footerCopy">© 2026 Tatweer SAS Systems Inc. جميع الحقوق محفوظة.</p>
+        <div class="flex items-center gap-4">
+          <p class="flex items-center justify-center gap-1">
+            <span data-i18n="footerCrafted">صُمم باحترافية لدعم وتمكين صناعة اللياقة البدنية والرياضة</span>
+            <i data-lucide="heart" class="w-3.5 h-3.5 text-rose-500 fill-current"></i>
+          </p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast Notification Container -->
+  <div id="toast" class="fixed bottom-6 left-6 z-50 transform -translate-y-10 opacity-0 pointer-events-none transition-all duration-300 max-w-sm rounded-2xl bg-white border border-slate-200 p-4 shadow-2xl flex items-center gap-3">
+    <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+      <i data-lucide="check-circle" class="w-5 h-5"></i>
+    </div>
+    <div class="text-xs">
+      <p class="font-bold text-slate-900" id="toast-title">تم تسجيل طلبك بنجاح!</p>
+      <p class="text-slate-600" id="toast-message">سيتواصل معك خبير الأنظمة الرياضية لتحديد موعد العرض التجريبي.</p>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MULTI-STEP ONBOARDING WIZARD MODAL (14-DAY FREE TRIAL) -->
+  <!-- ======================================================== -->
+  <!-- MULTI-STEP ONBOARDING WIZARD MODAL (14-DAY FREE TRIAL) -->
+  <!-- ======================================================== -->
+  <div id="onboarding-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="relative w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-2xl my-auto transition-all max-h-[94vh] flex flex-col justify-between overflow-hidden">
+      
+      <!-- Modal Top Bar -->
+      <div class="relative z-10 flex items-start justify-between pb-3.5 border-b border-slate-100 shrink-0">
+        <div>
+          <!-- Authentic 14-Day Free Trial Badge -->
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-800 text-xs font-semibold mb-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>فترة تجربة مجانية لمدة 14 يوماً • بدون بطاقة بنكية</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <i data-lucide="zap" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-base sm:text-lg">بدء إعداد نسختك التجريبية (14 يوماً)</h3>
+              <p class="text-xs text-slate-500 font-normal">خصص إعدادات نظامك السحابي خلال 3 خطوات سريعة لبدء إدارة منشأتك فوراً</p>
+            </div>
+          </div>
+        </div>
+        <button onclick="closeOnboardingWizard()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" aria-label="إغلاق">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Step Indicator Bar -->
+      <div class="relative z-10 py-3.5 border-b border-slate-100 shrink-0 space-y-2">
+        <div class="grid grid-cols-3 gap-2 text-center text-xs font-bold">
+          <button type="button" onclick="goToWizardStep(1)" id="step-tab-indicator-1" class="py-2 px-2.5 rounded-xl bg-slate-900 text-white flex items-center justify-center gap-1.5 transition-all text-xs font-bold shadow-xs cursor-pointer">
+            <span class="w-4 h-4 rounded-full bg-white/20 text-white text-[10px] flex items-center justify-center font-bold">1</span>
+            <span>نوع المنشأة</span>
+          </button>
+          <button type="button" onclick="goToWizardStep(2)" id="step-tab-indicator-2" class="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center gap-1.5 transition-all text-xs font-medium cursor-pointer">
+            <span class="w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[10px] flex items-center justify-center font-bold">2</span>
+            <span>حجم المشتركين</span>
+          </button>
+          <button type="button" onclick="goToWizardStep(3)" id="step-tab-indicator-3" class="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center gap-1.5 transition-all text-xs font-medium cursor-pointer">
+            <span class="w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[10px] flex items-center justify-center font-bold">3</span>
+            <span>بيانات التواصل</span>
+          </button>
+        </div>
+        <!-- Progress Bar -->
+        <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+          <div id="step-progress-bar" class="bg-blue-600 h-full rounded-full transition-all duration-300" style="width: 33%"></div>
+        </div>
+      </div>
+
+      <!-- Modal Body (Step contents) -->
+      <div class="relative z-10 py-3.5 overflow-y-auto pr-1 flex-1">
+        
+        <!-- =================== STEP 1: ACTIVITY TYPE =================== -->
+        <div id="wizard-step-1" class="wizard-step space-y-3.5">
+          <div class="text-right">
+            <h4 class="text-base sm:text-lg font-bold text-slate-900">اختر نوع منشأتك الرياضية:</h4>
+            <p class="text-xs text-slate-500 mt-0.5">سنقوم بتهيئة بوابات الدخول ونظام المشتركين وقواعد الكاشير المتوافقة مع تخصصك:</p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 pt-1">
+            <!-- Option 1: Gym -->
+            <button type="button" onclick="selectBusinessType('gym')" id="biz-opt-gym" class="biz-option-card w-full text-right p-4 rounded-2xl border-2 border-blue-600 bg-blue-50/40 shadow-xs transition-all cursor-pointer flex items-center justify-between group">
+              <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <i data-lucide="dumbbell" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-slate-900 text-sm sm:text-base">صالة ألعاب بدنية وفيتنس (Gym)</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-100 text-blue-800 border border-blue-200">الصالات الرياضية</span>
+                  </div>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">بوابات الدخول الذكية Turnstile، أجهزة الحديد والكروس فيت، كاشير POS، واشتراكات متجددة.</p>
+                </div>
+              </div>
+              <div class="w-5 h-5 rounded-full border-2 border-blue-600 bg-white flex items-center justify-center shrink-0 check-indicator">
+                <div class="w-2.5 h-2.5 rounded-full bg-blue-600 check-dot"></div>
+              </div>
+            </button>
+
+            <!-- Option 2: Private Coach (PT) -->
+            <button type="button" onclick="selectBusinessType('pt')" id="biz-opt-pt" class="biz-option-card w-full text-right p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60 transition-all cursor-pointer flex items-center justify-between group">
+              <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 group-hover:bg-slate-200 flex items-center justify-center shrink-0 transition-colors">
+                  <i data-lucide="user-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-slate-900 text-sm sm:text-base">مدرب شخصي مستقل (Personal Trainer)</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">كابتن مستقل</span>
+                  </div>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">تدريب فردي (1-on-1)، متابعة المشتركين أونلاين وميدانياً، برامج التمارين وحساب السعرات.</p>
+                </div>
+              </div>
+              <div class="w-5 h-5 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center shrink-0 check-indicator">
+                <div class="w-2.5 h-2.5 rounded-full bg-blue-600 hidden check-dot"></div>
+              </div>
+            </button>
+
+            <!-- Option 3: Martial Arts & Sports Academy -->
+            <button type="button" onclick="selectBusinessType('martial_arts')" id="biz-opt-martial_arts" class="biz-option-card w-full text-right p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60 transition-all cursor-pointer flex items-center justify-between group">
+              <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 group-hover:bg-slate-200 flex items-center justify-center shrink-0 transition-colors">
+                  <i data-lucide="award" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-slate-900 text-sm sm:text-base">أكاديمية رياضية وفنون قتالية (Academy)</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">أكاديميات وبطولات</span>
+                  </div>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">فنون قتالية (كاراتيه، تايكوندو، كيك بوكسينغ)، جمباز، سباحة، واختبارات الأحزمة والمجموعات.</p>
+                </div>
+              </div>
+              <div class="w-5 h-5 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center shrink-0 check-indicator">
+                <div class="w-2.5 h-2.5 rounded-full bg-blue-600 hidden check-dot"></div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- =================== STEP 2: CAPACITY & OPERATIONAL PROJECTION =================== -->
+        <div id="wizard-step-2" class="wizard-step space-y-4 hidden">
+          <div class="text-right">
+            <h4 class="text-base sm:text-lg font-bold text-slate-900">حجم المشتركين والطاقة الاستيعابية</h4>
+            <p class="text-xs text-slate-500 mt-0.5">حدد النطاق الحالي لتهيئة الخادم السحابي المناسب لحجم نشاطك:</p>
+          </div>
+
+          <!-- Professional Segmented Capacity Presets -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" onclick="setMembersCount(30)" class="mem-preset-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-xs text-slate-700 transition-all cursor-pointer">
+              أقل من 50 مشترك
+            </button>
+            <button type="button" onclick="setMembersCount(50)" class="mem-preset-btn py-2.5 px-3 rounded-xl border-2 border-slate-900 bg-slate-900 font-bold text-xs text-white transition-all cursor-pointer shadow-xs">
+              50 - 150 (المتوسط)
+            </button>
+            <button type="button" onclick="setMembersCount(100)" class="mem-preset-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-xs text-slate-700 transition-all cursor-pointer">
+              150 - 300 مشترك
+            </button>
+            <button type="button" onclick="setMembersCount(200)" class="mem-preset-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-xs text-slate-700 transition-all cursor-pointer">
+              أكثر من 300 مشترك
+            </button>
+          </div>
+
+          <!-- Direct Numeric Input with Slider -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label for="input-current-mems" class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                <i data-lucide="users" class="w-4 h-4 text-slate-600"></i>
+                <span>أو تحديد عدد الأعضاء الفعلي بدقة:</span>
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input type="number" id="input-current-mems" min="1" max="5000" value="50" oninput="onMembersInput(this.value)" class="w-20 px-3 py-1.5 rounded-lg border border-slate-300 font-mono font-bold text-center text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 bg-white">
+                <span class="text-xs font-medium text-slate-600">عضو</span>
+              </div>
+            </div>
+            <input type="range" id="slider-current-mems" min="5" max="500" step="5" value="50" oninput="onMembersSlider(this.value)" class="w-full accent-blue-600 cursor-pointer">
+          </div>
+
+          <!-- OPERATIONAL YIELD ANALYSIS (High-End Clean Obsidian Card) -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-900 text-white border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-800">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="text-xs font-bold text-slate-200">تحليل كفاءة التحصيل والاستبقاء المتوقع</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono text-[11px] font-semibold border border-slate-700">تقدير تشغيلي</span>
+            </div>
+
+            <div>
+              <div class="text-xs text-slate-400">الهدف التشغيلي التقديري للمنشأة:</div>
+              <div class="text-sm sm:text-base font-bold text-white mt-1">
+                رفع الطاقة الاستيعابية الفعالة إلى <span id="projected-goal-badge" class="px-2.5 py-0.5 rounded-md bg-white text-slate-900 font-mono font-bold inline-block mx-1">150</span> مشتركاً نشطاً
+              </div>
+              <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                تساعد بوابات الدخول Turnstile المربوطة سحابياً والإشعارات التلقائية عبر WhatsApp في القضاء على التسرب المالي وضمان سداد الاشتراكات في مواعيدها.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5 pt-1 text-center">
+              <div class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                <div class="text-[10px] text-slate-400 font-semibold">المشتركون الحاليون</div>
+                <div id="stat-card-current" class="text-sm sm:text-base font-bold font-mono text-white mt-0.5">50</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                <div class="text-[10px] text-slate-400 font-semibold">انضباط التحصيل</div>
+                <div class="text-sm sm:text-base font-bold font-mono text-emerald-400 mt-0.5">+85%</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                <div class="text-[10px] text-slate-400 font-semibold">السعة المستهدفة</div>
+                <div id="stat-card-target" class="text-sm sm:text-base font-bold font-mono text-white mt-0.5">150</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== STEP 3: CUSTOM REGISTRATION DATA =================== -->
+        <div id="wizard-step-3" class="wizard-step space-y-3.5 hidden">
+          <div class="text-right">
+            <h4 class="text-base sm:text-lg font-bold text-slate-900" id="step3-heading" data-i18n="wizHeading">استيفاء بيانات التسجيل والتواصل</h4>
+            <p class="text-xs text-slate-500 mt-0.5" id="step3-subheading" data-i18n="wizSubheading">أدخل بياناتك بالكامل لإنشاء ملف نشاطك الرياضي وتفعيل الرابط المباشر:</p>
+          </div>
+
+          <!-- Free 14-Day Features Banner -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="font-bold text-slate-900 text-xs" data-i18n="wizFreeOfferTitle">تجربة سحابية مجانية شاملة لمدة 14 يوماً</div>
+              <p class="text-[11px] text-slate-600 mt-0.5" data-i18n="wizFreeOfferDesc">ربط بوابات الدخول الذكية + الكاشير POS + اشتراكات الأعضاء + دعم فني متواصل.</p>
+            </div>
+          </div>
+
+          <!-- Dynamic Fields Form -->
+          <form id="onboarding-form" onsubmit="submitOnboarding(event)" class="space-y-3 text-xs">
+            
+            <!-- Dynamic Section: Gym specific -->
+            <div id="fields-for-gym" class="space-y-2.5">
+              <div>
+                <label class="font-bold text-slate-700 block mb-1"><span data-i18n="wizGymNameLabel">اسم الجيم / المنشأة الرياضية</span> <span class="text-red-500">*</span></label>
+                <input type="text" id="reg-gym-name" placeholder="مثال: تايتان فيتنس جيم (Titan Fitness Club)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-slate-50/50 focus:bg-white transition-all">
+              </div>
+              <div>
+                <label class="font-bold text-slate-700 block mb-1"><span data-i18n="wizGymOwnerLabel">اسم المالك للجيم (رباعي)</span> <span class="text-red-500">*</span></label>
+                <input type="text" id="reg-gym-owner" placeholder="مثال: محمد أحمد محمود إبراهيم" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-slate-50/50 focus:bg-white transition-all">
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="font-bold text-slate-700 block mb-1"><span data-i18n="wizGovLabel">المحافظة في مصر</span> <span class="text-red-500">*</span></label>
+                  <select id="reg-gym-gov" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-white">
+                    <option value="القاهرة">القاهرة</option>
+                    <option value="الجيزة">الجيزة</option>
+                    <option value="الإسكندرية">الإسكندرية</option>
+                    <option value="القليوبية">القليوبية</option>
+                    <option value="الشرقية">الشرقية</option>
+                    <option value="الدقهلية (المنصورة)">الدقهلية (المنصورة)</option>
+                    <option value="الغربية (طنطا)">الغربية (طنطا)</option>
+                    <option value="المنوفية">المنوفية</option>
+                    <option value="البحيرة">البحيرة</option>
+                    <option value="دمياط">دمياط</option>
+                    <option value="بورسعيد">بورسعيد</option>
+                    <option value="الإسماعيلية">الإسماعيلية</option>
+                    <option value="السويس">السويس</option>
+                    <option value="بني سويف">بني سويف</option>
+                    <option value="الفيوم">الفيوم</option>
+                    <option value="المنيا">المنيا</option>
+                    <option value="أسيوط">أسيوط</option>
+                    <option value="سوهاج">سوهاج</option>
+                    <option value="قنا">قنا</option>
+                    <option value="الأقصر">الأقصر</option>
+                    <option value="أسوان">أسوان</option>
+                    <option value="البحر الأحمر">البحر الأحمر</option>
+                    <option value="جنوب سيناء">جنوب سيناء</option>
+                    <option value="شمال سيناء">شمال سيناء</option>
+                    <option value="مطروح">مطروح</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="font-bold text-slate-700 block mb-1"><span data-i18n="wizAddressLabel">العنوان بالتفصيل</span> <span class="text-red-500">*</span></label>
+                  <input type="text" id="reg-gym-address" placeholder="المنطقة، الشارع، وأقرب معلم رئيسي" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-slate-50/50 focus:bg-white transition-all">
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic Section: PT specific -->
+            <div id="fields-for-pt" class="space-y-2.5 hidden">
+              <div>
+                <label class="font-bold text-slate-700 block mb-1"><span data-i18n="wizPtNameLabel">اسم الكابتن (رباعي)</span> <span class="text-red-500">*</span></label>
+                <input type="text" id="reg-pt-name" placeholder="مثال: كابتن أحمد حسن علي مصطفى" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-slate-50/50 focus:bg-white transition-all">
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="font-bold text-slate-700 block mb-1"><span data-i18n="wizPtSpecialtyLabel">التخصص التدريبي الرئيسي</span> <span class="text-red-500">*</span></label>
+                  <select id="reg-pt-specialty" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-white">
+                    <option value="كمال أجسام وتضخيم عضلي">كمال أجسام وتضخيم عضلي</option>
+                    <option value="تخسيس وحرق دهون وشد قوام">تخسيس وحرق دهون وشد قوام</option>
+                    <option value="كروسفيت ولياقة بدنية شاملة (CrossFit)">كروسفيت ولياقة شاملة (CrossFit)</option>
+                    <option value="تأهيل حركي وإصابات ملاعب">تأهيل حركي وإصابات ملاعب</option>
+                    <option value="فتنس سيدات ونحت قوام">فتنس سيدات ونحت قوام</option>
+                    <option value="إعداد بطولات ومنافسات فيتنس">إعداد بطولات ومنافسات فيتنس</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="font-bold text-slate-700 block mb-1">مكان ونطاق التدريب <span class="text-red-500">*</span></label>
+                  <input type="text" id="reg-pt-location" placeholder="مثال: صالة جيم خاصة، فريلانسر، أو أونلاين" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-slate-50/50 focus:bg-white transition-all">
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic Section: Martial Arts / Academy specific -->
+            <div id="fields-for-martial" class="space-y-2.5 hidden">
+              <div>
+                <label class="font-bold text-slate-700 block mb-1"><span data-i18n="wizAcademyNameLabel">اسم الأكاديمية أو النادي الرياضي</span> <span class="text-red-500">*</span></label>
+                <input type="text" id="reg-academy-name" placeholder="مثال: أكاديمية النجوم للألعاب القتالية والرياضة" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-slate-50/50 focus:bg-white transition-all">
+              </div>
+              <div>
+                <label class="font-bold text-slate-700 block mb-1">اسم مدير أو مسؤول الأكاديمية (رباعي) <span class="text-red-500">*</span></label>
+                <input type="text" id="reg-academy-owner" placeholder="مثال: كابتن طارق محمود عبد العزيز" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-slate-50/50 focus:bg-white transition-all">
+              </div>
+              <div>
+                <label class="font-bold text-slate-700 block mb-1">الرياضات المتوفرة بالأكاديمية:</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5" id="sports-pills-container">
+                  <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700 transition-colors">
+                    <input type="checkbox" name="sports" value="كاراتيه" checked class="accent-blue-600">
+                    <span>كاراتيه</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700 transition-colors">
+                    <input type="checkbox" name="sports" value="تايكوندو" checked class="accent-blue-600">
+                    <span>تايكوندو</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700 transition-colors">
+                    <input type="checkbox" name="sports" value="كونغ فو ووشو" class="accent-blue-600">
+                    <span>كونغ فو ووشو</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700 transition-colors">
+                    <input type="checkbox" name="sports" value="كيك بوكسينغ & MMA" checked class="accent-blue-600">
+                    <span>كيك بوكسينغ & MMA</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700 transition-colors">
+                    <input type="checkbox" name="sports" value="جمباز" class="accent-blue-600">
+                    <span>جمباز</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700 transition-colors">
+                    <input type="checkbox" name="sports" value="سباحة" class="accent-blue-600">
+                    <span>سباحة</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700 transition-colors">
+                    <input type="checkbox" name="sports" value="ملاكمة كلاسيكية" class="accent-blue-600">
+                    <span>ملاكمة كلاسيكية</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700 transition-colors">
+                    <input type="checkbox" name="sports" value="جودو ومصارعة" class="accent-blue-600">
+                    <span>جودو ومصارعة</span>
+                  </label>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="font-bold text-slate-700 block mb-1">المحافظة والفرع <span class="text-red-500">*</span></label>
+                  <input type="text" id="reg-academy-address" placeholder="مثال: الجيزة - فرع المهندسين" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-slate-50/50 focus:bg-white transition-all">
+                </div>
+                <div>
+                  <label class="font-bold text-slate-700 block mb-1" data-i18n="wizAcademyAgeLabel">الفئات العمرية المشتركة:</label>
+                  <select id="reg-academy-age" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-xs bg-white">
+                    <option value="براعم وأشبال (4 - 12 سنة)">براعم وأشبال (4 - 12 سنة)</option>
+                    <option value="ناشئين وشباب (12 - 18 سنة)">ناشئين وشباب (12 - 18 سنة)</option>
+                    <option value="كبار وبطولات">كبار وبطولات</option>
+                    <option value="جميع الفئات العمرية">جميع الفئات العمرية</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Common Communication Fields (Phone / Gmail) -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                <i data-lucide="phone-call" class="w-4 h-4 text-slate-600"></i>
+                <span>بيانات التواصل المعتمدة وتفعيل الحساب:</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="font-bold text-slate-700 block mb-1">رقم الموبايل (WhatsApp) <span class="text-red-500">*</span></label>
+                  <input type="tel" id="reg-phone" required placeholder="010 / 011 / 012 / 015" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-600 bg-white">
+                </div>
+                <div>
+                  <label class="font-bold text-slate-700 block mb-1"><span data-i18n="wizEmailLabel">البريد الإلكتروني (Gmail)</span> <span class="text-red-500">*</span></label>
+                  <input type="email" id="reg-email" required placeholder="yourname@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-600 bg-white">
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-2">
+              <button type="submit" id="btn-submit-wizard" class="w-full py-3.5 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white text-sm shadow-sm active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer">
+                <span data-i18n="wizSubmitBtn">تأكيد البيانات وتفعيل التجربة المجانية (14 يوماً)</span>
+                <i data-lucide="arrow-left" class="w-4 h-4 rtl:rotate-0 ltr:rotate-180"></i>
+              </button>
+            </div>
+          </form>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer Controls -->
+      <div class="relative z-10 pt-3.5 border-t border-slate-100 flex items-center justify-between shrink-0">
+        <button type="button" onclick="prevWizardStep()" id="btn-wizard-prev" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors flex items-center gap-1.5 hidden cursor-pointer">
+          <i data-lucide="arrow-right" class="w-4 h-4 rtl:rotate-0 ltr:rotate-180"></i>
+          <span data-i18n="wizPrevBtn">السابق</span>
+        </button>
+        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+          <span data-i18n="wizSecureNote">تجربة آمنة 100% • اتصال سحابي مشفر</span>
+        </div>
+        <button type="button" onclick="nextWizardStep()" id="btn-wizard-next" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer">
+          <span data-i18n="wizNextBtn">التالي</span>
+          <i data-lucide="arrow-left" class="w-4 h-4 rtl:rotate-0 ltr:rotate-180"></i>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- Registration Success / Next Steps Modal -->
+  <div id="success-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="relative w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xl text-center">
+      <button id="close-success-btn" class="absolute top-5 left-5 rtl:left-5 rtl:right-auto ltr:right-5 ltr:left-auto p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" aria-label="Close">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto mb-4 shadow-2xs">
+        <i data-lucide="check" class="w-7 h-7"></i>
+      </div>
+
+      <h3 class="text-xl sm:text-2xl font-black text-slate-900 mb-1">تم استلام طلبك بنجاح</h3>
+      <p class="text-xs sm:text-sm text-slate-600 mb-4" id="success-greeting-text">
+        <span data-i18n="succDesc">أهلاً بك يا كابتن. تم تسجيل بيانات منشأتك بنجاح لتجهيز العرض التجريبي المخصص:</span>
+      </p>
+
+      <!-- Lead Summary Pill -->
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-right mb-4 text-xs space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-500" data-i18n="succGymLabel">المنشأة الرياضية:</span>
+          <span id="success-gym-name" class="font-bold text-slate-900"></span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-500" data-i18n="succOwnerLabel">المالك / المسؤول:</span>
+          <span id="success-owner-name" class="font-bold text-slate-900"></span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-500" data-i18n="succCapLabel">السعة التقديرية المستهدفة:</span>
+          <span id="success-goal-badge" class="font-bold text-emerald-700 font-mono">150 عضواً نشطاً خلال 90 يوماً</span>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-200">
+          <span class="text-slate-500" data-i18n="succContactLabel">بيانات الاتصال:</span>
+          <span id="success-user-contact" class="font-bold text-slate-900 font-mono"></span>
+        </div>
+      </div>
+
+
+      <!-- Instant WhatsApp Action -->
+      <div class="mb-5">
+        <a id="success-wa-btn" href="#" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/25 transition-all hover:scale-[1.01]">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          <span data-i18n="succWaBtn">محادثة فورية عبر WhatsApp لتفعيل العرض الآن</span>
+        </a>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="enter-demo-btn" class="flex-1 py-3 rounded-xl font-bold bg-[#0245ec] hover:bg-[#0034b8] text-white text-xs sm:text-sm shadow-md shadow-[#0245ec]/25 transition-all text-center cursor-pointer">
+          <span data-i18n="succExploreBtn">استكشاف لوحة التحكم المباشرة</span>
+        </button>
+        <button id="ok-success-btn" class="sm:w-auto px-5 py-3 rounded-xl font-bold border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm transition-all cursor-pointer">
+          <span data-i18n="succOkBtn">حسناً، تم</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Demo Video Modal -->
+  <div id="demo-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="relative w-full max-w-3xl rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+        <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+          <i data-lucide="play" class="w-4 h-4 text-[#0245ec] fill-current"></i>
+          <span data-i18n="modalTitle">عرض توضيحي لنظام Tatweer SAS Management</span>
+        </h3>
+        <button id="close-demo-btn" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Video / Interactive Mock Area -->
+      <div class="aspect-video bg-slate-50 rounded-2xl border border-slate-200 flex flex-col items-center justify-center text-center p-6 relative overflow-hidden group">
+        <div class="w-16 h-16 rounded-full bg-[#0245ec]/10 border border-[#0245ec]/20 flex items-center justify-center text-[#0245ec] mb-4 group-hover:scale-110 transition-transform">
+          <i data-lucide="play" class="w-8 h-8 fill-current ml-1"></i>
+        </div>
+        <h4 class="text-lg font-bold text-slate-900 mb-2" data-i18n="modalVideoTitle">جولة سريعة داخل النظام وبوابات الدخول (3 دقائق)</h4>
+        <p class="text-xs text-slate-500 max-w-md" data-i18n="modalVideoDesc">شاهد كيف يتم تسجيل العضو، وفتح البوابة عبر QR Code، وجدولة حصص التدريب الشخصي بسلاسة تامة.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive App Download Modal (iOS & Android) -->
+  <div id="app-download-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-4 transition-all">
+    <div class="relative w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xl overflow-hidden">
+      
+      <!-- Top Glow Accent -->
+      <div class="absolute -top-16 left-1/2 -translate-x-1/2 w-48 h-48 bg-[#0245ec]/15 rounded-full blur-3xl pointer-events-none"></div>
+
+      <!-- Header with Close button -->
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-blue-50 text-[#0245ec] flex items-center justify-center shadow-xs">
+            <i data-lucide="smartphone" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-black text-slate-900 text-base sm:text-lg" data-i18n="appModalTitle">تحميل تطبيق Tatweer SAS</h3>
+            <p class="text-xs text-slate-500 font-medium" data-i18n="appModalSubtitle">متاح رسميّاً على نظامي iOS و Android</p>
+          </div>
+        </div>
+        <button onclick="closeAppModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Segmented Platform Selector (iOS / Android) -->
+      <div class="grid grid-cols-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80 mb-6" dir="ltr">
+        <button id="modal-tab-ios" onclick="switchAppModalTab('ios')" class="flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-xs transition-all cursor-pointer">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.86.96-2.95-1 .04-2.15.65-2.82 1.44-.59.68-1.1 1.77-.96 2.83 1.11.09 2.19-.55 2.82-1.32z"/>
+          </svg>
+          <span>Apple iOS (iPhone)</span>
+        </button>
+
+        <button id="modal-tab-android" onclick="switchAppModalTab('android')" class="flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 512 512">
+            <path fill="#00c3ff" d="M38.5 25.4c-4.9 5.3-7.8 13.5-7.8 24.3v412.6c0 10.8 2.9 19 7.8 24.3l1.3 1.3 231.1-231.1v-5.4L39.8 24.1l-1.3 1.3z"/>
+            <path fill="#00e676" d="M348.1 342.7l-77.2-77.2v-5.4l77.2-77.2 1.7 1 91.4 51.9c26.1 14.8 26.1 39.1 0 54l-91.4 51.9-1.7 1z"/>
+            <path fill="#ff334c" d="M349.8 341.7l-78.9-78.9L38.5 487.6c8.6 9.1 22.8 10.2 38.8 1.2l272.5-147.1z"/>
+            <path fill="#ffba00" d="M349.8 170.3L77.3 23.2C61.3 14.1 47.1 15.3 38.5 24.4l232.4 224.8 78.9-78.9z"/>
+          </svg>
+          <span>Android (Google Play)</span>
+        </button>
+      </div>
+
+      <!-- QR Code Scanner Area -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 text-center mb-6">
+        <div class="w-36 h-36 mx-auto bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-center mb-3">
+          <i data-lucide="qr-code" class="w-28 h-28 text-slate-900"></i>
+        </div>
+        <p class="text-xs font-bold text-slate-800 mb-1" data-i18n="appModalScanHint">امسح الباركود بكاميرا هاتفك للفتح الفوري</p>
+        <span id="modal-platform-hint" class="text-[11px] text-slate-500" data-i18n="appModalIosHint">متوافق مع جميع أجهزة iPhone بنظام iOS 16 وأحدث</span>
+      </div>
+
+      <!-- Direct Action Buttons -->
+      <div class="flex flex-col gap-2.5">
+        <a id="modal-direct-download" href="/member-gym.html" target="_blank" class="w-full py-3.5 px-4 rounded-xl font-bold bg-[#0245ec] hover:bg-[#0034b8] text-white text-xs sm:text-sm shadow-md shadow-[#0245ec]/25 flex items-center justify-center gap-2 transition-all">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span id="modal-btn-label" data-i18n="appModalDirectBtn">فتح صفحة التحميل على App Store</span>
+        </a>
+
+        <a href="/app/" target="_blank" class="w-full py-3 px-4 rounded-xl font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm flex items-center justify-center gap-2 transition-all">
+          <i data-lucide="sparkles" class="w-4 h-4 text-[#0245ec]"></i>
+          <span>فتح التطبيق المباشر (Flutter App)</span>
+        </a>
+      </div>
+
+      <!-- Security note -->
+      <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-center gap-4 text-[11px] font-bold text-slate-500">
+        <span class="flex items-center gap-1"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i> آمن ومُشفر 100%</span>
+        <span>•</span>
+        <span class="flex items-center gap-1"><i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i> حجم خفيف 24 MB</span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Custom Scripts -->
+  <script src="script.js"></script>
+</body>
+</html>

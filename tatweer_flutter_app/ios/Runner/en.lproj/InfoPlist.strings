@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Tatweer";
+"CFBundleName" = "Tatweer";
+"NSCameraUsageDescription" = "The app needs camera access to scan smart gate QR codes and confirm entry.";

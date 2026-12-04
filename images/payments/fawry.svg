@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 45" width="140" height="45">
+  <rect width="140" height="45" rx="8" fill="#ffffff"/>
+  <g transform="translate(12, 6)">
+    <!-- Fawry Yellow Emblem -->
+    <rect x="0" y="2" width="36" height="28" rx="6" fill="#FFC107"/>
+    <!-- Swallow bird silhouette -->
+    <path d="M12 21c4-2 9-7 14-13-2 5-3 9-1 12-3-1-6-2-8-1l-5 2z" fill="#002B49"/>
+    <!-- Fawry Text -->
+    <text x="42" y="21" font-family="sans-serif" font-weight="900" font-size="18" fill="#002B49" letter-spacing="-0.5">fawry</text>
+    <text x="96" y="21" font-family="sans-serif" font-weight="bold" font-size="14" fill="#FFC107">فوري</text>
+  </g>
+</svg>

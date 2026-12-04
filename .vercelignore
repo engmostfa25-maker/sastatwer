@@ -1,0 +1,6 @@
+tatweer_flutter_app/
+.git/
+.vercel/
+node_modules/
+downloads/
+*.mp3

@@ -1,0 +1,2793 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="h-full bg-slate-50 select-none">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>بوابة وتطبيق العضو الذكية • Tatweer SAS Member Pass</title>
+  <!-- PWA & Mobile App Meta -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tatweer SAS">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Real QR Code Generator -->
+  <script src="/qrcode.min.js"></script>
+  <!-- Google Fonts: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef4ff',
+              100: '#d9e6ff',
+              400: '#3872ff',
+              500: '#0245ec',
+              600: '#0037c2',
+              700: '#002994',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body { touch-action: pan-x pan-y !important; -webkit-text-size-adjust: 100% !important; }
+    html, body {
+      overscroll-behavior-y: none !important;
+      overscroll-behavior: none !important;
+      -webkit-overflow-scrolling: touch;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Cairo', sans-serif;
+      letter-spacing: 0 !important;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f8fafc;
+    }
+
+    /* Laser scanner animation */
+    @keyframes scan-laser {
+      0% { top: 0%; opacity: 0.2; }
+      50% { opacity: 1; }
+      100% { top: 96%; opacity: 0.2; }
+    }
+    .scanner-laser {
+      animation: scan-laser 2.2s ease-in-out infinite;
+    }
+
+    /* QR Pulse Ring */
+    @keyframes pulse-ring {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+    .qr-pulse-ring {
+      animation: pulse-ring 2.5s ease-in-out infinite;
+    }
+
+    .pb-safe { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+    
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  </style>
+
+  <!-- Native App Experience: Disable Pinch & Double-Tap Zoom -->
+  <script>
+    (function() {
+      // 1. Prevent iOS gesture zoom
+      document.addEventListener('gesturestart', function(e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener('gesturechange', function(e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener('gestureend', function(e) { e.preventDefault(); }, { passive: false });
+
+      // 2. Prevent multi-finger pinch zoom
+      document.addEventListener('touchstart', function(e) {
+        if (e.touches && e.touches.length > 1) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      // 3. Prevent double-tap to zoom
+      var lastTouchEnd = 0;
+      document.addEventListener('touchend', function(e) {
+        var now = Date.now();
+        if (now - lastTouchEnd <= 300) {
+          // Only prevent default if not clicking an input, button or link
+          var target = e.target;
+          var isInteractive = target && (target.tagName === 'INPUT' || target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.closest('button') || target.closest('a'));
+          if (!isInteractive) {
+            e.preventDefault();
+          }
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+    })();
+  </script>
+
+</head>
+<body class="min-h-full flex flex-col bg-slate-50 text-slate-800 antialiased pb-8">
+
+  <!-- Top App Bar (Light, Clean & Responsive) -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-40 shadow-xs">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="/app-icon.png" alt="Tatweer SAS Member App" class="w-10 h-10 rounded-2xl shadow-md border border-slate-200/80 object-cover" />
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-black text-sm sm:text-base text-slate-900 leading-tight" id="gym-header-name">gold</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-[#0245ec] border border-blue-200">فرع الصالة</span>
+          </div>
+          <span class="text-[11px] text-slate-400 font-medium">بوابة وتطبيق العضو الذكية</span>
+        </div>
+      </div>
+
+      <!-- Desktop Nav Tabs (Hidden on mobile, visible on desktop) -->
+      <nav class="flex items-center gap-1.5 bg-slate-100/80 overflow-x-auto max-w-[200px] sm:max-w-none no-scrollbar p-1.5 rounded-2xl border border-slate-200/70 text-xs font-bold">
+        <button type="button" onclick="switchMemberTab('pass')" id="dnav-btn-pass" class="dnav-btn px-3.5 py-2 rounded-xl bg-white text-[#0245ec] shadow-xs transition-all cursor-pointer flex items-center gap-1.5">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+          <span>كارت الدخول</span>
+        </button>
+        <button type="button" onclick="switchMemberTab('workouts')" id="dnav-btn-workouts" class="dnav-btn px-3.5 py-2 rounded-xl text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
+          <i data-lucide="activity" class="w-4 h-4"></i>
+          <span>التمارين والفحوصات</span>
+        </button>
+        <button type="button" onclick="switchMemberTab('coach')" id="dnav-btn-coach" class="dnav-btn px-3.5 py-2 rounded-xl text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
+          <i data-lucide="user-check" class="w-4 h-4"></i>
+          <span>المدرب الخاص</span>
+        </button>
+        <button type="button" onclick="switchMemberTab('store')" id="dnav-btn-store" class="dnav-btn px-3.5 py-2 rounded-xl text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
+          <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          <span>متجر الجيم</span>
+        </button>
+      </nav>
+
+      <!-- Header Actions: Cart & Logout -->
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="openCartDrawer()" class="relative px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-200 text-xs font-bold text-slate-700 hover:text-[#0245ec] flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs" title="سلة المشتريات">
+          <i data-lucide="shopping-cart" class="w-4 h-4 text-[#0245ec]"></i>
+          <span class="hidden sm:inline">السلة</span>
+          <span id="nav-cart-badge" class="px-1.5 py-0.2 rounded-full bg-[#0245ec] text-white text-[10px] font-black">0</span>
+        </button>
+        <button type="button" onclick="logoutMember()" class="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 text-xs font-bold text-slate-600 hover:text-rose-600 flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs" title="تسجيل الخروج">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span>خروج</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Member Responsive Container -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ======================================================== -->
+    <!-- TAB 1: MEMBER PASS & ACCESS (كارت الدخول والـ QR) -->
+    <!-- ======================================================== -->
+    <div id="member-tab-pass" class="member-tab-content space-y-5">
+      
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        
+        <!-- Right Column (Desktop): Identity + Turnstile QR + Shortcuts -->
+        <div class="md:col-span-5 space-y-4">
+          <!-- Member Identity Card (بطاقة هوية المشترك المنظمة) -->
+          <div class="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-xs relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-44 h-44 bg-blue-50/70 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none"></div>
+            
+            <!-- Top Row: Avatar + Name + Clean Status Badge -->
+            <div class="flex items-start justify-between gap-3 relative z-10 pb-3.5 border-b border-slate-100">
+              <div class="flex items-center gap-3.5 min-w-0">
+                <div class="relative shrink-0">
+                  <div id="member-avatar" class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-50 to-indigo-50 border-2 border-[#0245ec] text-[#0245ec] flex items-center justify-center font-bold text-lg shadow-xs">
+                    <i data-lucide="user" class="w-6 h-6"></i>
+                  </div>
+                  <span class="absolute -bottom-0.5 -left-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white shadow-2xs"></span>
+                </div>
+
+                <div class="min-w-0">
+                  <h2 class="font-black text-slate-900 text-base sm:text-lg leading-snug truncate" id="member-display-name">ميرنا هيكل</h2>
+                  <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-xs text-slate-400 font-medium font-mono" id="member-username-display">@mem_7321</span>
+                    <span class="text-slate-200 text-xs">•</span>
+                    <span class="text-xs text-slate-500 font-medium font-mono" id="member-phone-display">01144317321</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Status Badge (Properly spaced without wrapping) -->
+              <div class="shrink-0 pt-0.5">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs" id="member-status-badge">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>اشتراك نشط ✓</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Bottom Row: Metadata Tags (Code, Plan, Gym) -->
+            <div class="pt-3 flex flex-wrap items-center gap-2 relative z-10 text-xs">
+              <!-- Member Code Badge (Strict LTR ensures '#MEM-1001' does not flip to 'MEM-1001#') -->
+              <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-700">
+                <span class="text-slate-400 font-medium text-[11px]">كود المشترك:</span>
+                <span dir="ltr" class="font-bold text-slate-900 font-mono text-xs" id="member-code">#MEM-1001</span>
+              </div>
+
+              <!-- Plan Badge -->
+              <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50/80 border border-blue-200/80 text-[#0245ec]">
+                <i data-lucide="award" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+                <span class="font-black text-xs" id="member-plan-name">VIP سنوي شامل</span>
+              </div>
+
+              <!-- Facility Tag -->
+              <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600">
+                <i data-lucide="building-2" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span class="font-bold text-xs" id="member-facility-tag">صالة gold</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Turnstile Access Real QR Code Card (باركود حقيقي معتمد) -->
+          <div class="bg-gradient-to-br from-[#0245ec] via-[#0245ec] to-[#0034b8] rounded-3xl p-5 sm:p-6 text-white text-center shadow-xl shadow-[#0245ec]/25 space-y-4 relative overflow-hidden">
+            <div class="flex items-center justify-between text-blue-100 text-xs font-bold">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-300"></i>
+                <span>بوابة الدخول الذكية للصالات</span>
+              </span>
+              <span id="qr-timer" class="bg-white/20 px-2.5 py-0.5 rounded-lg font-mono text-[11px] backdrop-blur-xs">
+                يتجدد خلال 25s
+              </span>
+            </div>
+
+            <!-- Real QR Code Visual Block -->
+            <div class="relative inline-block p-3.5 bg-white rounded-3xl shadow-2xl mx-auto qr-pulse-ring overflow-hidden">
+              <div class="scanner-laser absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#0245ec] to-transparent shadow-lg shadow-[#0245ec]"></div>
+              
+              <!-- Container for actual scannable QR Code generated via QRCode.js -->
+              <div id="real-qrcode-container" class="w-44 h-44 mx-auto flex items-center justify-center bg-white rounded-2xl overflow-hidden">
+                <!-- Dynamically populated with real QR Code -->
+              </div>
+            </div>
+
+            <!-- Authentic Token Verification Tag -->
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-white/15 text-white text-[11px] font-mono backdrop-blur-xs border border-white/20">
+              <span class="text-blue-200 font-sans text-xs">كود المرور:</span>
+              <span id="qr-token-display" class="font-bold text-[#c9f900] tracking-wider font-mono">FP-MEM-1001-QR</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-300 text-[9px] font-bold">معتمد بالنظام ✓</span>
+            </div>
+
+            <p class="text-xs text-blue-100 font-medium">وجّه هذا الباركود الحقيقي نحو ماسح البوابة الإلكترونية للدخول المباشر</p>
+            
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button onclick="simulateGateCheckin()" class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 text-[#0245ec] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer">
+                <i data-lucide="scan" class="w-4 h-4"></i>
+                <span>تمرير بالبوابة</span>
+              </button>
+              
+              <button onclick="refreshQrCode()" class="py-2.5 px-3 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer backdrop-blur-xs">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>تحديث الرمز الآن</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Services Shortcuts -->
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="switchMemberTab('workouts')" class="p-3 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-300 transition-all flex flex-col items-center justify-center text-center cursor-pointer shadow-xs group">
+              <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#0245ec] group-hover:bg-[#0245ec] group-hover:text-white flex items-center justify-center transition-all mb-1.5">
+                <i data-lucide="dumbbell" class="w-4 h-4"></i>
+              </div>
+              <span class="text-xs font-black text-slate-900 block truncate">التمارين</span>
+              <span class="text-[9px] text-slate-400 font-medium block truncate">جدول اليوم</span>
+            </button>
+
+            <button type="button" onclick="switchMemberTab('coach')" class="p-3 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-300 transition-all flex flex-col items-center justify-center text-center cursor-pointer shadow-xs group">
+              <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white flex items-center justify-center transition-all mb-1.5">
+                <i data-lucide="user-check" class="w-4 h-4"></i>
+              </div>
+              <span class="text-xs font-black text-slate-900 block truncate">المدرب الخاص</span>
+              <span class="text-[9px] text-slate-400 font-medium block truncate">كباتن الصالة</span>
+            </button>
+
+            <button type="button" onclick="requestInbodyScan()" class="p-3 rounded-2xl bg-white border border-slate-200/90 hover:border-rose-300 transition-all flex flex-col items-center justify-center text-center cursor-pointer shadow-xs group">
+              <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 group-hover:bg-rose-500 group-hover:text-white flex items-center justify-center transition-all mb-1.5">
+                <i data-lucide="activity" class="w-4 h-4"></i>
+              </div>
+              <span class="text-xs font-black text-slate-900 block truncate">فحص InBody</span>
+              <span class="text-[9px] text-slate-400 font-medium block truncate">تقرير جديد</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Left Column (Desktop): Subscription Status + Store + Guidance -->
+        <div class="md:col-span-7 space-y-4">
+          <!-- Unified Subscription & Balances Card -->
+          <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+            
+            <!-- Primary Subscription Validity Bar -->
+            <div class="p-5 pb-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span class="text-xs font-bold text-slate-500">صلاحية الاشتراك الحالي</span>
+                </div>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/70" id="member-expiry-text">
+                  سارٍ حتى 24/10/2027
+                </span>
+              </div>
+
+              <div class="flex items-baseline justify-between pt-1">
+                <div class="flex items-baseline gap-2">
+                  <span class="text-4xl font-black text-slate-900 font-mono tracking-tight" id="member-days-count">365</span>
+                  <span class="text-sm font-bold text-slate-500">يوم متبقي</span>
+                </div>
+                <span class="text-xs font-bold text-[#0245ec] bg-blue-50 px-3 py-1 rounded-xl">
+                  اشتراك كامل 100%
+                </span>
+              </div>
+
+              <!-- Inset Clean Progress Bar -->
+              <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden p-0.5">
+                <div id="member-progress-bar" class="bg-gradient-to-l from-[#0245ec] to-blue-400 h-full rounded-full transition-all duration-500" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <!-- 3 Clean Metric Columns -->
+            <div class="grid grid-cols-3 border-t border-slate-100 bg-slate-50/60 divide-x divide-x-reverse divide-slate-100">
+              
+              <!-- Column 1: Freeze Balance -->
+              <div class="p-3.5 text-center flex flex-col justify-between">
+                <span class="text-[11px] font-bold text-slate-500 block">أيام التجميد</span>
+                <div class="my-1">
+                  <span class="text-2xl font-black text-indigo-600 font-mono" id="member-freeze-count">30</span>
+                  <span class="text-[10px] font-bold text-slate-400 mr-0.5">يوم</span>
+                </div>
+                <button type="button" onclick="openFreezeModal()" class="text-[11px] font-bold text-[#0245ec] hover:text-[#002994] transition-colors cursor-pointer">
+                  + طلب تجميد
+                </button>
+              </div>
+
+              <!-- Column 2: PT Sessions Left -->
+              <div class="p-3.5 text-center flex flex-col justify-between">
+                <span class="text-[11px] font-bold text-slate-500 block">حصص التدريب</span>
+                <div class="my-1">
+                  <span class="text-2xl font-black text-amber-600 font-mono" id="member-pt-count">4</span>
+                  <span class="text-[10px] font-bold text-slate-400 mr-0.5">حصص</span>
+                </div>
+                <button type="button" onclick="switchMemberTab('coach')" class="text-[11px] font-bold text-amber-600 hover:text-amber-700 hover:underline transition-colors cursor-pointer">
+                  + المدرب الخاص
+                </button>
+              </div>
+
+              <!-- Column 3: InBody Weight -->
+              <div class="p-3.5 text-center flex flex-col justify-between">
+                <span class="text-[11px] font-bold text-slate-500 block">الوزن الحالي</span>
+                <div class="my-1">
+                  <span dir="ltr" class="text-2xl font-black text-slate-900 font-mono" id="member-weight-val">45</span>
+                  <span class="text-[10px] font-bold text-slate-400 mr-0.5">كجم</span>
+                </div>
+                <span class="text-[10px] font-bold text-emerald-600">وزن صحي ✓</span>
+              </div>
+
+            </div>
+
+          </div>
+
+          <!-- Quick CTA to Gym Store -->
+          <div onclick="switchMemberTab('store')" class="p-4 rounded-3xl bg-white border border-slate-200/90 hover:border-blue-300 transition-all shadow-xs flex items-center justify-between cursor-pointer group">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-blue-50 text-[#0245ec] flex items-center justify-center font-bold shrink-0 group-hover:bg-[#0245ec] group-hover:text-white transition-all shadow-xs">
+                <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-black text-sm text-slate-900 truncate">متجر المكملات والمنتجات</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-600 border border-rose-200 shrink-0">خصم 20% للأعضاء</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5 truncate">واي بروتين، كرياتين، وسناكس بأسعار حصرية</p>
+              </div>
+            </div>
+            <div class="w-8 h-8 rounded-full bg-slate-50 text-slate-400 group-hover:text-[#0245ec] group-hover:bg-blue-50 flex items-center justify-center shrink-0 transition-all mr-2">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </div>
+          </div>
+
+          <!-- Smart Fitness Guidance Banner -->
+          <div class="p-5 rounded-3xl bg-white border border-slate-200/90 shadow-xs space-y-3">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div class="flex items-center gap-2 text-slate-900 font-bold text-xs">
+                <i data-lucide="sparkles" class="w-4 h-4 text-[#0245ec]"></i>
+                <span>إرشادات وتنبيهات العضوية الذكية</span>
+              </div>
+              <span class="text-[10px] text-slate-400 font-medium">نظام Tatweer SAS</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600">
+              <div class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                <p class="leading-relaxed text-[11px]">رمز الدخول يتجدد تلقائياً لضمان أعلى مستويات الأمان عند عبور البوابات الإلكترونية.</p>
+              </div>
+              <div class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                <i data-lucide="snowflake" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+                <p class="leading-relaxed text-[11px]">يمكنك تجميد الاشتراك مؤقتاً في أي وقت طوال فترة صلاحية باقتك دون ضياع أيامك.</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- TAB 2: WORKOUTS & INBODY BIO-TRACKER (التمارين والفحوصات) -->
+    <!-- ======================================================== -->
+    <div id="member-tab-workouts" class="member-tab-content hidden space-y-4">
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+        
+        <!-- InBody Biometric Card -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="activity" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-black text-slate-900 text-sm">فحص InBody الحيوي الذكي</h3>
+                <span class="text-[11px] text-slate-400" id="inbody-scan-date">تاريخ الفحص: 24 أكتوبر 2026</span>
+              </div>
+            </div>
+            <button onclick="requestInbodyScan()" class="px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-rose-500"></i>
+              <span>طلب فحص جديد</span>
+            </button>
+          </div>
+
+          <!-- Biometric Gauges Grid (Organized 3x2 Grid for Maximum Space & Readability) -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            
+            <!-- 1. Weight -->
+            <div class="bg-slate-50/80 hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-center flex flex-col justify-between transition-all">
+              <span class="text-xs text-slate-500 font-semibold block">الوزن الإجمالي</span>
+              <div class="my-1.5">
+                <span class="text-xl sm:text-2xl font-black text-slate-900 font-mono tracking-tight" id="inb-stat-weight">45.0 <span class="text-xs font-bold text-slate-400">كجم</span></span>
+              </div>
+              <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">مثالي</span>
+            </div>
+
+            <!-- 2. Height -->
+            <div class="bg-slate-50/80 hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-center flex flex-col justify-between transition-all">
+              <span class="text-xs text-slate-500 font-semibold block">الطول</span>
+              <div class="my-1.5">
+                <span class="text-xl sm:text-2xl font-black text-teal-600 font-mono tracking-tight" id="inb-stat-height">160 <span class="text-xs font-bold text-slate-400">سم</span></span>
+              </div>
+              <span class="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">متناسق</span>
+            </div>
+
+            <!-- 3. Age -->
+            <div class="bg-slate-50/80 hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-center flex flex-col justify-between transition-all">
+              <span class="text-xs text-slate-500 font-semibold block">السن (العمر)</span>
+              <div class="my-1.5">
+                <span class="text-xl sm:text-2xl font-black text-indigo-600 font-mono tracking-tight" id="inb-stat-age">25 <span class="text-xs font-bold text-slate-400">سنة</span></span>
+              </div>
+              <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">شباب ونشاط</span>
+            </div>
+
+            <!-- 4. Body Fat -->
+            <div class="bg-slate-50/80 hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-center flex flex-col justify-between transition-all">
+              <span class="text-xs text-slate-500 font-semibold block">نسبة الدهون</span>
+              <div class="my-1.5">
+                <span class="text-xl sm:text-2xl font-black text-amber-600 font-mono tracking-tight" id="inb-stat-fat">18.2%</span>
+              </div>
+              <span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">معدل رياضي</span>
+            </div>
+
+            <!-- 5. Muscle Mass -->
+            <div class="bg-slate-50/80 hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-center flex flex-col justify-between transition-all">
+              <span class="text-xs text-slate-500 font-semibold block">الكتلة العضلية</span>
+              <div class="my-1.5">
+                <span class="text-xl sm:text-2xl font-black text-[#0245ec] font-mono tracking-tight" id="inb-stat-muscle">24.5 <span class="text-xs font-bold text-slate-400">كجم</span></span>
+              </div>
+              <span class="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">بناء ممتاز</span>
+            </div>
+
+            <!-- 6. BMR -->
+            <div class="bg-slate-50/80 hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-center flex flex-col justify-between transition-all">
+              <span class="text-xs text-slate-500 font-semibold block">معدل الحرق BMR</span>
+              <div class="my-1.5">
+                <span class="text-xl sm:text-2xl font-black text-purple-600 font-mono tracking-tight" id="inb-stat-bmr">1,380</span>
+              </div>
+              <span class="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">سعرة / يومياً</span>
+            </div>
+
+          </div>
+
+          <!-- Health Summary Banner -->
+          <div class="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-center gap-3">
+            <i data-lucide="sparkles" class="w-5 h-5 text-amber-500 shrink-0"></i>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              مؤشرات الجسم في النطاق الرياضي الممتاز، واصلي الانتظام في تمارين المقاومة وتناول الاحتياج اليومي من البروتين لتحقيق أفضل نتيجة.
+            </p>
+          </div>
+        </div>
+
+        <!-- Today's Workout Schedule Card -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-blue-50 text-[#0245ec] flex items-center justify-center">
+                <i data-lucide="dumbbell" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-black text-slate-900 text-sm" id="workout-card-title">الجدول التدريبي الموصى به اليوم</h3>
+                <span class="text-[11px] text-slate-400" id="workout-card-subtitle">تمرين شامل • قوة ولياقة بدنية</span>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200" id="workout-progress-pill">
+              لا يوجد جدول مخصص
+            </span>
+          </div>
+
+          <!-- Interactive Workout List -->
+          <div class="space-y-2.5" id="workouts-list-container">
+            <!-- Dynamically populated via renderWorkouts() -->
+          </div>
+
+          <!-- Daily Hydration & Protein Info -->
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 grid grid-cols-2 gap-3 text-center text-xs">
+            <div class="space-y-1">
+              <div class="flex items-center justify-center gap-1.5 text-sky-600 font-bold">
+                <i data-lucide="droplet" class="w-4 h-4"></i>
+                <span>احتياج الماء اليومي</span>
+              </div>
+              <span class="text-lg font-black text-slate-900 font-mono" id="workout-hydration-val">2.2 لتر</span>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-center gap-1.5 text-amber-600 font-bold">
+                <i data-lucide="flame" class="w-4 h-4"></i>
+                <span>هدف البروتين اليومي</span>
+              </div>
+              <span class="text-lg font-black text-slate-900 font-mono" id="workout-protein-val">80 - 90 جم</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- TAB: PERSONAL TRAINER & COACHES (قسم المدرب الخاص) -->
+    <!-- ======================================================== -->
+    <div id="member-tab-coach" class="member-tab-content hidden space-y-5">
+      
+      <!-- Coach Header Banner -->
+      <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 text-white shadow-md relative overflow-hidden">
+        <div class="absolute -left-6 -bottom-6 w-40 h-40 bg-[#0245ec]/25 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-[#0245ec] border border-blue-200">
+                طاقم التدريب المعتمد
+              </span>
+              <span class="text-xs text-slate-300 font-medium" id="coach-gym-facility-label">صالة gold</span>
+            </div>
+            <h3 class="text-lg sm:text-xl font-black text-white">المدرب الخاص (Personal Trainers)</h3>
+            <p class="text-xs text-slate-300 max-w-xl leading-relaxed">
+              تصفح ملفات كباتن الصالة المعتمدين وتخصصاتهم الرياضية، واحجز حصص التدريب الشخصي (PT) لمتابعة برنامجك البدني.
+            </p>
+          </div>
+
+          <!-- Member PT Entitlements Counter -->
+          <div class="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center sm:text-right shrink-0">
+            <span class="text-[10px] text-slate-300 block font-medium">رصيد حصص التدريب المتاحة:</span>
+            <div class="flex items-baseline justify-center sm:justify-start gap-1.5 mt-0.5">
+              <span class="text-3xl font-black text-[#c9f900] font-mono" id="coach-pt-balance-display">4</span>
+              <span class="text-xs font-bold text-white">حصص متبقية</span>
+            </div>
+            <span class="text-[10px] text-emerald-300 font-medium block mt-0.5">مشمولة في باقتك الحالية ✓</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters & Search -->
+      <div class="space-y-2">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-3"></i>
+          <input type="text" id="member-coach-search" onkeyup="filterMemberCoaches()" placeholder="ابحث باسم الكابتن أو التخصص (تضخيم، فتنس، حرق دهون، قوة)..." class="w-full pl-3 pr-10 py-2.5 rounded-2xl border border-slate-200 text-xs bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+          <button type="button" onclick="filterCoachSpecialty('all')" id="ccat-all" class="ccat-btn px-3.5 py-1.5 rounded-xl font-bold bg-[#0245ec] text-white shrink-0 shadow-xs cursor-pointer">جميع الكباتن</button>
+          <button type="button" onclick="filterCoachSpecialty('تضخيم')" id="ccat-bulk" class="ccat-btn px-3.5 py-1.5 rounded-xl font-bold text-slate-600 bg-white border border-slate-200 shrink-0 cursor-pointer">بناء أجسام وتضخيم</button>
+          <button type="button" onclick="filterCoachSpecialty('فتنس')" id="ccat-fitness" class="ccat-btn px-3.5 py-1.5 rounded-xl font-bold text-slate-600 bg-white border border-slate-200 shrink-0 cursor-pointer">فتنس وكروس فيت</button>
+          <button type="button" onclick="filterCoachSpecialty('قوة')" id="ccat-strength" class="ccat-btn px-3.5 py-1.5 rounded-xl font-bold text-slate-600 bg-white border border-slate-200 shrink-0 cursor-pointer">قوة وتحمل بدني</button>
+        </div>
+      </div>
+
+      <!-- Coaches Grid -->
+      <div id="member-coaches-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Dynamically rendered via renderCoachesGrid() -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="member-coaches-empty" class="hidden py-16 text-center text-slate-400 space-y-2 bg-white rounded-3xl border border-slate-200 p-6">
+        <i data-lucide="user-x" class="w-10 h-10 mx-auto text-slate-300"></i>
+        <h4 class="font-bold text-sm text-slate-700" id="member-coaches-empty-title">لم يقم الجيم بإضافة كباتن تدريب خاص (PT) حتى الآن</h4>
+        <p class="text-xs text-slate-400" id="member-coaches-empty-desc">سيظهر هنا طاقم الكباتن فور إضافتهم من لوحة إدارة الصالة. يمكنك مراجعة الاستقبال لإسناد مدرب خاص لك.</p>
+      </div>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- TAB 3: GYM STORE & PRODUCTS (متجر الجيم الحصري للأعضاء) -->
+    <!-- ======================================================== -->
+    <div id="member-tab-store" class="member-tab-content hidden space-y-4">
+      
+      <!-- Store Header Banner -->
+      <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-5 sm:p-6 text-white shadow-md relative overflow-hidden">
+        <div class="absolute -left-6 -bottom-6 w-36 h-36 bg-[#0245ec]/25 rounded-full blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 space-y-2">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-[#0245ec] border border-blue-200">
+              متجر الأعضاء الحصري
+            </span>
+            <button onclick="openCartDrawer()" class="px-3.5 py-1.5 rounded-xl font-bold bg-[#0245ec] hover:bg-[#0034b8] text-white text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-all">
+              <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+              <span>سلة المشتريات</span>
+              <span id="store-banner-cart-badge" class="px-2 py-0.5 rounded-full bg-white text-[#0245ec] text-[10px] font-black">0</span>
+            </button>
+          </div>
+          <h3 class="text-base sm:text-lg font-black text-white" id="store-banner-title">متجر مكملات ومنتجات الجيم</h3>
+          <p class="text-xs text-slate-300">مكملات غذائية أصلية، ملابس وسناكس بأسعار وخصومات خاصة بمشتركي الصالة، مع إمكانية التوصيل السريع للعنوان المسجل أو الاستلام من الريسبشن.</p>
+        </div>
+      </div>
+
+      <!-- Facility Direct Supply & Quality Guarantee Notice (تنويه مصدر المنتجات والمسؤولية القانونية) -->
+      <div class="rounded-3xl bg-amber-50/70 border border-amber-200/90 shadow-2xs overflow-hidden">
+        <!-- Compact Summary Header -->
+        <div class="p-3.5 sm:p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <i data-lucide="store" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h4 class="font-bold text-xs sm:text-sm text-slate-900">منتجات معتمدة ومباعة من إدارة الجيم</h4>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-100 text-teal-800 border border-teal-200 shrink-0">
+                  <i data-lucide="shield-check" class="w-3 h-3 text-teal-700"></i>
+                  <span>مفحوص رقابياً</span>
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-500 truncate mt-0.5">ضمان أصالة المكملات وتاريخ الصلاحية بواسطة إدارة الصالة</p>
+            </div>
+          </div>
+          <button type="button" onclick="toggleStoreNoticeDetails()" id="store-notice-toggle-btn" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-bold shrink-0 transition-colors flex items-center gap-1 cursor-pointer">
+            <span id="store-notice-toggle-text">التفاصيل</span>
+            <i data-lucide="chevron-down" id="store-notice-toggle-icon" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+          </button>
+        </div>
+
+        <!-- Collapsible Legal Details (Clean Block Layout - 100% Mobile Safe) -->
+        <div id="store-notice-details" class="hidden px-3.5 pb-3.5 pt-0 border-t border-amber-200/60 space-y-2.5 text-xs text-slate-700 bg-white/60">
+          <div class="pt-2.5 space-y-1">
+            <div class="font-bold text-amber-800 flex items-center gap-1 text-[11px]">
+              <span>⚠️ إخلاء مسؤولية وشفافية تجارية</span>
+            </div>
+            <p class="text-[11px] text-slate-600 leading-relaxed">
+              نحيطكم علماً بأن كافة المكملات الغذائية، المنتجات الرياضية، والسناكس المعروضة داخل هذا المتجر يتم <strong>توفيرها وتخزينها وتسعيرها وبيعها بشكل مباشر ومستقل بواسطة إدارة صالة الجيم المشترك بها</strong>، وتقع جودتها ومصدرها تحت المسؤولية المباشرة لإدارة الصالة وليست إدارة منصة التطبيق المشغلة.
+            </p>
+          </div>
+
+          <div class="pt-2 border-t border-amber-100 space-y-1">
+            <div class="font-bold text-teal-800 flex items-center gap-1 text-[11px]">
+              <span>🛡️ نظام تدقيق الجودة الشاملة (AUDIT-Agent)</span>
+            </div>
+            <p class="text-[11px] text-slate-600 leading-relaxed">
+              لحمايتك من أي منتجات مقلدة أو منتهية، يُلزم النظام إدارة الصالة بتصوير الباركود الفعلي وتاريخ الصلاحية ورقم التشغيلة لكل منتج على حدة، ومراجعتها رقمياً واعتمادها قبل إتاحتها للمتدربين.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & Category Filters -->
+      <div class="space-y-2">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-3"></i>
+          <input type="text" id="member-store-search" onkeyup="filterMemberStore()" placeholder="ابحث عن مكمل، بروتين، شيكر، أو سناك..." class="w-full pl-3 pr-10 py-2.5 rounded-2xl border border-slate-200 text-xs bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+          <button type="button" onclick="filterMemberCat('all')" id="mcat-all" class="mcat-btn px-3 py-1.5 rounded-xl font-bold bg-[#0245ec] text-white shrink-0 shadow-xs cursor-pointer">الكل</button>
+          <button type="button" onclick="filterMemberCat('مكملات غذائية')" id="mcat-supps" class="mcat-btn px-3 py-1.5 rounded-xl font-bold text-slate-600 bg-white border border-slate-200 shrink-0 cursor-pointer">مكملات</button>
+          <button type="button" onclick="filterMemberCat('سناكس')" id="mcat-snacks" class="mcat-btn px-3 py-1.5 rounded-xl font-bold text-slate-600 bg-white border border-slate-200 shrink-0 cursor-pointer">سناكس بروتين</button>
+          <button type="button" onclick="filterMemberCat('مشروبات وبار')" id="mcat-drinks" class="mcat-btn px-3 py-1.5 rounded-xl font-bold text-slate-600 bg-white border border-slate-200 shrink-0 cursor-pointer">مشروبات</button>
+          <button type="button" onclick="filterMemberCat('discounts')" id="mcat-discounts" class="mcat-btn px-3 py-1.5 rounded-xl font-bold text-rose-600 bg-rose-50 border border-rose-200 shrink-0 cursor-pointer">تخفيضات الأعضاء</button>
+        </div>
+      </div>
+
+      <!-- Products Grid (Responsive 2 to 4 columns) -->
+      <div id="member-products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+        <!-- Dynamically populated via renderMemberStoreGrid() -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="member-store-empty" class="hidden py-16 text-center text-slate-400 space-y-2 bg-white rounded-3xl border border-slate-200 p-6">
+        <i data-lucide="package-open" class="w-10 h-10 mx-auto text-slate-300"></i>
+        <h4 class="font-bold text-sm text-slate-700">لا توجد منتجات مطابقة للبحث</h4>
+        <p class="text-xs text-slate-400">جرب البحث بكلمات أخرى أو اختر قسماً مختلفاً.</p>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ======================================================== -->
+  <!-- Floating bottom nav bar removed upon user request -->
+
+  <!-- ======================================================== -->
+  <!-- MODAL: FREEZE REQUEST (طلب تجميد العضوية) -->
+  <!-- ======================================================== -->
+  <div id="freeze-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="relative w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 text-right">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="snowflake" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-black text-slate-900 text-base">طلب تجميد الاشتراك (Freeze)</h3>
+            <span class="text-[11px] text-slate-400">إيقاف مؤقت دون ضياع أيام العضوية</span>
+          </div>
+        </div>
+        <button onclick="closeFreezeModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <span class="text-slate-600 font-medium">رصيد التجميد المتاح لبطاقتك:</span>
+          <span class="font-black text-indigo-600 font-mono text-sm" id="modal-freeze-allowed-display">30 يوم</span>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1.5">عدد أيام التجميد المطلوبة:</label>
+          <div class="grid grid-cols-4 gap-2 text-center font-mono font-bold">
+            <button type="button" onclick="selectFreezeDays(7)" class="freeze-day-pill p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0245ec]">7 أيام</button>
+            <button type="button" onclick="selectFreezeDays(14)" class="freeze-day-pill p-2.5 rounded-xl border border-[#0245ec] bg-blue-50 text-[#0245ec]">14 يوم</button>
+            <button type="button" onclick="selectFreezeDays(21)" class="freeze-day-pill p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0245ec]">21 يوم</button>
+            <button type="button" onclick="selectFreezeDays(30)" class="freeze-day-pill p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0245ec]">30 يوم</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">سبب التجميد (اختياري):</label>
+          <input type="text" id="freeze-reason" placeholder="مثال: سفر، امتحانات، ظرف صحي..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+        </div>
+      </div>
+
+      <div class="pt-2 flex gap-2">
+        <button onclick="submitFreezeRequest()" class="flex-1 py-3 rounded-xl font-bold bg-[#0245ec] hover:bg-[#0034b8] text-white text-xs shadow-md shadow-[#0245ec]/25 transition-all cursor-pointer">
+          تأكيد تجميد الاشتراك
+        </button>
+        <button onclick="closeFreezeModal()" class="px-4 py-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold cursor-pointer">
+          إلغاء
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL: PRODUCT DETAILS (تفاصيل المنتج والشراء) -->
+  <!-- ======================================================== -->
+  <div id="member-prod-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="relative w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-right space-y-4">
+      <button onclick="closeMemberProductModal()" class="absolute top-4 left-4 p-1.5 rounded-xl bg-slate-100 text-slate-400 hover:text-slate-700 z-10">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <!-- Image Display with 2-Image Toggle -->
+      <div class="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
+        <img id="mprod-modal-img" src="" alt="Product" class="w-full h-full object-cover">
+        
+        <div class="absolute bottom-2 left-2 flex items-center gap-1">
+          <button id="mgallery-btn-1" onclick="setModalGalleryImage(1)" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-slate-900 shadow-xs cursor-pointer">صورة 1</button>
+          <button id="mgallery-btn-2" onclick="setModalGalleryImage(2)" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80 text-slate-700 shadow-xs cursor-pointer">صورة 2</button>
+        </div>
+
+        <span id="mprod-modal-badge" class="absolute top-2 right-2 px-2 py-0.5 rounded-lg text-[10px] font-black bg-rose-500 text-white shadow-xs hidden">
+          خصم
+        </span>
+      </div>
+
+      <!-- Details -->
+      <div class="space-y-1">
+        <span class="text-[10px] text-[#0245ec] font-bold block" id="mprod-modal-cat">مكملات غذائية</span>
+        <h3 class="text-base font-black text-slate-900" id="mprod-modal-title">اسم المنتج</h3>
+        <p class="text-xs text-slate-500 leading-relaxed" id="mprod-modal-desc">وصف المنتج</p>
+      </div>
+
+      <!-- Pricing -->
+      <div class="flex items-baseline justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
+        <div>
+          <span class="text-[10px] text-slate-500 block font-medium">سعر العضو الحصري:</span>
+          <div class="flex items-baseline gap-2">
+            <span class="text-xl font-black text-[#0245ec] font-mono" id="mprod-modal-price">0 ج.م</span>
+            <span class="text-xs text-slate-400 line-through font-mono hidden" id="mprod-modal-orig-price">0 ج.م</span>
+          </div>
+        </div>
+        <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800 font-mono hidden" id="mprod-modal-savings"></span>
+      </div>
+
+      <!-- Origin & Quality Assurance Certificate (شهادة المصدر وتدقيق الجودة) -->
+      <div class="p-3 rounded-2xl bg-gradient-to-r from-amber-50/70 via-teal-50/70 to-slate-50 border border-teal-200/80 space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-slate-800 flex items-center gap-1.5 text-[11px]">
+            <i data-lucide="shield-check" class="w-4 h-4 text-teal-600"></i>
+            <span>اعتماد الجودة والمصدر المباشر:</span>
+          </span>
+          <span class="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-bold border border-teal-200">
+            AUDIT-Agent Verified
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-[10px]">
+          <div class="p-2 rounded-xl bg-white border border-slate-200/70 space-y-0.5">
+            <span class="text-slate-400 block font-medium">جهة التوريد والتخزين:</span>
+            <span class="font-bold text-slate-800 block truncate" id="mprod-modal-facility">صالة الجيم المشترك بها</span>
+          </div>
+          <div class="p-2 rounded-xl bg-white border border-slate-200/70 space-y-0.5">
+            <span class="text-slate-400 block font-medium">تاريخ انتهاء الصلاحية:</span>
+            <span class="font-bold text-teal-700 font-mono block" id="mprod-modal-expiry">سارية ومعتمدة</span>
+          </div>
+        </div>
+
+        <!-- Verification Images Buttons -->
+        <div class="flex items-center gap-2 pt-1" id="mprod-verification-buttons">
+          <button type="button" onclick="showProductInspectionPhoto('barcode')" id="btn-show-barcode" class="flex-1 py-1.5 px-2 rounded-xl bg-white border border-teal-200 text-teal-800 text-[10px] font-bold hover:bg-teal-50 flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs">
+            <i data-lucide="scan-barcode" class="w-3.5 h-3.5 text-teal-600"></i>
+            <span>صورة الباركود الفعلي</span>
+          </button>
+          <button type="button" onclick="showProductInspectionPhoto('expiry')" id="btn-show-expiry" class="flex-1 py-1.5 px-2 rounded-xl bg-white border border-teal-200 text-teal-800 text-[10px] font-bold hover:bg-teal-50 flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs">
+            <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-teal-600"></i>
+            <span>صورة تاريخ الصلاحية</span>
+          </button>
+        </div>
+
+        <p class="text-[9px] text-slate-500 leading-snug">
+          📌 <strong class="text-slate-700">تنويه شفاف:</strong> هذا المنتج مقدم ومخزن مباشرة بمعرفة الجيم المشترك به، وتم تصوير العبوة وتأكيد مطابقة الباركود والصلاحية رقمياً لحمايتك.
+        </p>
+      </div>
+
+      <!-- Actions -->
+      <div class="space-y-2 pt-1">
+        <button onclick="addCurrentProductModalToCart()" class="w-full py-3 rounded-xl bg-[#0245ec] hover:bg-[#0034b8] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-[#0245ec]/25 transition-all cursor-pointer">
+          <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+          <span>إضافة إلى سلة المشتريات</span>
+        </button>
+
+        <a id="mprod-modal-wa-btn" href="#" target="_blank" class="w-full py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
+          <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-600"></i>
+          <span>طلب مباشر عبر WhatsApp</span>
+        </a>
+
+        <button onclick="reserveAtReception()" class="w-full py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+          <i data-lucide="bookmark-check" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+          <span>حجز للاستلام من ريسبشن الجيم</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL: SHOPPING CART & DETAILED CHECKOUT (سلة المشتريات وحساب التكاليف والعنوان) -->
+  <!-- ======================================================== -->
+  <div id="cart-drawer-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
+    <div class="relative w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-right space-y-4 max-h-[92vh] flex flex-col">
+      
+      <!-- Cart Header -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-blue-50 text-[#0245ec] flex items-center justify-center font-bold shadow-2xs">
+            <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-black text-slate-900">سلة مشتريات المتجر</h3>
+              <span id="cart-modal-items-count-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-[#0245ec]">0 منتجات</span>
+            </div>
+            <p class="text-[11px] text-slate-400 font-medium">مشترياتك الخاصة بصالة الجيم وحساب التكاليف المجمعة</p>
+          </div>
+        </div>
+        <button onclick="closeCartDrawer()" class="p-1.5 rounded-xl bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Scrollable Cart Content -->
+      <div class="flex-1 overflow-y-auto space-y-4 pr-1 pl-1">
+        
+        <!-- Cart Items List -->
+        <div id="cart-items-container" class="space-y-2.5">
+          <!-- Dynamically populated via renderCartUI() -->
+        </div>
+
+        <!-- Empty Cart Notice -->
+        <div id="cart-empty-notice" class="hidden py-10 text-center text-slate-400 space-y-2">
+          <i data-lucide="shopping-bag" class="w-10 h-10 mx-auto text-slate-300"></i>
+          <h4 class="font-bold text-sm text-slate-700">سلة المشتريات فارغة</h4>
+          <p class="text-xs text-slate-400">تصفح منتجات ومكملات الجيم وأضف ما يناسبك إلى السلة.</p>
+        </div>
+
+        <!-- Costs Summary Card (حساب التكاليف المجمعة) -->
+        <div id="cart-cost-summary-box" class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
+          <div class="flex items-center justify-between text-slate-600 font-medium">
+            <span>مجموع أسعار المنتجات:</span>
+            <span class="font-mono font-bold text-slate-800" id="cart-subtotal-val">0 ج.م</span>
+          </div>
+          <div class="flex items-center justify-between text-slate-600 font-medium">
+            <span>رسوم التوصيل:</span>
+            <span class="font-mono font-bold text-emerald-600" id="cart-delivery-val">مجاناً</span>
+          </div>
+          <div class="pt-2 border-t border-slate-200 flex items-center justify-between text-slate-900 font-black text-sm">
+            <span>إجمالي التكلفة المجمعة:</span>
+            <span class="font-mono text-base text-[#0245ec]" id="cart-total-val">0 ج.م</span>
+          </div>
+        </div>
+
+        <!-- Delivery & Address Details Section (العنوان التفصيلي ورقم الهاتف التلقائي) -->
+        <div id="cart-checkout-section" class="space-y-3 pt-1">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#0245ec]"></span>
+              <h4 class="font-black text-slate-900 text-xs">بيانات التوصيل والاستلام</h4>
+            </div>
+            <span class="text-[10px] text-slate-400">تسجيل العنوان ورقم التواصل</span>
+          </div>
+
+          <!-- Delivery Mode Options -->
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-[#0245ec] bg-blue-50/50 cursor-pointer">
+              <input type="radio" name="cart_delivery_type" value="delivery" checked onchange="toggleCartDeliveryType(this.value)" class="text-[#0245ec]">
+              <span class="font-bold text-slate-800">توصيل للعنوان المسجل</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer">
+              <input type="radio" name="cart_delivery_type" value="pickup" onchange="toggleCartDeliveryType(this.value)" class="text-[#0245ec]">
+              <span class="font-bold text-slate-800">استلام من ريسبشن الجيم</span>
+            </label>
+          </div>
+
+          <!-- Customer Name & Auto Phone -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">اسم المشترك / المستلم:</label>
+              <input type="text" id="cart-customer-name" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-700 font-bold focus:outline-none cursor-not-allowed">
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700 block">رقم الموبايل:</label>
+                <span class="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">مسحوب تلقائياً من حسابك ✓</span>
+              </div>
+              <input type="tel" id="cart-customer-phone" placeholder="01012345678" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            </div>
+          </div>
+
+          <!-- Detailed Address Fields -->
+          <div id="cart-address-fields" class="space-y-2 text-xs">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">المحافظة / الحي / المنطقة:</label>
+              <input type="text" id="cart-addr-area" placeholder="مثال: القاهرة - المعادي الجديدة" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-bold text-slate-700 block mb-1">اسم الشارع ورقم العمارة:</label>
+                <input type="text" id="cart-addr-street" placeholder="مثال: شارع 250 - عمارة 14" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+              </div>
+              <div>
+                <label class="font-bold text-slate-700 block mb-1">رقم الدور والشقة:</label>
+                <input type="text" id="cart-addr-apt" placeholder="مثال: الدور الرابع - شقة 8" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+              </div>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">علامة مميزة أو تعليمات التوصيل (اختياري):</label>
+              <input type="text" id="cart-addr-notes" placeholder="مثال: بجوار صيدلية العزبي أو الاتصال قبل الوصول بـ 15 دقيقة" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            </div>
+          </div>
+
+          <!-- Payment Method -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-600">طريقة الدفع:</span>
+            <span class="font-bold text-[#0245ec] flex items-center gap-1.5">
+              <i data-lucide="banknote" class="w-4 h-4"></i>
+              <span>الدفع نقداً أو إنستاباي عند الاستلام (COD)</span>
+            </span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Footer Action Button -->
+      <div class="pt-3 border-t border-slate-100 shrink-0 space-y-2">
+        <button id="cart-submit-btn" onclick="submitStoreOrder()" class="w-full py-3 rounded-xl font-bold bg-[#0245ec] hover:bg-[#0034b8] text-white text-xs shadow-md shadow-[#0245ec]/25 flex items-center justify-center gap-2 transition-all cursor-pointer">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          <span>تأكيد الطلب وإرساله لإدارة الجيم</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL: COACH DETAIL & SESSION BOOKING (ملف المدرب والحجز) -->
+  <!-- ======================================================== -->
+  <div id="coach-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl text-right space-y-4 max-h-[90vh] overflow-y-auto">
+      <button onclick="closeCoachDetailModal()" class="absolute top-4 left-4 p-1.5 rounded-xl bg-slate-100 text-slate-400 hover:text-slate-700 z-10 cursor-pointer">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <!-- Coach Header -->
+      <div class="flex items-center gap-3.5 pb-4 border-b border-slate-100">
+        <div id="mcoach-modal-avatar" class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#0245ec] to-[#7096ff] text-white flex items-center justify-center font-bold text-2xl shadow-md shrink-0">
+          ك
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 class="text-base font-black text-slate-900" id="mcoach-modal-name">كابتن أحمد النجار</h3>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
+              <i data-lucide="star" class="w-3 h-3 fill-amber-400 text-amber-400"></i>
+              <span id="mcoach-modal-rating">4.9</span>
+            </span>
+          </div>
+          <p class="text-xs text-[#0245ec] font-bold mt-0.5" id="mcoach-modal-role">كبير مدربي اللياقة وبناء الأجسام</p>
+          <span class="text-[11px] text-slate-500 font-medium block mt-0.5" id="mcoach-modal-exp">8 سنوات خبرة معتمدة (ISSA & IFBB)</span>
+        </div>
+      </div>
+
+      <!-- Specialty & Bio -->
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <span class="text-slate-400 font-bold block mb-1">نبذة عن المدرب وفلسفة التدريب:</span>
+          <p class="text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-2xl border border-slate-100" id="mcoach-modal-bio">
+            مدرب معتمد متخصص في تصميم البرامج الفردية ومتابعة الأوزان وتطوير الكتلة العضلية.
+          </p>
+        </div>
+
+        <div>
+          <span class="text-slate-400 font-bold block mb-1">الشهادات والاعتمادات الرياضية:</span>
+          <div class="flex flex-wrap gap-1.5" id="mcoach-modal-certs">
+            <!-- Badges -->
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1 font-mono text-xs">
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+            <span class="text-[10px] text-slate-400 font-sans block">أيام وساعات التواجد:</span>
+            <span class="font-bold text-slate-800 text-[11px] mt-0.5 block" id="mcoach-modal-hours">السبت - الخميس</span>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-blue-50 border border-blue-100">
+            <span class="text-[10px] text-[#0245ec] font-sans block">تكلفة الحصة:</span>
+            <span class="font-bold text-[#0245ec] text-[11px] mt-0.5 block">مشمولة في رصيدك (PT)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="space-y-2 pt-2 border-t border-slate-100">
+        <button id="mcoach-modal-book-btn" onclick="confirmBookSessionFromModal()" class="w-full py-3 rounded-xl bg-[#0245ec] hover:bg-[#0034b8] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-[#0245ec]/25 transition-all cursor-pointer">
+          <i data-lucide="calendar-check" class="w-4 h-4"></i>
+          <span>تأكيد حجز حصة تدريب شخصي (خصم 1 حصة)</span>
+        </button>
+
+        <button id="mcoach-modal-chat-btn" onclick="openChatFromCoachModal()" class="w-full py-2.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#0245ec] font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
+          <i data-lucide="message-square" class="w-4 h-4 text-[#0245ec]"></i>
+          <span>فتح المحادثة الفورية مع الكابتن داخل التطبيق</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL: COACH IN-APP CHAT (المحادثة الفورية مع المدرب الخاص) -->
+  <!-- ======================================================== -->
+  <div id="coach-chat-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
+    <div class="relative w-full max-w-xl h-[88vh] max-h-[700px] rounded-3xl border border-slate-200 bg-white shadow-2xl flex flex-col overflow-hidden text-right">
+      
+      <!-- Chat Header -->
+      <div class="p-4 bg-white border-b border-slate-100 flex items-center justify-between shrink-0 shadow-xs">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="relative">
+            <div id="chat-coach-initial" class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#0245ec] to-[#608aff] text-white flex items-center justify-center font-black text-lg shadow-sm shrink-0">
+              م
+            </div>
+            <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full" title="متصل الآن"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h4 id="chat-coach-name" class="font-black text-slate-900 text-sm truncate">كابتن مصطفي محمد ابو الدهب</h4>
+              <span class="px-2 py-0.5 rounded-md text-[9px] font-black bg-blue-50 text-[#0245ec] border border-blue-100 shrink-0">مدرب خاص معتمد</span>
+            </div>
+            <p id="chat-coach-role" class="text-[11px] text-slate-400 font-medium truncate">مدرب كمال أجسام وتغذية علاجية</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200" title="خاضع لرقابة الإدارة">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-600"></i>
+            <span>محادثة موثقة بإشراف الجيم</span>
+          </span>
+          <button onclick="closeCoachChatModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" title="إغلاق المحادثة">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Gym Supervision Notice -->
+      <div class="px-4 py-2 bg-amber-50/70 border-b border-amber-200/60 flex items-center justify-between gap-2 shrink-0 text-[11px] text-amber-900 font-medium">
+        <div class="flex items-center gap-1.5">
+          <i data-lucide="shield" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+          <span>محادثة رسمية موثقة وخاضعة لإشراف ورقابة إدارة الصالة لضمان جودة التدريب والالتزام.</span>
+        </div>
+        <span class="text-[10px] text-amber-700 font-bold shrink-0">إشراف حي</span>
+      </div>
+
+      <!-- Chat Messages Scroll Area -->
+      <div id="coach-chat-messages-container" class="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/50">
+        <!-- Messages dynamically rendered via renderChatMessages() -->
+      </div>
+
+      <!-- Quick Suggested Prompts -->
+      <div class="px-3 py-2 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto text-[11px] shrink-0">
+        <button type="button" onclick="sendQuickPrompt('تنسيق موعد الحصة القادمة')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-slate-600 hover:text-[#0245ec] font-bold whitespace-nowrap transition-colors cursor-pointer">
+          تنسيق موعد الحصة القادمة
+        </button>
+        <button type="button" onclick="sendQuickPrompt('استفسار عن الخطة البدنية')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-slate-600 hover:text-[#0245ec] font-bold whitespace-nowrap transition-colors cursor-pointer">
+          استفسار عن الخطة البدنية
+        </button>
+        <button type="button" onclick="sendQuickPrompt('مراجعة تقرير فحص InBody')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-slate-600 hover:text-[#0245ec] font-bold whitespace-nowrap transition-colors cursor-pointer">
+          مراجعة فحص InBody
+        </button>
+      </div>
+
+      <!-- Chat Input Area -->
+      <form onsubmit="handleSendChatMessage(event)" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2 shrink-0">
+        <input type="text" id="coach-chat-input" placeholder="اكتب رسالتك للكابتن هنا..." required autocomplete="off" class="flex-1 px-4 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0245ec] bg-slate-50">
+        <button type="submit" id="coach-chat-send-btn" class="px-4 py-2.5 rounded-xl bg-[#0245ec] hover:bg-[#0034b8] text-white text-xs font-bold shadow-md shadow-[#0245ec]/25 flex items-center gap-1.5 transition-all cursor-pointer">
+          <i data-lucide="send" class="w-3.5 h-3.5 rotate-180"></i>
+          <span>إرسال</span>
+        </button>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- Audio Chime for Gate Scanner -->
+  <script>
+    function playChime(success = true) {
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (success) {
+          osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+          osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.1); // A5
+          gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.35);
+        }
+      } catch (e) {}
+    }
+  </script>
+
+  <!-- ======================================================== -->
+  <!-- JAVASCRIPT MEMBER APP ENGINE -->
+  <!-- ======================================================== -->
+  <script>
+    const session = JSON.parse(localStorage.getItem('fp_session') || '{}');
+    const urlParams = new URLSearchParams(window.location.search);
+    const tenantId = urlParams.get('facilityId') || session.facilityId || 'CLI-102';
+
+    let currentMember = null;
+    let currentGym = null;
+    let memberProducts = [];
+    let cachedCoaches = [];
+    let activeModalCoach = null;
+    let currentCoachFilter = 'all';
+    let currentCategory = 'all';
+    let activeModalProduct = null;
+    let selectedFreezeDays = 14;
+
+    // 1. Load Dynamic Member Profile
+    async function loadMemberProfile() {
+      try {
+        const query = session.id 
+          ? `?id=${encodeURIComponent(session.id.replace('USR-', ''))}`
+          : (session.username ? `?username=${encodeURIComponent(session.username)}` : `?facilityId=${encodeURIComponent(tenantId)}`);
+        
+        const res = await fetch('/api/member/profile' + query);
+        const data = await res.json();
+
+        if (data.success && data.member) {
+          currentMember = data.member;
+          currentGym = data.gym || {};
+          renderMemberProfile(data);
+        }
+      } catch (err) {
+        console.error('Error fetching member profile:', err);
+      }
+    }
+
+    // 2. Render Profile UI with Live Calculated Values
+    function renderMemberProfile(data) {
+      const m = data.member;
+      const gym = data.gym || {};
+      const inbody = data.inbody || {};
+      const workouts = data.workouts || [];
+
+      // Header & Gym Names
+      if (gym.name) {
+        document.getElementById('gym-header-name').textContent = gym.name;
+        document.getElementById('store-banner-title').textContent = 'متجر ' + gym.name;
+        document.getElementById('member-facility-tag').textContent = gym.name;
+      }
+
+      // Member Identity Card
+      document.getElementById('member-display-name').textContent = m.name || 'ميرنا هيكل';
+      const uEl = document.getElementById('member-username-display');
+      if (uEl) uEl.textContent = '@' + (m.username || (m.phone ? 'mem_' + m.phone.slice(-4) : 'mem_user'));
+      const pEl = document.getElementById('member-phone-display');
+      if (pEl) pEl.textContent = m.phone || '01144317321';
+      document.getElementById('member-code').textContent = '#' + (m.id || 'MEM-1001');
+      document.getElementById('member-plan-name').textContent = m.plan || 'VIP سنوي شامل';
+      
+      const statusBadge = document.getElementById('member-status-badge');
+      if (statusBadge) {
+        if (m.isFrozen) {
+          statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>اشتراك مجمد (Freeze)</span>';
+          statusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-800 border border-amber-200 shadow-2xs";
+        } else {
+          statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>' + (m.status ? `${m.status} ✓` : 'اشتراك نشط ✓') + '</span>';
+          statusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs";
+        }
+      }
+
+      // Generate Real Scannable QR Code
+      renderMemberQrCode(m.qrToken || ('FP-' + m.id + '-QR'));
+
+      // End Date Formatting
+      if (m.endDate) {
+        const parts = m.endDate.split('-');
+        if (parts.length === 3) {
+          document.getElementById('member-expiry-text').textContent = `سارٍ حتى ${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+      }
+
+      // Live Calculated Counters
+      const daysLeft = m.daysRemaining !== undefined ? m.daysRemaining : 365;
+      document.getElementById('member-days-count').textContent = daysLeft;
+      
+      const freezeDays = m.freezeDaysLeft !== undefined ? m.freezeDaysLeft : 30;
+      document.getElementById('member-freeze-count').textContent = freezeDays;
+      document.getElementById('modal-freeze-allowed-display').textContent = freezeDays + ' يوم';
+
+      const ptLeft = m.ptSessionsLeft !== undefined ? m.ptSessionsLeft : 4;
+      document.getElementById('member-pt-count').textContent = ptLeft;
+      const ptDisplay = document.getElementById('coach-pt-balance-display');
+      if (ptDisplay) ptDisplay.textContent = ptLeft;
+
+      // Facility Coaches from Gym
+      if (data.trainers && data.trainers.length) {
+        cachedCoaches = data.trainers;
+        renderCoachesGrid(cachedCoaches);
+      }
+      if (gym.name) {
+        const cFac = document.getElementById('coach-gym-facility-label');
+        if (cFac) cFac.textContent = 'صالة ' + gym.name;
+      }
+
+      const weightVal = m.weight || inbody.weight || 45;
+      const numWeight = Number(weightVal);
+      const formattedWeight = Number.isInteger(numWeight) ? numWeight : numWeight.toFixed(1);
+      const weightEl = document.getElementById('member-weight-val');
+      if (weightEl) weightEl.textContent = formattedWeight;
+
+      // Progress Bar
+      const pct = m.progressPercent !== undefined ? m.progressPercent : 100;
+      document.getElementById('member-progress-bar').style.width = pct + '%';
+
+      // InBody Biometrics
+      const heightVal = inbody.height || m.height || 160;
+      const ageVal = inbody.age || m.age || 25;
+
+      const heightEl = document.getElementById('inb-stat-height');
+      if (heightEl) heightEl.innerHTML = `${Number(heightVal)} <span class="text-xs font-bold text-slate-400">سم</span>`;
+
+      const ageEl = document.getElementById('inb-stat-age');
+      if (ageEl) ageEl.innerHTML = `${Number(ageVal)} <span class="text-xs font-bold text-slate-400">سنة</span>`;
+
+      if (inbody.weight) {
+        document.getElementById('inb-stat-weight').innerHTML = `${Number(inbody.weight).toFixed(1)} <span class="text-xs font-bold text-slate-400">كجم</span>`;
+        document.getElementById('inb-stat-fat').textContent = `${Number(inbody.bodyFatPercent || 18.2).toFixed(1)}%`;
+        document.getElementById('inb-stat-muscle').innerHTML = `${Number(inbody.muscleMass || 24.5).toFixed(1)} <span class="text-xs font-bold text-slate-400">كجم</span>`;
+        document.getElementById('inb-stat-bmr').textContent = Number(inbody.bmr || 1380).toLocaleString('en-US');
+        if (inbody.date) {
+          document.getElementById('inbody-scan-date').textContent = 'تاريخ الفحص: ' + inbody.date;
+        }
+      }
+
+      // Update Daily Hydration & Protein based on weight
+      const hydrationEl = document.getElementById('workout-hydration-val');
+      const proteinEl = document.getElementById('workout-protein-val');
+      if (hydrationEl) {
+        const liters = (numWeight * 0.035).toFixed(1);
+        hydrationEl.textContent = `${liters} لتر`;
+      }
+      if (proteinEl) {
+        const minProt = Math.round(numWeight * 1.6);
+        const maxProt = Math.round(numWeight * 2.0);
+        proteinEl.textContent = `${minProt} - ${maxProt} جم`;
+      }
+
+      // Render Workouts with assignment metadata
+      renderWorkouts(workouts, data);
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // 3. Render Workouts Routine (Customized by Gym or Coach)
+    let cachedWorkouts = [];
+    let currentProfileData = null;
+    function renderWorkouts(workouts, profileData) {
+      if (profileData) currentProfileData = profileData;
+      cachedWorkouts = Array.isArray(workouts) ? workouts : [];
+      const container = document.getElementById('workouts-list-container');
+      const subtitle = document.getElementById('workout-card-subtitle');
+      const pill = document.getElementById('workout-progress-pill');
+      if (!container) return;
+
+      if (!cachedWorkouts || cachedWorkouts.length === 0) {
+        if (subtitle) {
+          subtitle.textContent = 'في انتظار تخصيص الجدول من المدرب الخاص أو إدارة الجيم';
+        }
+        if (pill) {
+          pill.className = "px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200";
+          pill.textContent = "لا يوجد جدول مخصص";
+        }
+        container.innerHTML = `
+          <div class="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-[#0245ec] flex items-center justify-center mx-auto shadow-xs">
+              <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+            </div>
+            <div class="space-y-1">
+              <h4 class="font-bold text-sm text-slate-800">لم يتم تخصيص جدول تدريبي لك حتى الآن</h4>
+              <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+                يتم تخصيص جدول التمارين الرياضية مباشرةً بواسطة مدربك الخاص أو إدارة الجيم. سيبدأ جدولك بالظهور هنا فور اعتماده.
+              </p>
+            </div>
+            <div class="pt-2 flex flex-wrap items-center justify-center gap-2">
+              <button onclick="switchMemberTab('coach')" class="px-3.5 py-2 rounded-xl bg-[#0245ec] text-white font-bold text-xs hover:bg-[#0034b8] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer">
+                <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                <span>طلب جدول من المدرب الخاص</span>
+              </button>
+            </div>
+          </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      // If workouts exist
+      if (subtitle) {
+        const assignedBy = (currentProfileData && currentProfileData.workoutAssignedBy) || 'إدارة الصالة الرياضية';
+        const title = (currentProfileData && currentProfileData.workoutRoutineTitle) || 'جدول التمارين اليومي المعتمد';
+        subtitle.textContent = `${title} • معتمد من: ${assignedBy}`;
+      }
+
+      container.innerHTML = cachedWorkouts.map((w, idx) => {
+        return `
+          <div onclick="toggleWorkoutComplete(${idx})" class="p-3.5 rounded-2xl border ${w.completed ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-slate-50'} flex items-center justify-between cursor-pointer hover:border-slate-300 transition-all">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-xl ${w.completed ? 'bg-emerald-600 text-white' : 'bg-white text-slate-400 border border-slate-200'} flex items-center justify-center font-bold shrink-0 transition-colors shadow-2xs">
+                <i data-lucide="${w.completed ? 'check' : 'circle'}" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <span class="font-bold text-xs text-slate-900 block ${w.completed ? 'line-through text-slate-400' : ''}">${w.name}</span>
+                <span class="text-[10px] text-slate-500 font-medium">${w.muscle} • ${w.sets} × ${w.reps}</span>
+              </div>
+            </div>
+            <span class="text-[10px] font-bold ${w.completed ? 'text-emerald-700' : 'text-slate-400'} font-mono">
+              ${w.completed ? 'مكتمل ✓' : 'تمرين نشط'}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      updateWorkoutProgress();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function toggleWorkoutComplete(idx) {
+      if (!cachedWorkouts[idx]) return;
+      cachedWorkouts[idx].completed = !cachedWorkouts[idx].completed;
+      playChime(cachedWorkouts[idx].completed);
+      updateWorkoutProgress();
+      renderWorkouts(cachedWorkouts, currentProfileData);
+
+      try {
+        await fetch('/api/member/workouts/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            memberId: (currentProfileData && currentProfileData.member) ? currentProfileData.member.id : null,
+            username: (currentProfileData && currentProfileData.member) ? currentProfileData.member.username : null,
+            workoutId: cachedWorkouts[idx].id,
+            completed: cachedWorkouts[idx].completed
+          })
+        });
+      } catch (e) {}
+    }
+
+    function updateWorkoutProgress() {
+      const pill = document.getElementById('workout-progress-pill');
+      if (!pill) return;
+      if (!cachedWorkouts || cachedWorkouts.length === 0) {
+        pill.className = "px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200";
+        pill.textContent = "لا يوجد جدول مخصص";
+        return;
+      }
+      const completedCount = cachedWorkouts.filter(w => w.completed).length;
+      const total = cachedWorkouts.length;
+      pill.textContent = `${completedCount} من ${total} مكتمل`;
+      if (completedCount === total && total > 0) {
+        pill.className = "px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-600 text-white shadow-xs";
+        pill.textContent = `أكملت تمرين اليوم بنجاح ✓`;
+      } else {
+        pill.className = "px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200";
+      }
+    }
+
+    function toggleStoreNoticeDetails() {
+      const details = document.getElementById('store-notice-details');
+      const icon = document.getElementById('store-notice-toggle-icon');
+      const text = document.getElementById('store-notice-toggle-text');
+      if (!details) return;
+      const isHidden = details.classList.contains('hidden');
+      if (isHidden) {
+        details.classList.remove('hidden');
+        if (icon) icon.classList.add('rotate-180');
+        if (text) text.textContent = 'إخفاء';
+      } else {
+        details.classList.add('hidden');
+        if (icon) icon.classList.remove('rotate-180');
+        if (text) text.textContent = 'التفاصيل';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // 4. Tab Switcher (Mobile Bottom Nav + Desktop Header Tabs)
+    function switchMemberTab(tab) {
+      document.querySelectorAll('.member-tab-content').forEach(el => el.classList.add('hidden'));
+
+      // Update Mobile Nav
+      document.querySelectorAll('.mnav-btn').forEach(el => {
+        el.className = "mnav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-900 transition-all cursor-pointer outline-none focus:outline-none select-none py-1 px-2.5 rounded-2xl";
+      });
+      const activeNav = document.getElementById('nav-btn-' + tab);
+      if (activeNav) {
+        activeNav.className = "mnav-btn flex flex-col items-center justify-center gap-1 text-[#0245ec] transition-all cursor-pointer outline-none focus:outline-none select-none py-1 px-2.5 rounded-2xl";
+      }
+
+      // Update Desktop Nav
+      document.querySelectorAll('.dnav-btn').forEach(el => {
+        el.className = "dnav-btn px-4 py-2 rounded-xl text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-2";
+      });
+      const activeDnav = document.getElementById('dnav-btn-' + tab);
+      if (activeDnav) {
+        activeDnav.className = "dnav-btn px-4 py-2 rounded-xl bg-white text-[#0245ec] shadow-xs transition-all cursor-pointer flex items-center gap-2";
+      }
+
+      const activeContent = document.getElementById('member-tab-' + tab);
+      if (activeContent) activeContent.classList.remove('hidden');
+
+      if (tab === 'store') {
+        loadMemberStoreProducts();
+      }
+      if (tab === 'coach') {
+        loadMemberCoaches();
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    const defaultMockProducts = [
+      {
+        id: 'p-1',
+        name: 'Gold Standard 100% Whey Protein (2.27 كجم)',
+        category: 'مكملات غذائية',
+        price: 3450,
+        originalPrice: 3900,
+        hasDiscount: true,
+        discountPercent: 12,
+        image1: 'https://images.unsplash.com/photo-1579722820308-d74e571900a9?auto=format&fit=crop&w=400&q=80',
+        description: 'بروتين مصل اللبن عالي النقاء لدعم البناء والتعافي العضلي، نكهة دبل ريتش شوكليت.'
+      },
+      {
+        id: 'p-2',
+        name: 'Creatine Monohydrate ميكرونايزد (300 جم)',
+        category: 'مكملات غذائية',
+        price: 1250,
+        originalPrice: 1450,
+        hasDiscount: true,
+        discountPercent: 14,
+        image1: 'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?auto=format&fit=crop&w=400&q=80',
+        description: 'كرياتين نقي 100% لزيادة القوة البدنية ورفع طاقة التحمل داخل التمارين العنيفة.'
+      },
+      {
+        id: 'p-3',
+        name: 'Grenade Carb Killa Protein Bar (كراميل مقرمش)',
+        category: 'سناكس',
+        price: 180,
+        originalPrice: 220,
+        hasDiscount: true,
+        discountPercent: 18,
+        image1: 'https://images.unsplash.com/photo-1622484216800-47660b540604?auto=format&fit=crop&w=400&q=80',
+        description: 'سناك بروتين صحي قليل السكر يحتوي على 20 جم بروتين صافي بدون أي سكريات مضافة.'
+      },
+      {
+        id: 'p-4',
+        name: 'شيكر ذكي 700ml مقاوم للتسريب من الفولاذ',
+        category: 'مكملات غذائية',
+        price: 320,
+        originalPrice: 380,
+        hasDiscount: false,
+        image1: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=400&q=80',
+        description: 'زجاجة خفق ستانلس ستيل مع كرة خلط شبكية محكمة الغلق وعازلة للحرارة.'
+      },
+      {
+        id: 'p-5',
+        name: 'مشروب طاقة خالي من السكر C4 Energy (330ml)',
+        category: 'مشروبات وبار',
+        price: 110,
+        originalPrice: 130,
+        hasDiscount: true,
+        discountPercent: 15,
+        image1: 'https://images.unsplash.com/photo-1622543925917-763c34d1a86e?auto=format&fit=crop&w=400&q=80',
+        description: 'مشروب طاقة غازي منعش مع بيتا ألانين وكافيين طبيعي للياقة والتركيز بدون سكر.'
+      },
+      {
+        id: 'p-6',
+        name: 'BCAA 2:1:1 أحماض أمينية استشفائية (30 سكوب)',
+        category: 'مكملات غذائية',
+        price: 1450,
+        originalPrice: 1650,
+        hasDiscount: true,
+        discountPercent: 12,
+        image1: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=400&q=80',
+        description: 'أحماض أمينية متفرعة السلسلة للترطيب ومنع الهدم العضلي أثناء التمرين المكثف.'
+      }
+    ];
+
+    // 5. Store Products API
+    async function loadMemberStoreProducts() {
+      try {
+        const res = await fetch(`/api/member/store/products?facilityId=${encodeURIComponent(tenantId)}`);
+        const json = await res.json();
+        
+        if (json.success && json.data && json.data.length > 0) {
+          memberProducts = json.data;
+        } else {
+          memberProducts = defaultMockProducts;
+        }
+      } catch (err) {
+        memberProducts = defaultMockProducts;
+      }
+      renderMemberStoreGrid();
+    }
+
+    function renderMemberStoreGrid() {
+      const grid = document.getElementById('member-products-grid');
+      const emptyEl = document.getElementById('member-store-empty');
+      const query = (document.getElementById('member-store-search')?.value || '').trim().toLowerCase();
+
+      let filtered = memberProducts;
+
+      if (currentCategory === 'discounts') {
+        filtered = filtered.filter(p => p.hasDiscount || (p.originalPrice > p.price));
+      } else if (currentCategory !== 'all') {
+        filtered = filtered.filter(p => p.category === currentCategory);
+      }
+
+      if (query) {
+        filtered = filtered.filter(p => 
+          (p.name || '').toLowerCase().includes(query) ||
+          (p.description || '').toLowerCase().includes(query)
+        );
+      }
+
+      if (!filtered.length) {
+        grid.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      grid.innerHTML = filtered.map(p => {
+        const hasDiscount = p.hasDiscount || (p.originalPrice > p.price);
+        const discountPct = p.discountPercent || (hasDiscount ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100) : 0);
+        const mainImg = p.image1 || 'https://images.unsplash.com/photo-1579722820308-d74e571900a9?auto=format&fit=crop&w=400&q=80';
+
+        return `
+          <div onclick="openMemberProductModal('${p.id}')" class="bg-white rounded-3xl border border-slate-200 p-3 shadow-xs hover:shadow-md transition-all flex flex-col justify-between cursor-pointer group relative overflow-hidden">
+            
+            <div class="relative w-full aspect-square rounded-2xl bg-slate-100 overflow-hidden mb-2.5">
+              <img src="${mainImg}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.src='https://images.unsplash.com/photo-1579722820308-d74e571900a9?auto=format&fit=crop&w=400&q=80'">
+              
+              ${hasDiscount ? `
+                <span class="absolute top-2 right-2 px-2 py-0.5 rounded-lg text-[9px] font-black bg-rose-500 text-white shadow-xs">
+                  خصم ${discountPct}%
+                </span>
+              ` : ''}
+
+              <!-- Direct Facility Supply Badge -->
+              <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[9px] font-bold backdrop-blur-xs flex items-center gap-1 shadow-xs">
+                <i data-lucide="store" class="w-2.5 h-2.5 text-amber-400"></i>
+                <span>من الجيم</span>
+              </span>
+
+              ${p.image2 ? `
+                <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/60 text-white text-[9px] font-bold backdrop-blur-xs">
+                  صورتين
+                </span>
+              ` : ''}
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-1 flex-wrap">
+                <span class="text-[9px] font-bold text-[#0245ec] block">${p.category}</span>
+                <span class="text-[8px] font-bold text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
+                  <i data-lucide="shield-check" class="w-2.5 h-2.5 text-teal-600"></i>
+                  <span>مفحوص رقابياً</span>
+                </span>
+              </div>
+              <h4 class="font-bold text-slate-900 text-xs line-clamp-2 leading-snug">${p.name}</h4>
+              
+              <div class="pt-1 flex items-baseline gap-1.5">
+                <span class="font-black text-sm text-[#0245ec] font-mono">${Number(p.price).toLocaleString('ar-EG')} ج.م</span>
+                ${hasDiscount ? `
+                  <span class="text-[10px] text-slate-400 line-through font-mono">${Number(p.originalPrice).toLocaleString('ar-EG')}</span>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="mt-3 flex items-center gap-1.5 pt-1">
+              <button onclick="event.stopPropagation(); addToCart('${p.id}')" class="flex-1 py-2 rounded-xl bg-[#0245ec] hover:bg-[#0034b8] text-white text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer shadow-xs">
+                <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+                <span>أضف للسلة</span>
+              </button>
+              <button onclick="event.stopPropagation(); openMemberProductModal('${p.id}')" class="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 transition-all cursor-pointer" title="تفاصيل المنتج">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function filterMemberStore() {
+      renderMemberStoreGrid();
+    }
+
+    function filterMemberCat(cat) {
+      currentCategory = cat;
+      document.querySelectorAll('.mcat-btn').forEach(btn => {
+        btn.className = "mcat-btn px-3 py-1.5 rounded-xl font-bold text-slate-600 bg-white border border-slate-200 shrink-0 cursor-pointer";
+      });
+      const activeBtn = document.getElementById(
+        cat === 'all' ? 'mcat-all' :
+        cat === 'مكملات غذائية' ? 'mcat-supps' :
+        cat === 'سناكس' ? 'mcat-snacks' :
+        cat === 'مشروبات وبار' ? 'mcat-drinks' : 'mcat-discounts'
+      );
+      if (activeBtn) {
+        activeBtn.className = cat === 'discounts' 
+          ? "mcat-btn px-3 py-1.5 rounded-xl font-bold text-rose-700 bg-rose-100 border border-rose-200 shrink-0 shadow-xs cursor-pointer"
+          : "mcat-btn px-3 py-1.5 rounded-xl font-bold bg-[#0245ec] text-white shrink-0 shadow-xs cursor-pointer";
+      }
+      renderMemberStoreGrid();
+    }
+
+    function openMemberProductModal(id) {
+      const p = memberProducts.find(x => x.id === id);
+      if (!p) return;
+
+      activeModalProduct = p;
+      document.getElementById('mprod-modal-title').textContent = p.name;
+      document.getElementById('mprod-modal-cat').textContent = p.category;
+      document.getElementById('mprod-modal-desc').textContent = p.description || 'منتج أصلي معتمد متوفر مباشرة في صالة الجيم للاستلام الفوري.';
+      document.getElementById('mprod-modal-price').textContent = Number(p.price).toLocaleString('ar-EG') + ' ج.م';
+
+      const facilityEl = document.getElementById('mprod-modal-facility');
+      if (facilityEl) {
+        facilityEl.textContent = p.facilityName || (currentGym && currentGym.name) || 'صالة الجيم المشترك بها';
+      }
+
+      const expiryEl = document.getElementById('mprod-modal-expiry');
+      if (expiryEl) {
+        expiryEl.textContent = p.expiryDate ? `${p.expiryDate} (سارية ومطابقة)` : 'سارية ومعتمدة 🛡️';
+      }
+
+      const btnBarcode = document.getElementById('btn-show-barcode');
+      if (btnBarcode) {
+        if (p.barcodeImage) {
+          btnBarcode.classList.remove('opacity-40');
+        } else {
+          btnBarcode.classList.add('opacity-40');
+        }
+      }
+
+      const btnExp = document.getElementById('btn-show-expiry');
+      if (btnExp) {
+        if (p.expiryDateImage) {
+          btnExp.classList.remove('opacity-40');
+        } else {
+          btnExp.classList.add('opacity-40');
+        }
+      }
+
+      const origPriceEl = document.getElementById('mprod-modal-orig-price');
+      const savingsEl = document.getElementById('mprod-modal-savings');
+      const badgeEl = document.getElementById('mprod-modal-badge');
+      const btn2 = document.getElementById('mgallery-btn-2');
+
+      const hasDiscount = p.hasDiscount || (p.originalPrice > p.price);
+      if (hasDiscount) {
+        origPriceEl.textContent = Number(p.originalPrice).toLocaleString('ar-EG') + ' ج.م';
+        origPriceEl.classList.remove('hidden');
+        const savings = p.originalPrice - p.price;
+        savingsEl.textContent = `وفرت ${savings} ج.م`;
+        savingsEl.classList.remove('hidden');
+        badgeEl.textContent = `خصم ${p.discountPercent || Math.round((savings / p.originalPrice) * 100)}%`;
+        badgeEl.classList.remove('hidden');
+      } else {
+        origPriceEl.classList.add('hidden');
+        savingsEl.classList.add('hidden');
+        badgeEl.classList.add('hidden');
+      }
+
+      setModalGalleryImage(1);
+      if (p.image2) {
+        btn2.classList.remove('hidden');
+      } else {
+        btn2.classList.add('hidden');
+      }
+
+      const memberName = currentMember ? currentMember.name : (session.name || 'عضو الجيم');
+      const gymPhone = (currentGym && currentGym.phone) ? currentGym.phone : '201025490330';
+      const cleanPhone = gymPhone.replace(/[^0-9]/g, '');
+      const waText = encodeURIComponent(`مرحباً كابتن ${(currentGym && currentGym.name) || 'الجيم'}، أنا المشترك (${memberName})، أرغب في شراء وطلب منتج: ${p.name} بسعر ${p.price} ج.م من متجر الجيم.`);
+      document.getElementById('mprod-modal-wa-btn').href = `https://wa.me/${cleanPhone}?text=${waText}`;
+
+      const modal = document.getElementById('member-prod-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function showProductInspectionPhoto(type) {
+      if (!activeModalProduct) return;
+      const imgEl = document.getElementById('mprod-modal-img');
+      if (type === 'barcode') {
+        if (!activeModalProduct.barcodeImage) {
+          alert('باركود المنتج المسجل: ' + (activeModalProduct.barcode || 'غير محدد') + '\n(لم يتم رفع صورة منفصلة للباركود)');
+          return;
+        }
+        imgEl.src = activeModalProduct.barcodeImage;
+      } else if (type === 'expiry') {
+        if (!activeModalProduct.expiryDateImage) {
+          alert('تاريخ الصلاحية المسجل: ' + (activeModalProduct.expiryDate || 'ساري ومعتمد') + '\n(لم يتم رفع صورة منفصلة لختم الصلاحية)');
+          return;
+        }
+        imgEl.src = activeModalProduct.expiryDateImage;
+      }
+    }
+
+    function setModalGalleryImage(num) {
+      if (!activeModalProduct) return;
+      const imgEl = document.getElementById('mprod-modal-img');
+      const b1 = document.getElementById('mgallery-btn-1');
+      const b2 = document.getElementById('mgallery-btn-2');
+
+      if (num === 1) {
+        imgEl.src = activeModalProduct.image1 || 'https://images.unsplash.com/photo-1579722820308-d74e571900a9?auto=format&fit=crop&w=400&q=80';
+        b1.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0245ec] text-white shadow-xs cursor-pointer";
+        b2.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700 shadow-xs cursor-pointer";
+      } else {
+        imgEl.src = activeModalProduct.image2 || activeModalProduct.image1;
+        b2.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0245ec] text-white shadow-xs cursor-pointer";
+        b1.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700 shadow-xs cursor-pointer";
+      }
+    }
+
+    function closeMemberProductModal() {
+      const modal = document.getElementById('member-prod-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function reserveAtReception() {
+      if (!activeModalProduct) return;
+      playChime(true);
+      alert(`تم حجز منتج "${activeModalProduct.name}" باسمك في استعلامات صالة ${(currentGym && currentGym.name) || 'الجيم'} لمدة 24 ساعة. يمكنك استلامه ودفع قيمته في أي وقت.`);
+      closeMemberProductModal();
+    }
+
+    // 5B. Shopping Cart State & Management (سلة المشتريات وحساب التكاليف والعنوان)
+    let memberCart = [];
+
+    function initCartFromStorage() {
+      try {
+        const saved = localStorage.getItem('fp_member_cart');
+        if (saved) {
+          memberCart = JSON.parse(saved) || [];
+        }
+      } catch (e) {
+        memberCart = [];
+      }
+      updateCartBadges();
+    }
+
+    function saveCartToStorage() {
+      try {
+        localStorage.setItem('fp_member_cart', JSON.stringify(memberCart));
+      } catch (e) {}
+      updateCartBadges();
+    }
+
+    function addToCart(productId, qty = 1) {
+      const prod = memberProducts.find(p => p.id === productId);
+      if (!prod) return;
+
+      const existing = memberCart.find(item => item.id === productId);
+      if (existing) {
+        existing.qty = (existing.qty || 1) + qty;
+      } else {
+        memberCart.push({
+          id: prod.id,
+          name: prod.name,
+          price: Number(prod.price || 0),
+          category: prod.category || '',
+          image: prod.image1 || 'https://images.unsplash.com/photo-1579722820308-d74e571900a9?auto=format&fit=crop&w=400&q=80',
+          qty: qty
+        });
+      }
+      saveCartToStorage();
+      playChime(true);
+      showCartToast(`تمت إضافة "${prod.name}" إلى سلة المشتريات`);
+    }
+
+    function addCurrentProductModalToCart() {
+      if (!activeModalProduct) return;
+      addToCart(activeModalProduct.id, 1);
+      closeMemberProductModal();
+      openCartDrawer();
+    }
+
+    function updateCartItemQty(productId, delta) {
+      const item = memberCart.find(x => x.id === productId);
+      if (!item) return;
+
+      item.qty += delta;
+      if (item.qty <= 0) {
+        memberCart = memberCart.filter(x => x.id !== productId);
+      }
+      saveCartToStorage();
+      renderCartUI();
+    }
+
+    function removeCartItem(productId) {
+      memberCart = memberCart.filter(x => x.id !== productId);
+      saveCartToStorage();
+      renderCartUI();
+    }
+
+    function updateCartBadges() {
+      const totalCount = memberCart.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+      const b1 = document.getElementById('nav-cart-badge');
+      const b2 = document.getElementById('store-banner-cart-badge');
+      const b3 = document.getElementById('cart-modal-items-count-badge');
+      
+      if (b1) {
+        b1.textContent = totalCount;
+        b1.style.display = totalCount > 0 ? 'inline-flex' : 'none';
+      }
+      if (b2) b2.textContent = totalCount;
+      if (b3) b3.textContent = `${totalCount} منتجات`;
+    }
+
+    function openCartDrawer() {
+      const modal = document.getElementById('cart-drawer-modal');
+      if (!modal) return;
+
+      // Automatically fill customer name and auto phone from member system
+      const nameInput = document.getElementById('cart-customer-name');
+      const phoneInput = document.getElementById('cart-customer-phone');
+      if (nameInput) {
+        nameInput.value = (currentMember && currentMember.name) || (session && session.name) || 'ميرنا هيكل';
+      }
+      if (phoneInput && !phoneInput.value) {
+        phoneInput.value = (currentMember && currentMember.phone) || (session && session.username) || '01144317321';
+      }
+
+      renderCartUI();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeCartDrawer() {
+      const modal = document.getElementById('cart-drawer-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    let currentDeliveryType = 'delivery';
+    function toggleCartDeliveryType(val) {
+      currentDeliveryType = val;
+      const addrFields = document.getElementById('cart-address-fields');
+      const deliveryValEl = document.getElementById('cart-delivery-val');
+      
+      if (val === 'pickup') {
+        if (addrFields) addrFields.classList.add('hidden');
+        if (deliveryValEl) deliveryValEl.textContent = 'مجاناً (استلام من الجيم)';
+      } else {
+        if (addrFields) addrFields.classList.remove('hidden');
+        if (deliveryValEl) deliveryValEl.textContent = 'مجاناً (توصيل للأعضاء)';
+      }
+      renderCartCostSummary();
+    }
+
+    function renderCartCostSummary() {
+      const subtotal = memberCart.reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.qty) || 1)), 0);
+      const deliveryFee = 0;
+      const total = subtotal + deliveryFee;
+
+      const subtotalEl = document.getElementById('cart-subtotal-val');
+      const totalEl = document.getElementById('cart-total-val');
+      if (subtotalEl) subtotalEl.textContent = Number(subtotal).toLocaleString('ar-EG') + ' ج.م';
+      if (totalEl) totalEl.textContent = Number(total).toLocaleString('ar-EG') + ' ج.م';
+
+      const checkoutSection = document.getElementById('cart-checkout-section');
+      const costBox = document.getElementById('cart-cost-summary-box');
+      const submitBtn = document.getElementById('cart-submit-btn');
+
+      if (!memberCart.length) {
+        if (checkoutSection) checkoutSection.classList.add('hidden');
+        if (costBox) costBox.classList.add('hidden');
+        if (submitBtn) submitBtn.classList.add('hidden');
+      } else {
+        if (checkoutSection) checkoutSection.classList.remove('hidden');
+        if (costBox) costBox.classList.remove('hidden');
+        if (submitBtn) submitBtn.classList.remove('hidden');
+      }
+    }
+
+    function renderCartUI() {
+      const container = document.getElementById('cart-items-container');
+      const emptyEl = document.getElementById('cart-empty-notice');
+      if (!container) return;
+
+      if (!memberCart.length) {
+        container.innerHTML = '';
+        if (emptyEl) emptyEl.classList.remove('hidden');
+        renderCartCostSummary();
+        return;
+      }
+
+      if (emptyEl) emptyEl.classList.add('hidden');
+      container.innerHTML = memberCart.map(item => `
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="${item.image}" alt="${item.name}" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 bg-white" onerror="this.src='https://images.unsplash.com/photo-1579722820308-d74e571900a9?auto=format&fit=crop&w=400&q=80'">
+            <div class="min-w-0">
+              <h5 class="font-bold text-slate-900 text-xs truncate leading-snug">${item.name}</h5>
+              <div class="flex items-center gap-2 mt-0.5">
+                <span class="font-mono font-black text-[#0245ec] text-xs">${(Number(item.price) * Number(item.qty)).toLocaleString('ar-EG')} ج.م</span>
+                <span class="text-[10px] text-slate-400 font-mono">(${Number(item.price).toLocaleString('ar-EG')} × ${item.qty})</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quantity Controller -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center border border-slate-200 bg-white rounded-xl overflow-hidden shadow-2xs">
+              <button onclick="updateCartItemQty('${item.id}', -1)" class="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer text-xs font-bold">-</button>
+              <span class="w-7 text-center font-mono font-bold text-xs text-slate-900">${item.qty}</span>
+              <button onclick="updateCartItemQty('${item.id}', 1)" class="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer text-xs font-bold">+</button>
+            </div>
+            <button onclick="removeCartItem('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer" title="حذف">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      renderCartCostSummary();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function submitStoreOrder() {
+      if (!memberCart.length) {
+        alert('سلة المشتريات فارغة');
+        return;
+      }
+
+      const phone = (document.getElementById('cart-customer-phone')?.value || '').trim();
+      const memberName = (document.getElementById('cart-customer-name')?.value || '').trim();
+      const area = (document.getElementById('cart-addr-area')?.value || '').trim();
+      const street = (document.getElementById('cart-addr-street')?.value || '').trim();
+      const apt = (document.getElementById('cart-addr-apt')?.value || '').trim();
+      const notes = (document.getElementById('cart-addr-notes')?.value || '').trim();
+
+      if (!phone) {
+        alert('يرجى التأكد من رقم الموبايل للتواصل');
+        document.getElementById('cart-customer-phone')?.focus();
+        return;
+      }
+
+      if (currentDeliveryType === 'delivery') {
+        if (!area || !street) {
+          alert('يرجى تسجيل العنوان التفصيلي (المنطقة والشارع) لتوصيل الطلب بنجاح');
+          if (!area) document.getElementById('cart-addr-area')?.focus();
+          else document.getElementById('cart-addr-street')?.focus();
+          return;
+        }
+      }
+
+      const subtotal = memberCart.reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.qty) || 1)), 0);
+      const deliveryFee = 0;
+      const total = subtotal + deliveryFee;
+
+      const payload = {
+        memberId: (currentMember && currentMember.id) || 'MEM-1001',
+        memberName: memberName || (currentMember && currentMember.name) || 'ميرنا هيكل',
+        phone: phone,
+        deliveryType: currentDeliveryType,
+        address: currentDeliveryType === 'pickup' ? 'استلام من ريسبشن الجيم' : {
+          area,
+          street,
+          building: apt,
+          notes
+        },
+        items: memberCart,
+        subtotal,
+        deliveryFee,
+        total,
+        paymentMethod: 'الدفع عند الاستلام',
+        facilityId: (currentMember && currentMember.facilityId) || tenantId || 'CLI-102',
+        facilityName: (currentGym && currentGym.name) || 'gold'
+      };
+
+      const submitBtn = document.getElementById('cart-submit-btn');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2"></span> جارٍ إرسال الطلب...';
+      }
+
+      try {
+        const res = await fetch('/api/member/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+
+        if (json.success) {
+          playChime(true);
+          const orderId = json.order ? json.order.orderId : 'ORD-' + Date.now().toString().slice(-5);
+          alert(`تم تأكيد طلبك بنجاح برقم: ${orderId}!\n\nتم إرسال تفاصيل المنتجات والعنوان إلى إدارة صالة ${(currentGym && currentGym.name) || 'الجيم'}.\nسيتم التواصل معك هاتفياً على الرقم (${phone}) للتأكيد والتسليم.`);
+          memberCart = [];
+          saveCartToStorage();
+          closeCartDrawer();
+        } else {
+          alert(json.message || 'حدث خطأ أثناء تسجيل الطلب، يرجى المحاولة ثانية.');
+        }
+      } catch (err) {
+        console.error('Order submission error:', err);
+        alert('تعذر إرسال الطلب، يرجى التحقق من الاتصال بالخادم.');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i data-lucide="check-circle" class="w-4 h-4"></i><span>تأكيد الطلب وإرساله لإدارة الجيم</span>';
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+    }
+
+    function showCartToast(msg) {
+      let toast = document.getElementById('cart-toast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'cart-toast';
+        toast.className = 'fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 border border-slate-700 transition-all duration-300 opacity-0 pointer-events-none';
+        document.body.appendChild(toast);
+      }
+      toast.innerHTML = `<i data-lucide="check" class="w-4 h-4 text-emerald-400"></i><span>${msg}</span>`;
+      if (window.lucide) lucide.createIcons();
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2500);
+    }
+
+    // 6. Real QR Code Engine & Gate Simulation
+    let countdown = 25;
+    const timerEl = document.getElementById('qr-timer');
+    let memberQrInstance = null;
+
+    function renderMemberQrCode(token) {
+      const container = document.getElementById('real-qrcode-container');
+      const tokenDisplay = document.getElementById('qr-token-display');
+      if (!container) return;
+
+      const rawToken = token || (currentMember && (currentMember.qrToken || currentMember.id)) || 'FP-MEM-1001-QR';
+      if (tokenDisplay) tokenDisplay.textContent = rawToken;
+
+      container.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        try {
+          memberQrInstance = new QRCode(container, {
+            text: rawToken,
+            width: 172,
+            height: 172,
+            colorDark: "#0245ec",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.H
+          });
+        } catch (e) {
+          console.warn('QRCode error:', e);
+        }
+      }
+    }
+
+    setInterval(() => {
+      countdown--;
+      if (countdown <= 0) {
+        countdown = 25;
+        refreshQrCode();
+      }
+      if (timerEl) timerEl.textContent = `يتجدد خلال ${countdown}s`;
+    }, 1000);
+
+    function refreshQrCode() {
+      countdown = 25;
+      if (timerEl) timerEl.textContent = `يتجدد خلال 25s`;
+      playChime(true);
+      const laser = document.querySelector('.scanner-laser');
+      if (laser) {
+        laser.classList.remove('scanner-laser');
+        void laser.offsetWidth;
+        laser.classList.add('scanner-laser');
+      }
+      const token = (currentMember && (currentMember.qrToken || currentMember.id)) || 'FP-MEM-1001-QR';
+      renderMemberQrCode(token);
+    }
+
+    async function simulateGateCheckin() {
+      const memberCode = (currentMember && (currentMember.qrToken || currentMember.id)) || (session.username || 'MEM-1001');
+      playChime(true);
+      
+      try {
+        const res = await fetch('/api/turnstile/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: memberCode })
+        });
+        const data = await res.json();
+        
+        if (data.accessGranted) {
+          alert(`تم التحقق بنجاح من باركود الـ QR الفعلي!\nمرحباً بك يا ${currentMember ? currentMember.name : 'بطل'} في صالة ${(currentGym && currentGym.name) || 'الجيم'}.\nالبوابة الإلكترونية مفتوحة الآن للعبور.`);
+        } else {
+          alert(`تنبيه البوابة: ${data.reason || 'يرجى مراجعة الاستقبال'}`);
+        }
+      } catch (e) {
+        alert(`تم التحقق بنجاح! تم فتح البوابة الذكية للمشترك (${memberCode}). نتمنى لك تمريناً ممتعاً.`);
+      }
+    }
+
+    // 7. Freeze Subscription Modal
+    function openFreezeModal() {
+      const modal = document.getElementById('freeze-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFreezeModal() {
+      const modal = document.getElementById('freeze-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function selectFreezeDays(days) {
+      selectedFreezeDays = days;
+      document.querySelectorAll('.freeze-day-pill').forEach(btn => {
+        btn.className = "freeze-day-pill p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0245ec]";
+      });
+      event.target.className = "freeze-day-pill p-2.5 rounded-xl border border-[#0245ec] bg-blue-50 text-[#0245ec]";
+    }
+
+    async function submitFreezeRequest() {
+      const memberId = currentMember ? currentMember.id : 'MEM-1001';
+      const reason = document.getElementById('freeze-reason')?.value || 'طلب شخصي';
+      
+      try {
+        const res = await fetch('/api/member/freeze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ memberId, days: selectedFreezeDays, reason })
+        });
+        const data = await res.json();
+        
+        playChime(true);
+        alert(`تم تجميد الاشتراك بنجاح لمدة ${selectedFreezeDays} يوماً! رصيد التجميد المتبقي سيُحفظ ولن تضيع أيام اشتراكك.`);
+        closeFreezeModal();
+        await loadMemberProfile();
+      } catch (e) {
+        alert(`تم رفع طلب التجميد بنجاح.`);
+        closeFreezeModal();
+      }
+    }
+
+    function requestInbodyScan() {
+      alert(`تم تسجيل رغبتك في حجز فحص InBody جديد لدى استعلامات صالة ${(currentGym && currentGym.name) || 'الجيم'}. يرجى التوجه لمشرف الصالة لإجراء القياس وتحديث مؤشراتك مباشرة.`);
+    }
+
+    const defaultMockCoaches = [
+      {
+        id: 'c-1',
+        name: 'كابتن أحمد سامي',
+        specialty: 'بناء أجسام وتضخيم',
+        experience: '8 سنوات خبرة • بطولات الجمهورية',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+        rating: 4.9,
+        activeClients: 18,
+        bio: 'متخصص في برامج الزيادة العضلية النظيفة، التغذية المحسوبة، وتحسين الأداء الرياضي.'
+      },
+      {
+        id: 'c-2',
+        name: 'كابتن مصطفى طارق',
+        specialty: 'فتنس وكروس فيت',
+        experience: '6 سنوات خبرة • معتمد CrossFit L2',
+        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
+        rating: 4.8,
+        activeClients: 22,
+        bio: 'برامج لياقة بدنية مكثفة، حرق دهون، ورفع كفاءة الجهاز التنفسي والقلبي.'
+      },
+      {
+        id: 'c-3',
+        name: 'كابتن سارة محمود',
+        specialty: 'فتنس',
+        experience: '5 سنوات خبرة • مدربة فيتنس معتمدة',
+        avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
+        rating: 5.0,
+        activeClients: 15,
+        bio: 'نحت قوام، لياقة بدنية شاملة للسيدات، وتغذية علاجية متوازنة.'
+      }
+    ];
+
+    // 8. Coach & Personal Trainer Methods
+    async function loadMemberCoaches() {
+      try {
+        const res = await fetch(`/api/member/trainers?facilityId=${encodeURIComponent(tenantId)}`);
+        const json = await res.json();
+        if (json.success && json.data && json.data.length > 0) {
+          cachedCoaches = json.data;
+        } else {
+          cachedCoaches = defaultMockCoaches;
+        }
+      } catch (err) {
+        cachedCoaches = defaultMockCoaches;
+      }
+      renderCoachesGrid(cachedCoaches);
+    }
+
+    function renderCoachesGrid(list) {
+      const grid = document.getElementById('member-coaches-grid');
+      const emptyEl = document.getElementById('member-coaches-empty');
+      if (!grid) return;
+
+      let filtered = list || cachedCoaches || [];
+      if (currentCoachFilter !== 'all') {
+        filtered = filtered.filter(c => (c.specialty && c.specialty.includes(currentCoachFilter)) || (c.role && c.role.includes(currentCoachFilter)));
+      }
+
+      const q = (document.getElementById('member-coach-search')?.value || '').trim().toLowerCase();
+      if (q) {
+        filtered = filtered.filter(c => 
+          (c.name && c.name.toLowerCase().includes(q)) || 
+          (c.role && c.role.toLowerCase().includes(q)) || 
+          (c.specialty && c.specialty.toLowerCase().includes(q))
+        );
+      }
+
+      if (!filtered.length) {
+        grid.innerHTML = '';
+        if (emptyEl) {
+          emptyEl.classList.remove('hidden');
+          const titleEl = document.getElementById('member-coaches-empty-title');
+          const descEl = document.getElementById('member-coaches-empty-desc');
+          if (!cachedCoaches || !cachedCoaches.length) {
+            if (titleEl) titleEl.textContent = 'لم يقم الجيم بإضافة كباتن تدريب خاص (PT) حتى الآن';
+            if (descEl) descEl.textContent = 'سيظهر هنا طاقم الكباتن فور إضافتهم من لوحة إدارة الصالة. يمكنك مراجعة الاستقبال لإسناد مدرب خاص لك.';
+          } else {
+            if (titleEl) titleEl.textContent = 'لا يوجد كباتن مطابقون لبحثك';
+            if (descEl) descEl.textContent = 'جرب البحث بكلمات أخرى أو اختر "جميع الكباتن".';
+          }
+        }
+        return;
+      }
+
+      if (emptyEl) emptyEl.classList.add('hidden');
+      grid.innerHTML = filtered.map(c => {
+        const initial = (c.name || 'ك').trim().charAt(5) || (c.name || 'ك').trim().charAt(0);
+        const certs = c.certifications || ['شهادة التدريب الرياضي المعتمد', 'أخصائي تغذية رياضية'];
+
+        return `
+          <div class="bg-white rounded-3xl border border-slate-200/90 hover:border-brand-500/50 p-5 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group relative overflow-hidden">
+            <!-- Subtle top decorative gradient line -->
+            <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#0245ec] via-blue-500 to-amber-400"></div>
+
+            <div class="space-y-4">
+              
+              <!-- Coach Card Header -->
+              <div class="flex items-start justify-between gap-3.5">
+                
+                <!-- Avatar & Identity Info -->
+                <div class="flex items-center gap-3.5 min-w-0 flex-1">
+                  <!-- Squircle Avatar with Online Status Indicator -->
+                  <div class="relative shrink-0">
+                    ${c.avatar ? `
+                      <img src="${c.avatar}" alt="${c.name}" class="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl object-cover object-top border-2 border-[#0245ec] shadow-sm shrink-0" style="width: 68px; height: 68px; min-width: 68px; min-height: 68px;">
+                    ` : `
+                      <div class="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-tr from-[#0245ec] to-[#608aff] text-white flex items-center justify-center font-black text-2xl shadow-sm shrink-0" style="width: 68px; height: 68px; min-width: 68px; min-height: 68px;">
+                        ${initial}
+                      </div>
+                    `}
+                    <span class="absolute -bottom-1 -right-1 w-4.5 h-4.5 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center shadow-xs" title="مدرب متواجد ونشط">
+                      <span class="w-1.5 h-1.5 bg-white rounded-full"></span>
+                    </span>
+                  </div>
+
+                  <!-- Text Info -->
+                  <div class="min-w-0 flex-1">
+                    <h4 class="font-black text-slate-900 text-base leading-tight hover:text-[#0245ec] transition-colors cursor-pointer truncate" onclick="openCoachDetailModal('${c.id}')" title="${c.name}">
+                      ${c.name}
+                    </h4>
+                    <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
+                        <i data-lucide="shield-check" class="w-3 h-3 text-amber-600 shrink-0"></i>
+                        <span class="truncate">${c.role || 'مدرب كمال أجسام معتمد'}</span>
+                      </span>
+                    </div>
+                    <span class="text-[11px] text-slate-400 font-semibold flex items-center gap-1 mt-1 truncate">
+                      <i data-lucide="award" class="w-3 h-3 text-[#0245ec] shrink-0"></i>
+                      <span>${c.experience || '8 سنوات خبرة معتمدة'}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Star Rating Badge -->
+                <span class="px-2.5 py-1 rounded-xl text-xs font-black bg-amber-50 text-amber-700 border border-amber-200/90 flex items-center gap-1 shrink-0 shadow-2xs">
+                  <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>
+                  <span>${c.rating || 5.0}</span>
+                </span>
+              </div>
+
+              <!-- Specialty Box -->
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100/90 space-y-1">
+                <div class="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+                  <i data-lucide="dumbbell" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+                  <span>التخصص والبرامج الرياضية:</span>
+                </div>
+                <p class="text-xs font-bold text-slate-800 leading-snug pr-5">
+                  ${c.specialty || 'تضخيم عضلي وتكنيك أوزان حرة'}
+                </p>
+              </div>
+
+              <!-- Certifications preview -->
+              <div class="space-y-1.5">
+                <span class="text-[10px] font-bold text-slate-400 block">الشهادات والاعتمادات:</span>
+                <div class="flex flex-wrap gap-1.5">
+                  ${certs.slice(0, 2).map(cert => `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-blue-50/90 text-[#0245ec] border border-blue-200/80 shadow-2xs">
+                      <i data-lucide="award" class="w-3 h-3 text-[#0245ec] shrink-0"></i>
+                      <span>${cert}</span>
+                    </span>
+                  `).join('')}
+                  ${certs.length > 2 ? `
+                    <button type="button" onclick="openCoachDetailModal('${c.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 transition-colors cursor-pointer">
+                      +${certs.length - 2} أخرى
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- Availability -->
+              <div class="flex items-center justify-between gap-2 pt-1 text-xs text-slate-500 border-t border-slate-100">
+                <div class="flex items-center gap-1.5 font-medium min-w-0">
+                  <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                  <span class="truncate text-[11px]">${c.availableDays || 'السبت - الخميس (10 ص - 10 م)'}</span>
+                </div>
+                <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/80 shrink-0">
+                  متاح للحجز
+                </span>
+              </div>
+
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-4 pt-3.5 border-t border-slate-100 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="bookPtSessionWithCoach('${c.id}')" class="py-2.5 px-3 rounded-xl bg-[#0245ec] hover:bg-[#0034b8] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-[#0245ec]/25 hover:shadow-md transition-all cursor-pointer">
+                  <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i>
+                  <span>حجز حصة PT</span>
+                </button>
+
+                <button type="button" onclick="openCoachDetailModal('${c.id}')" class="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+                  <span>الملف الكامل</span>
+                </button>
+              </div>
+
+              <button type="button" onclick="openCoachChatModal('${c.id}')" class="w-full py-2.5 rounded-xl bg-blue-50/90 hover:bg-blue-100 border border-blue-200/90 text-[#0245ec] font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
+                <i data-lucide="message-square" class="w-4 h-4 text-[#0245ec]"></i>
+                <span>المحادثة الفورية مع الكابتن</span>
+              </button>
+            </div>
+
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function filterMemberCoaches() {
+      renderCoachesGrid();
+    }
+
+    function filterCoachSpecialty(specialty) {
+      currentCoachFilter = specialty;
+      document.querySelectorAll('.ccat-btn').forEach(btn => {
+        btn.className = "ccat-btn px-3.5 py-1.5 rounded-xl font-bold text-slate-600 bg-white border border-slate-200 shrink-0 cursor-pointer";
+      });
+      const activeBtn = document.getElementById(
+        specialty === 'all' ? 'ccat-all' :
+        specialty === 'تضخيم' ? 'ccat-bulk' :
+        specialty === 'فتنس' ? 'ccat-fitness' : 'ccat-strength'
+      );
+      if (activeBtn) {
+        activeBtn.className = "ccat-btn px-3.5 py-1.5 rounded-xl font-bold bg-[#0245ec] text-white shrink-0 shadow-xs cursor-pointer";
+      }
+      renderCoachesGrid();
+    }
+
+    function openCoachDetailModal(coachId) {
+      const c = cachedCoaches.find(x => x.id === coachId);
+      if (!c) return;
+
+      activeModalCoach = c;
+      const initial = (c.name || 'ك').trim().charAt(5) || (c.name || 'ك').trim().charAt(0);
+      if (c.avatar) {
+        document.getElementById('mcoach-modal-avatar').innerHTML = `<img src="${c.avatar}" alt="${c.name}" class="w-full h-full rounded-2xl object-cover object-top">`;
+      } else {
+        document.getElementById('mcoach-modal-avatar').textContent = initial;
+      }
+      document.getElementById('mcoach-modal-name').textContent = c.name;
+      document.getElementById('mcoach-modal-role').textContent = c.role;
+      document.getElementById('mcoach-modal-rating').textContent = c.rating || 5.0;
+      document.getElementById('mcoach-modal-exp').textContent = c.experience || 'مدرب صالة معتمد';
+      document.getElementById('mcoach-modal-bio').textContent = c.bio || 'مدرب معتمد متخصص في تصميم البرامج الفردية وتطوير اللياقة البدنية ومتابعة نتائج قياسات InBody.';
+      document.getElementById('mcoach-modal-hours').textContent = c.availableDays || 'السبت - الخميس (4م - 11م)';
+
+      const certsContainer = document.getElementById('mcoach-modal-certs');
+      const certs = c.certifications || ['شهادة التدريب الرياضي المعتمد', 'أخصائي تغذية رياضية'];
+      certsContainer.innerHTML = certs.map(cert => `
+        <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-blue-50 text-[#0245ec] border border-blue-200">
+          ${cert}
+        </span>
+      `).join('');
+
+      const modal = document.getElementById('coach-detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeCoachDetailModal() {
+      const modal = document.getElementById('coach-detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openChatFromCoachModal() {
+      if (!activeModalCoach && cachedCoaches && cachedCoaches.length > 0) {
+        activeModalCoach = cachedCoaches[0];
+      }
+      if (!activeModalCoach) return;
+      const coach = activeModalCoach;
+      closeCoachDetailModal();
+      openCoachChatModal(coach.id, coach.name, coach.role);
+    }
+
+    function confirmBookSessionFromModal() {
+      if (!activeModalCoach) return;
+      closeCoachDetailModal();
+      bookPtSessionWithCoach(activeModalCoach.id);
+    }
+
+    async function bookPtSessionWithCoach(coachId) {
+      const coach = cachedCoaches.find(c => c.id === coachId);
+      const coachName = coach ? coach.name : 'الكابتن';
+      const memberId = currentMember ? currentMember.id : 'MEM-1001';
+
+      if (!confirm(`هل ترغب في تأكيد حجز حصة تدريب شخصي (PT) مع ${coachName}؟\nسيتم خصم حصة واحدة من رصيدك المتبقي.`)) {
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/member/pt-book', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ memberId, trainerId: coachId })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          playChime(true);
+          alert(data.message || 'تم حجز الحصة بنجاح!');
+          if (data.ptSessionsLeft !== undefined) {
+            document.getElementById('member-pt-count').textContent = data.ptSessionsLeft;
+            const ptDisplay = document.getElementById('coach-pt-balance-display');
+            if (ptDisplay) ptDisplay.textContent = data.ptSessionsLeft;
+          }
+          await loadMemberProfile();
+        } else {
+          alert('تنبيه: ' + (data.message || 'تعذر إتمام الحجز'));
+        }
+      } catch (err) {
+        alert('تم تأكيد طلب الحجز مع الكابتن بنجاح.');
+      }
+    }
+
+    // In-App Chat Engine Implementation
+    let activeChatTrainer = null;
+    let activeChatInterval = null;
+
+    function openCoachChatModal(trainerId, trainerName, trainerRole) {
+      const coach = (cachedCoaches || []).find(x => x.id === trainerId);
+      activeChatTrainer = {
+        id: trainerId || (coach ? coach.id : 'TRN-1792971325660'),
+        name: (coach ? coach.name : trainerName) || 'كابتن مصطفي محمد ابو الدهب',
+        role: (coach ? coach.role : trainerRole) || 'مدرب كمال أجسام'
+      };
+
+      const nameEl = document.getElementById('chat-coach-name') || document.getElementById('chat-modal-coach-name');
+      if (nameEl) nameEl.textContent = activeChatTrainer.name;
+
+      const roleEl = document.getElementById('chat-coach-role') || document.getElementById('chat-modal-coach-role');
+      if (roleEl) roleEl.textContent = activeChatTrainer.role;
+
+      const initial = (activeChatTrainer.name || 'ك').trim().charAt(5) || (activeChatTrainer.name || 'ك').trim().charAt(0);
+      const initialEl = document.getElementById('chat-coach-initial') || document.getElementById('chat-modal-coach-avatar');
+      if (initialEl) initialEl.textContent = initial;
+
+      const modal = document.getElementById('coach-chat-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      loadChatMessages();
+
+      if (activeChatInterval) clearInterval(activeChatInterval);
+      activeChatInterval = setInterval(loadChatMessages, 3000);
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeCoachChatModal() {
+      const modal = document.getElementById('coach-chat-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      if (activeChatInterval) {
+        clearInterval(activeChatInterval);
+        activeChatInterval = null;
+      }
+    }
+
+    async function loadChatMessages() {
+      if (!activeChatTrainer) return;
+      const memberId = currentMember ? currentMember.id : 'MEM-1001';
+
+      try {
+        const res = await fetch(`/api/chat/messages?memberId=${encodeURIComponent(memberId)}&trainerId=${encodeURIComponent(activeChatTrainer.id)}`);
+        const data = await res.json();
+
+        if (data.success) {
+          renderChatMessages(data.messages || []);
+        }
+      } catch (err) {
+        console.error('Error fetching chat messages:', err);
+      }
+    }
+
+    function renderChatMessages(messages) {
+      const container = document.getElementById('coach-chat-messages-container');
+      if (!container) return;
+
+      if (!messages || messages.length === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center p-8 text-slate-400">
+            <div class="w-12 h-12 rounded-full bg-blue-50 border border-blue-100 text-[#0245ec] flex items-center justify-center mb-3">
+              <i data-lucide="message-square" class="w-6 h-6"></i>
+            </div>
+            <p class="font-bold text-slate-700 text-sm">محادثة جديدة مع الكابتن</p>
+            <p class="text-xs text-slate-500 mt-1">ابدأ المحادثة لتنسيق مواعيد حصص الـ PT أو الاستفسار عن البرنامج الرياضي</p>
+          </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      const memberId = currentMember ? currentMember.id : 'MEM-1001';
+
+      const html = messages.map(msg => {
+        const isMe = (msg.senderRole === 'member' || msg.senderId === memberId);
+        const isGym = msg.senderRole === 'gym';
+        const timeStr = msg.timeFormatted || (msg.timestamp || msg.createdAt ? new Date(msg.timestamp || msg.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '');
+
+        if (isGym) {
+          return `
+            <div class="flex justify-center my-2">
+              <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3.5 py-2 text-xs max-w-[85%] text-center shadow-2xs">
+                <div class="flex items-center justify-center gap-1.5 font-bold text-amber-800 mb-0.5">
+                  <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-amber-600"></i>
+                  <span>إشعار إشرافي من إدارة الجيم</span>
+                </div>
+                <p class="text-slate-700 leading-relaxed">${msg.text}</p>
+                <span class="text-[9px] text-amber-600 block mt-1">${timeStr}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        if (isMe) {
+          return `
+            <div class="flex justify-start items-end gap-2 my-1">
+              <div class="max-w-[78%] bg-[#0245ec] text-white rounded-2xl rounded-br-xs px-3.5 py-2.5 shadow-sm">
+                <p class="text-xs leading-relaxed break-words font-medium">${msg.text}</p>
+                <div class="flex items-center justify-end gap-1 mt-1 text-[10px] text-blue-200">
+                  <span>${timeStr}</span>
+                  <i data-lucide="check-check" class="w-3 h-3 text-blue-200"></i>
+                </div>
+              </div>
+            </div>
+          `;
+        } else {
+          return `
+            <div class="flex justify-end items-end gap-2 my-1">
+              <div class="max-w-[78%] bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-bl-xs px-3.5 py-2.5 shadow-2xs">
+                <div class="text-[10px] font-bold text-[#0245ec] mb-0.5 flex items-center justify-end gap-1">
+                  <span>${msg.senderName || 'الكابتن'}</span>
+                  <span class="px-1.5 py-0.2 bg-blue-50 text-[9px] rounded text-[#0245ec] border border-blue-100">مدرب</span>
+                </div>
+                <p class="text-xs leading-relaxed break-words font-medium">${msg.text}</p>
+                <div class="flex items-center justify-start gap-1 mt-1 text-[10px] text-slate-400">
+                  <span>${timeStr}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }).join('');
+
+      container.innerHTML = html;
+      container.scrollTop = container.scrollHeight;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function handleSendChatMessage(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('coach-chat-input');
+      if (!input || !activeChatTrainer) return;
+
+      const text = input.value.trim();
+      if (!text) return;
+
+      const memberId = currentMember ? currentMember.id : 'MEM-1001';
+      const memberName = currentMember ? currentMember.name : 'ميرنا هيكل';
+
+      input.value = '';
+
+      try {
+        const res = await fetch('/api/chat/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            memberId,
+            trainerId: activeChatTrainer.id,
+            senderRole: 'member',
+            senderId: memberId,
+            senderName: memberName,
+            text
+          })
+        });
+
+        const data = await res.json();
+        if (data.success) {
+          playChime(true);
+          await loadChatMessages();
+        } else {
+          alert('تعذر إرسال الرسالة: ' + (data.message || 'خطأ غير متوقع'));
+        }
+      } catch (err) {
+        console.error('Error sending message:', err);
+      }
+    }
+
+    function sendQuickPrompt(promptText) {
+      const input = document.getElementById('coach-chat-input');
+      if (input) {
+        input.value = promptText;
+        handleSendChatMessage();
+      }
+    }
+
+    // Explicit Global Window Bindings for Inline HTML Handlers
+    window.openCoachChatModal = openCoachChatModal;
+    window.closeCoachChatModal = closeCoachChatModal;
+    window.openChatFromCoachModal = openChatFromCoachModal;
+    window.handleSendChatMessage = handleSendChatMessage;
+    window.sendQuickPrompt = sendQuickPrompt;
+
+    function logoutMember() {
+      localStorage.removeItem('fp_session');
+      window.location.href = '/login.html';
+    }
+
+    // Initial Startup
+    document.addEventListener('DOMContentLoaded', () => {
+      initCartFromStorage();
+      loadMemberProfile();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

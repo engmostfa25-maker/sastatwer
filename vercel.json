@@ -1,0 +1,46 @@
+{
+  "redirects": [
+    {
+      "source": "/downloads/TatweerGym-Member.apk",
+      "destination": "/downloads/TatweerGym-App.apk",
+      "permanent": false
+    },
+    {
+      "source": "/superadmin.html",
+      "destination": "/gym.html?tab=facilities",
+      "permanent": false
+    },
+    {
+      "source": "/superadmin",
+      "destination": "/gym.html?tab=facilities",
+      "permanent": false
+    },
+    {
+      "source": "/admin.html",
+      "destination": "/gym.html",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "destination": "/gym.html",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*).html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ]
+}
