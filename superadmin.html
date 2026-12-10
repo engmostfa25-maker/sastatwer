@@ -1,6 +1,41 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="scroll-smooth">
 <head>
+<script>
+// Auth fetch wrapper: attach session token to /api/ calls and bounce to login on 401
+(function () {
+  const _fetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    init = init || {};
+    let url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.includes('/api/')) {
+      let token = '';
+      try {
+        const s = JSON.parse(localStorage.getItem('fp_session') || 'null');
+        token = (s && s.token) || localStorage.getItem('tatweer_token') || '';
+      } catch (e) {
+        token = localStorage.getItem('tatweer_token') || '';
+      }
+      if (token) {
+        const headers = new Headers(init.headers || (typeof input !== 'string' && input && input.headers) || {});
+        headers.set('Authorization', 'Bearer ' + token);
+        init.headers = headers;
+      }
+      return _fetch(input, init).then((res) => {
+        if (res.status === 401 && !url.includes('/api/auth/') && !url.includes('/api/version') && !url.includes('/api/app/version') && !url.includes('/api/gyms/nearby') && !url.includes('/api/store/products')) {
+          localStorage.removeItem('fp_session');
+          localStorage.removeItem('tatweer_token');
+          localStorage.removeItem('tatweer_user');
+          window.location.href = '/login.html';
+        }
+        return res;
+      });
+    }
+    return _fetch(input, init);
+  };
+})();
+</script>
+
   <meta charset="UTF-8">
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -2980,7 +3015,7 @@
           role: 'سوبر أدمن المنظومة (مالك المنصة)', 
           facility: 'الإدارة المركزية العامة للمنظومة', 
           status: 'نشط', 
-          pass: '99980400' 
+          pass: '••••••' 
         }
       ];
 
@@ -2991,7 +3026,7 @@
             role: 'مدير منشأة معتمد',
             facility: c.name,
             status: c.status === 'active' || c.status === 'نشط' ? 'نشط' : 'معلق',
-            pass: c.adminPass || '123456'
+            pass: '••••••'
           });
         }
       });

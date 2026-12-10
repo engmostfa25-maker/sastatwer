@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../theme/app_theme.dart';
+import 'auth_service.dart';
 
 class AppNotification {
   final String id;
@@ -41,6 +42,7 @@ class NotificationService {
     try {
       final res = await http.get(
         Uri.parse('$_baseUrl/api/notifications?target=$target'),
+        headers: await AuthService.authHeaders(),
       ).timeout(const Duration(seconds: 5));
 
       if (res.statusCode == 200) {
@@ -85,7 +87,7 @@ class NotificationService {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/api/notifications/send'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await AuthService.authHeaders(),
         body: jsonEncode({
           'title': title,
           'message': message,

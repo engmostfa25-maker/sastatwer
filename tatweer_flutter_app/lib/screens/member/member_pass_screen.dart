@@ -93,6 +93,7 @@ class _MemberPassScreenState extends State<MemberPassScreen> {
     try {
       final res = await http.get(
         Uri.parse('https://sas-dusky.vercel.app/api/member/profile?username=${widget.user.username}'),
+        headers: await AuthService.authHeaders(),
       ).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);

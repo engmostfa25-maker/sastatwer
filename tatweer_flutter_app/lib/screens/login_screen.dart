@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -516,7 +517,8 @@ class _SocialAuthBottomSheet extends StatefulWidget {
 class _SocialAuthBottomSheetState extends State<_SocialAuthBottomSheet> {
   int _step = 1; // 1: Consent, 2: OTP
   bool _isLoading = false;
-  String _generatedOtp = '582914';
+  String _generatedOtp = '';
+  String get _otpTarget => '${widget.provider}_social_login';
   int _timerSeconds = 60;
   Timer? _timer;
   final List<TextEditingController> _pinControllers = List.generate(6, (_) => TextEditingController());
@@ -536,27 +538,52 @@ class _SocialAuthBottomSheetState extends State<_SocialAuthBottomSheet> {
   }
 
   void _requestOtp() async {
-    setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    final randomCode = (100000 + Random().nextInt(900000)).toString();
-
-    if (!mounted) return;
     setState(() {
-      _isLoading = false;
-      _step = 2;
-      _generatedOtp = randomCode;
-      _timerSeconds = 60;
+      _isLoading = true;
       _errorMessage = null;
     });
 
-    _startCountdown();
+    try {
+      final res = await http.post(
+        Uri.parse('${AuthService.baseUrl}/api/auth/send-otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'provider': widget.provider,
+          'name': 'مشترك (${widget.providerName})',
+          'phone': _otpTarget,
+        }),
+      ).timeout(const Duration(seconds: 8));
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_focusNodes.isNotEmpty) {
-        _focusNodes[0].requestFocus();
+      final data = jsonDecode(res.body);
+      if (!mounted) return;
+
+      if (res.statusCode == 200 && data['success'] == true) {
+        setState(() {
+          _isLoading = false;
+          _step = 2;
+          // Shown only while the server runs with OTP_DEBUG_CODE=true; otherwise masked
+          _generatedOtp = (data['otpCode'] ?? '').toString();
+          _timerSeconds = 60;
+        });
+        _startCountdown();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_focusNodes.isNotEmpty) {
+            _focusNodes[0].requestFocus();
+          }
+        });
+      } else {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = data['message'] ?? 'تعذر إرسال كود التحقق، يرجى المحاولة مرة أخرى.';
+        });
       }
-    });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'تعذر الاتصال بالسيرفر، يرجى التحقق من الإنترنت والمحاولة مرة أخرى.';
+      });
+    }
   }
 
   void _startCountdown() {
@@ -582,23 +609,43 @@ class _SocialAuthBottomSheetState extends State<_SocialAuthBottomSheet> {
       _errorMessage = null;
     });
 
-    await Future.delayed(const Duration(milliseconds: 800));
+    try {
+      final res = await http.post(
+        Uri.parse('${AuthService.baseUrl}/api/auth/verify-otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'code': entered,
+          'target': _otpTarget,
+          'provider': widget.provider,
+          'name': 'مشترك (${widget.providerName})',
+        }),
+      ).timeout(const Duration(seconds: 8));
 
-    if (!mounted) return;
+      final data = jsonDecode(res.body);
+      if (!mounted) return;
 
-    if (entered == _generatedOtp || entered == '123456') {
-      final user = UserModel(
-        username: '${widget.provider}_user',
-        name: 'مشترك (${widget.providerName})',
-        role: 'member',
-        facilityName: 'Tatweer Gym Hub',
-        phone: '01012345678',
-      );
-      widget.onVerified(user);
-    } else {
+      if (res.statusCode == 200 && data['success'] == true) {
+        final user = UserModel(
+          username: (data['user']?['username']) ?? '${widget.provider}_user',
+          name: data['name'] ?? (data['user']?['name']) ?? 'مشترك (${widget.providerName})',
+          role: data['role'] ?? 'member',
+          facilityName: data['facilityName'] ?? (data['user']?['facilityName']) ?? 'Tatweer Gym Hub',
+          facilityId: data['facilityId'] ?? (data['user']?['facilityId']) ?? 'FAC-01',
+          phone: data['user']?['phone'],
+          token: data['token'],
+        );
+        widget.onVerified(user);
+      } else {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = data['message'] ?? 'كود التحقق غير صحيح أو منتهي الصلاحية.';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'كود التحقق غير صحيح، يرجى كتابة الرمز الظاهر أعلاه بدقة.';
+        _errorMessage = 'تعذر الاتصال بالسيرفر، يرجى المحاولة مرة أخرى.';
       });
     }
   }
@@ -816,7 +863,7 @@ class _SocialAuthBottomSheetState extends State<_SocialAuthBottomSheet> {
                         border: Border.all(color: Colors.blue.shade200),
                       ),
                       child: Text(
-                        _generatedOtp,
+                        _generatedOtp.isEmpty ? '••••••' : _generatedOtp,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,

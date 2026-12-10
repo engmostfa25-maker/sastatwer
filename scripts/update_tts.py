@@ -42,7 +42,7 @@ tts_impl = '''// -------------------------------------------------------------
     }
 
     // 2. Secondary: ElevenLabs (if library voice is unlocked or paid subscription active)
-    const elevenLabsApiKey = process.env.ELEVENLABS_API_KEY || 'sk_0609e26879a85a82d5487bdb98adb4761f13527f9cf48e24';
+    const elevenLabsApiKey = process.env.ELEVENLABS_API_KEY || ''; // hardcoded key removed; set ELEVENLABS_API_KEY env var
     const targetVoiceId = process.env.ELEVENLABS_VOICE_ID || 'XLs9B3i7c03AkJV2f5tY';
 
     if (elevenLabsApiKey) {

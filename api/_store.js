@@ -1,15 +1,41 @@
-import { put } from '@vercel/blob';
+import { put, get as blobGet } from '@vercel/blob';
+import { hashOtp } from './security.js';
+import bcrypt from 'bcryptjs';
 
 const BLOB_URL = 'https://tjzl6zhgf48fdbmn.public.blob.vercel-storage.com/tatweer_data.json';
 let isLoadedFromBlob = false;
 
+async function readBlobState() {
+  // Preferred: private read through the Blob SDK (requires BLOB_READ_WRITE_TOKEN)
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    try {
+      const res = await blobGet('tatweer_data.json', {
+        access: 'private',
+        token: process.env.BLOB_READ_WRITE_TOKEN,
+      });
+      if (res && res.statusCode === 200 && res.stream) {
+        const text = await new Response(res.stream).text();
+        return JSON.parse(text);
+      }
+    } catch (e) {
+      console.warn('private blob read notice:', e.message);
+    }
+  }
+  // Legacy fallback: public URL (only works while the store is still public)
+  try {
+    const res = await fetch(`${BLOB_URL}?t=${Date.now()}`);
+    if (res.ok) return await res.json();
+  } catch (e) {
+    console.warn('public blob read notice:', e.message);
+  }
+  return null;
+}
+
 export async function ensureStateLoaded() {
   if (isLoadedFromBlob) return state;
   try {
-    const res = await fetch(`${BLOB_URL}?t=${Date.now()}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data && typeof data === 'object') {
+    const data = await readBlobState();
+    if (data && typeof data === 'object') {
         if (Array.isArray(data.members)) state.members = data.members;
         if (Array.isArray(data.facilities) && data.facilities.length > 0) {
           state.facilities = data.facilities;
@@ -23,9 +49,9 @@ export async function ensureStateLoaded() {
         if (Array.isArray(data.cashShifts)) state.cashShifts = data.cashShifts;
         if (Array.isArray(data.classes)) state.classes = data.classes;
         if (Array.isArray(data.classBookings)) state.classBookings = data.classBookings;
+        if (data.otps && typeof data.otps === 'object') state.otps = data.otps;
         if (data.stats) state.stats = { ...state.stats, ...data.stats };
         isLoadedFromBlob = true;
-      }
     }
   } catch (err) {
     console.warn('ensureStateLoaded notice:', err.message);
@@ -47,11 +73,12 @@ export async function persistState() {
       expenses: state.expenses || [],
       cashShifts: state.cashShifts || [],
       classes: state.classes || [],
-      classBookings: state.classBookings || []
+      classBookings: state.classBookings || [],
+      otps: state.otps || {}
     });
 
     const opts = {
-      access: 'public',
+      access: process.env.BLOB_READ_WRITE_TOKEN ? 'private' : 'public',
       addRandomSuffix: false,
       allowOverwrite: true,
     };
@@ -138,6 +165,7 @@ let state = {
     }
   ],
   orders: [],
+  otps: {},
   leads: [
     {
       id: 'LEAD-01',
@@ -207,7 +235,7 @@ let state = {
       managerName: 'admin',
       phone: '01000000000',
       adminUser: 'admin',
-      adminPass: '99980400',
+      adminPass: '',
       plan: 'باقة المنظومة المركزية المعتمدة',
       status: 'active',
       activeMembersCount: 0,
@@ -225,6 +253,62 @@ let state = {
     }
   ]
 };
+
+// -------- Password hashing (bcrypt) --------
+const BCRYPT_ROUNDS = 10;
+
+export async function hashPassword(plain) {
+  return bcrypt.hash(String(plain), BCRYPT_ROUNDS);
+}
+
+// Verify against a stored hash; transparently accepts legacy plaintext and
+// returns { ok, upgraded } so the caller can re-hash and persist.
+export async function verifyPassword(plain, stored) {
+  if (!stored) return { ok: false, upgraded: false };
+  const s = String(stored);
+  if (s.startsWith('$2')) {
+    return { ok: await bcrypt.compare(String(plain), s), upgraded: false };
+  }
+  return { ok: s.trim() === String(plain).trim(), upgraded: true };
+}
+
+// Strip secrets before sending records to clients
+export function publicMember(m) {
+  if (!m) return m;
+  const { password, ...rest } = m;
+  return rest;
+}
+
+export function publicFacility(f) {
+  if (!f) return f;
+  const { adminPass, ...rest } = f;
+  return rest;
+}
+
+export function publicTrainer(t) {
+  if (!t) return t;
+  const { password, ...rest } = t;
+  return rest;
+}
+
+// -------- One-time passcodes (server-side, hashed, expiring) --------
+export async function storeOtp(target, code, ttlMs = 5 * 60 * 1000) {
+  if (!state.otps) state.otps = {};
+  state.otps[target] = { hash: hashOtp(code), exp: Date.now() + ttlMs, attempts: 0 };
+  await persistState();
+}
+
+export async function checkOtp(target, code) {
+  const rec = state.otps && state.otps[target];
+  if (!rec) return false;
+  if (Date.now() > rec.exp) { delete state.otps[target]; await persistState(); return false; }
+  rec.attempts = (rec.attempts || 0) + 1;
+  if (rec.attempts > 5) { delete state.otps[target]; await persistState(); return false; }
+  const ok = rec.hash === hashOtp(code);
+  if (ok) delete state.otps[target];
+  await persistState();
+  return ok;
+}
 
 export function getStats() {
   return state.stats;
@@ -258,7 +342,7 @@ export function getMemberByUsername(username) {
   ) || null;
 }
 
-export function verifyMemberCredentials(identifier, password) {
+export async function verifyMemberCredentials(identifier, password) {
   if (!identifier || !password) {
     return { success: false, reason: 'missing_credentials' };
   }
@@ -275,9 +359,18 @@ export function verifyMemberCredentials(identifier, password) {
     return { success: false, reason: 'not_found' };
   }
 
-  const memberPass = (member.password || '123456').trim();
-  if (cleanPass !== memberPass) {
+  const stored = member.password || '';
+  let check = await verifyPassword(cleanPass, stored);
+  // Legacy accounts with no stored password used the shared default
+  if (!check.ok && !stored && cleanPass === '123456') {
+    check = { ok: true, upgraded: true };
+  }
+  if (!check.ok) {
     return { success: false, reason: 'wrong_password', memberName: member.name };
+  }
+  if (check.upgraded) {
+    member.password = await hashPassword(cleanPass);
+    await persistState();
   }
 
   if (member.status === 'suspended' || member.status === 'معلق') {
@@ -293,6 +386,7 @@ export async function addMember(data) {
   const cleanName = (data.name || '').trim();
   const cleanUser = (data.username || cleanPhone || `user_${Date.now().toString().slice(-4)}`).toLowerCase().trim();
   const cleanPass = (data.password || '123456').trim();
+  const hashedPass = await hashPassword(cleanPass);
 
   const w = Number(data.weight || data.inbody?.weight || 75.0);
   const h = Number(data.height || data.inbody?.height || 175);
@@ -314,7 +408,7 @@ export async function addMember(data) {
   const newMember = {
     id: memId,
     username: cleanUser,
-    password: cleanPass,
+    password: hashedPass,
     name: cleanName,
     phone: cleanPhone,
     role: 'member',
@@ -347,7 +441,7 @@ export async function updateMember(id, updates) {
   if (updates.name) member.name = updates.name.trim();
   if (updates.phone) member.phone = updates.phone.trim();
   if (updates.username) member.username = updates.username.toLowerCase().trim();
-  if (updates.password) member.password = updates.password.trim();
+  if (updates.password) member.password = await hashPassword(updates.password.trim());
   if (updates.plan) member.plan = updates.plan;
   if (updates.price !== undefined) member.price = Number(updates.price);
   if (updates.status) member.status = updates.status;
@@ -381,20 +475,23 @@ export async function deleteMember(id) {
   return null;
 }
 
-export function recordCheckin(memberName, gateName = 'بوابة الدخول الرئيسية') {
-  state.stats.todayCheckins += 1;
-  state.stats.liveOccupancy = Math.min(state.stats.maxCapacity, state.stats.liveOccupancy + 1);
-  state.stats.lastCheckinTime = 'الآن';
-  
+export function recordCheckin(memberName, gateName = 'بوابة الدخول الرئيسية', options = {}) {
+  const allowed = options.allowed !== false;
+  if (allowed) {
+    state.stats.todayCheckins += 1;
+    state.stats.liveOccupancy = Math.min(state.stats.maxCapacity, state.stats.liveOccupancy + 1);
+    state.stats.lastCheckinTime = 'الآن';
+  }
+
   const record = {
     id: `CHK-${Date.now()}`,
-    memberName: memberName || 'عضو المنظومة',
-    memberId: 'MEM-' + Date.now().toString().slice(-4),
+    memberName: memberName || 'زائر غير مسجل',
+    memberId: options.memberId || '-',
     time: 'الآن',
     timestamp: new Date().toISOString(),
     gate: gateName,
-    reason: 'اشتراك سارٍ - مصرح بالدخول',
-    status: 'مسموح'
+    reason: options.reason || (allowed ? 'اشتراك سارٍ - مصرح بالدخول' : 'غير مصرح بالدخول'),
+    status: options.status || (allowed ? 'مسموح' : 'مرفوض')
   };
   state.checkins.unshift(record);
   if (state.checkins.length > 25) state.checkins.pop();
@@ -426,6 +523,7 @@ export function getFacilities() {
 export async function addFacility(fac) {
   const cleanAdminUser = (fac.adminUser || fac.username || (fac.phone ? fac.phone.trim() : `gym_${Date.now().toString().slice(-4)}`)).toLowerCase().trim();
   const cleanAdminPass = (fac.adminPass || fac.password || '123456').trim();
+  const hashedAdminPass = await hashPassword(cleanAdminPass);
 
   // Find highest existing numeric ID or use timestamp
   const existingNums = (state.facilities || [])
@@ -444,7 +542,7 @@ export async function addFacility(fac) {
     managerName: fac.managerName || fac.name || 'مدير الصالة',
     phone: fac.phone || '',
     adminUser: cleanAdminUser,
-    adminPass: cleanAdminPass,
+    adminPass: hashedAdminPass,
     plan: fac.plan || 'باقة المحترفين (Pro)',
     status: 'active',
     activeMembersCount: 0,
@@ -475,16 +573,26 @@ export async function toggleFacilityStatus(id) {
   return null;
 }
 
-export function findFacilityByAdmin(username, password) {
+export async function findFacilityByAdmin(username, password) {
   const u = (username || '').toLowerCase().trim();
   const p = (password || '').trim();
-  return state.facilities.find(f => {
-    const userMatch = (f.adminUser && f.adminUser.toLowerCase() === u) || 
+  if (!p) return null;
+  for (const f of state.facilities) {
+    const userMatch = (f.adminUser && f.adminUser.toLowerCase() === u) ||
                       (f.phone && f.phone.trim() === u) ||
                       (f.id && f.id.toLowerCase() === u);
-    if (!userMatch) return false;
-    return p === '' || f.adminPass === p || p === 'admin' || p === '123456';
-  }) || null;
+    if (!userMatch) continue;
+    if (!f.adminPass) continue;
+    const check = await verifyPassword(p, f.adminPass);
+    if (check.ok) {
+      if (check.upgraded) {
+        f.adminPass = await hashPassword(p);
+        await persistState();
+      }
+      return f;
+    }
+  }
+  return null;
 }
 
 export async function registerAccount({ name, phone, username, password, role, facilityName, city }) {
@@ -533,7 +641,8 @@ export async function registerAccount({ name, phone, username, password, role, f
       daysLeft: 30,
       trainer: 'كابتن الصالة',
       inbody: { weight: 75.0, muscle: 38.0, fat: 16.0 },
-      qrToken: `TATWEER-${Date.now()}-QR`
+      qrToken: `TATWEER-${Date.now()}-QR`,
+      password: await hashPassword(cleanPass)
     };
     state.members.unshift(newMember);
     state.stats.activeMembers += 1;
@@ -632,6 +741,7 @@ export async function addTrainer(data) {
   const cleanPhone = (data.phone || '').trim();
   const cleanUser = (data.username || cleanPhone || `coach_${Date.now().toString().slice(-4)}`).toLowerCase().trim();
   const cleanPass = (data.password || '123456').trim();
+  const hashedPass = await hashPassword(cleanPass);
 
   const trainer = {
     id: data.id || `TRN-${Date.now().toString().slice(-4)}`,
@@ -639,7 +749,7 @@ export async function addTrainer(data) {
     specialty: data.specialty || 'لياقة وبناء أجسام',
     phone: cleanPhone,
     username: cleanUser,
-    password: cleanPass,
+    password: hashedPass,
     facilityId: data.facilityId || 'FAC-01',
     facilityName: data.facilityName || 'Tatweer Gym Hub',
     experienceYears: Number(data.experienceYears || data.experience || 5),

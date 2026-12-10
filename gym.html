@@ -2,6 +2,41 @@
 <html lang="ar" dir="rtl" class="scroll-smooth">
 
 <head>
+<script>
+// Auth fetch wrapper: attach session token to /api/ calls and bounce to login on 401
+(function () {
+  const _fetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    init = init || {};
+    let url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.includes('/api/')) {
+      let token = '';
+      try {
+        const s = JSON.parse(localStorage.getItem('fp_session') || 'null');
+        token = (s && s.token) || localStorage.getItem('tatweer_token') || '';
+      } catch (e) {
+        token = localStorage.getItem('tatweer_token') || '';
+      }
+      if (token) {
+        const headers = new Headers(init.headers || (typeof input !== 'string' && input && input.headers) || {});
+        headers.set('Authorization', 'Bearer ' + token);
+        init.headers = headers;
+      }
+      return _fetch(input, init).then((res) => {
+        if (res.status === 401 && !url.includes('/api/auth/') && !url.includes('/api/version') && !url.includes('/api/app/version') && !url.includes('/api/gyms/nearby') && !url.includes('/api/store/products')) {
+          localStorage.removeItem('fp_session');
+          localStorage.removeItem('tatweer_token');
+          localStorage.removeItem('tatweer_user');
+          window.location.href = '/login.html';
+        }
+        return res;
+      });
+    }
+    return _fetch(input, init);
+  };
+})();
+</script>
+
   <meta charset="UTF-8">
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -918,7 +953,7 @@
                 <span class="font-bold text-slate-800" id="dash-peak-hours">لا توجد بيانات بعد</span>
               </div>
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <span class="text-[11px] text-slate-400 block">أهدى الأوقات:</span>
+                <span class="text-[11px] text-slate-400 block">أهدأ الأوقات:</span>
                 <span class="font-bold text-slate-800" id="dash-quiet-hours">لا توجد بيانات بعد</span>
               </div>
             </div>
@@ -2789,6 +2824,9 @@
         </div>
       </form>
     </div>
+  </div>
+
+  </div>
   </div>
 
   <!-- Modal 1: Add Member Modal -->
@@ -8496,7 +8534,7 @@
           if (topCatEl) topCatEl.textContent = topCat;
 
           // Compute net profit
-          const monthRev = Number(dashboardData?.stats?.monthRevenue || 45000);
+          const monthRev = Number((typeof dashboardData !== 'undefined' && dashboardData && dashboardData.stats && dashboardData.stats.monthRevenue) || 0);
           const net = Math.max(0, monthRev - totalExp);
           const netEl = document.getElementById('stats-net-profit');
           if (netEl) netEl.textContent = `${net.toLocaleString()} ج.م`;

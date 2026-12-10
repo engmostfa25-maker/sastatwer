@@ -1,6 +1,56 @@
 // =========================================================================
 // TATWEER SAS ENTERPRISE CYBERSECURITY SHIELD (SQLi, XSS, Brute-Force, CSP)
 // =========================================================================
+import { createHmac, createHash, timingSafeEqual, randomBytes } from 'crypto';
+
+// -------- Signed session tokens (HMAC-SHA256, no external deps) --------
+// AUTH_SECRET must be set in the Vercel project env. As a fallback the
+// BLOB_READ_WRITE_TOKEN is used so a single required secret is enough.
+function sessionSecret() {
+  return process.env.AUTH_SECRET || process.env.BLOB_READ_WRITE_TOKEN || '';
+}
+
+export function issueSession(payload, ttlMs = 30 * 24 * 60 * 60 * 1000) {
+  const body = { ...payload, exp: Date.now() + ttlMs };
+  const data = Buffer.from(JSON.stringify(body)).toString('base64url');
+  const sig = createHmac('sha256', sessionSecret()).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+export function verifySession(token) {
+  try {
+    if (!token || !sessionSecret()) return null;
+    const [data, sig] = String(token).split('.');
+    if (!data || !sig) return null;
+    const expected = createHmac('sha256', sessionSecret()).update(data).digest('base64url');
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+    const body = JSON.parse(Buffer.from(data, 'base64url').toString());
+    if (!body.exp || Date.now() > body.exp) return null;
+    return body;
+  } catch {
+    return null;
+  }
+}
+
+export function safeCompare(a, b) {
+  const x = Buffer.from(String(a || ''));
+  const y = Buffer.from(String(b || ''));
+  if (x.length !== y.length) return false;
+  return timingSafeEqual(x, y);
+}
+
+export function hashOtp(code) {
+  return createHash('sha256').update(String(code)).digest('hex');
+}
+
+export function generateOtp() {
+  // Cryptographically random 6-digit code
+  return (randomBytes(4).readUInt32BE(0) % 900000 + 100000).toString();
+}
+
+// Wrap the SQLi probe input decoding so malformed input cannot crash the handler
 
 // Rate-limiting in-memory store for IP protection
 const rateLimitMap = new Map();
@@ -107,8 +157,9 @@ const SQLI_PATTERNS = [
 
 export function detectSqlInjection(input) {
   if (typeof input !== 'string') return false;
-  const decoded = decodeURIComponent(input);
-  return SQLI_PATTERNS.some(regex => regex.test(input) || regex.test(decoded));
+  let decoded = '';
+  try { decoded = decodeURIComponent(input); } catch { decoded = ''; }
+  return SQLI_PATTERNS.some(regex => regex.test(input) || (decoded && regex.test(decoded)));
 }
 
 /**

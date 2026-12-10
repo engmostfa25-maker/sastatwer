@@ -2,5 +2,5 @@ tatweer_flutter_app/
 .git/
 .vercel/
 node_modules/
-downloads/
+# downloads/ removed so APK under downloads/ is deployed
 *.mp3

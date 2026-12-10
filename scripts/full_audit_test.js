@@ -48,10 +48,10 @@ async function runComprehensiveTestSuite() {
   await testEndpoint('1.2 فحص إحصائيات الإدارة العليا (/api/admin/stats)', `${BASE_URL}/api/admin/stats`);
 
   // 2. Authentication Tests
-  await testEndpoint('2.1 تسجيل دخول Super Admin (admin/99980400)', `${BASE_URL}/api/auth/login`, {
+  await testEndpoint('2.1 تسجيل دخول Super Admin', `${BASE_URL}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identifier: 'admin', password: '99980400' })
+    body: JSON.stringify({ identifier: process.env.SUPER_ADMIN_USERNAME || 'admin', password: process.env.SUPER_ADMIN_PASSWORD || '' })
   });
 
   await testEndpoint('2.2 تسجيل دخول بكلمة مرور خاطئة (Security Check - 401 Expected)', `${BASE_URL}/api/auth/login`, {

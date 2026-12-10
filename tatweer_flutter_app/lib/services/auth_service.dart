@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_model.dart';
@@ -46,9 +47,9 @@ class AuthService {
         );
 
         await saveSession(user);
-        // Cache credentials locally for offline access
+        // Cache a hashed copy of the password locally for offline login verification
         await prefs.setString('offline_user_${cleanId.toLowerCase()}', jsonEncode(user.toJson()));
-        await prefs.setString('offline_pass_${cleanId.toLowerCase()}', cleanPass);
+        await prefs.setString('offline_passhash_${cleanId.toLowerCase()}', sha256.convert(utf8.encode(cleanPass)).toString());
 
         return {'success': true, 'user': user, 'message': data['message'] ?? 'تم تسجيل الدخول بنجاح'};
       } else {
@@ -60,9 +61,9 @@ class AuthService {
     } catch (_) {
       // OFFLINE FALLBACK: Check if this user logged in before on this device
       final cachedUserStr = prefs.getString('offline_user_${cleanId.toLowerCase()}');
-      final cachedPass = prefs.getString('offline_pass_${cleanId.toLowerCase()}');
+      final cachedPassHash = prefs.getString('offline_passhash_${cleanId.toLowerCase()}');
 
-      if (cachedUserStr != null && cachedPass == cleanPass) {
+      if (cachedUserStr != null && cachedPassHash == sha256.convert(utf8.encode(cleanPass)).toString()) {
         final user = UserModel.fromJson(jsonDecode(cachedUserStr));
         await saveSession(user);
         return {
@@ -70,25 +71,6 @@ class AuthService {
           'user': user,
           'isOffline': true,
           'message': 'تم تسجيل الدخول محلياً (وضع عدم الاتصال)'
-        };
-      }
-
-      // Default offline account support for member
-      if ((cleanId == '01025490330' || cleanId == 'mostafa' || cleanId == 'عضو') && cleanPass == '123456') {
-        final user = UserModel(
-          username: '01025490330',
-          name: 'مصطفى كمال',
-          role: 'member',
-          facilityName: 'Tatweer Gym Hub',
-          facilityId: 'FAC-01',
-          phone: '01025490330',
-        );
-        await saveSession(user);
-        return {
-          'success': true,
-          'user': user,
-          'isOffline': true,
-          'message': 'تم الدخول في وضع عدم الاتصال بالإنترنت'
         };
       }
 
@@ -102,6 +84,17 @@ class AuthService {
   static Future<void> saveSession(UserModel user) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(sessionKey, jsonEncode(user.toJson()));
+  }
+
+  /// Builds HTTP headers carrying the saved session token for authenticated API calls.
+  static Future<Map<String, String>> authHeaders() async {
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    final user = await getCurrentUser();
+    final token = user?.token;
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
   }
 
   static Future<UserModel?> getCurrentUser() async {

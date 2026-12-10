@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../theme/app_theme.dart';
+import 'auth_service.dart';
 
 class InBodyData {
   double weight;
@@ -115,7 +116,7 @@ class InBodyScannerService {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/api/inbody/scan'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await AuthService.authHeaders(),
         body: jsonEncode({
           'imageBase64': imageBase64,
           'ocrText': ocrText,

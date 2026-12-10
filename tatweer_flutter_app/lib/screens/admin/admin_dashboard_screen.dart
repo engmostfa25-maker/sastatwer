@@ -12,6 +12,8 @@ import '../../services/inbody_scanner_service.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../login_screen.dart';
+String _genPassword() => 'FP${(DateTime.now().millisecondsSinceEpoch % 900000) + 100000}';
+
 import '../member/nearby_gyms_sheet.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -102,7 +104,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _fetchLiveStatsOnly() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/api/admin/stats')).timeout(const Duration(seconds: 6));
+      final res = await http.get(Uri.parse('$_baseUrl/api/admin/stats'), headers: await AuthService.authHeaders()).timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (data['success'] == true && data['data'] != null) {
@@ -115,7 +117,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         }
       }
 
-      final resStats = await http.get(Uri.parse('$_baseUrl/api/stats')).timeout(const Duration(seconds: 6));
+      final resStats = await http.get(Uri.parse('$_baseUrl/api/stats'), headers: await AuthService.authHeaders()).timeout(const Duration(seconds: 6));
       if (resStats.statusCode == 200) {
         final data = jsonDecode(resStats.body);
         if (data['success'] == true && data['stats'] != null) {
@@ -139,7 +141,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final url = isSuperAdmin
           ? '$_baseUrl/api/members'
           : '$_baseUrl/api/members?facilityId=${widget.user.facilityId}';
-      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
+      final res = await http.get(Uri.parse(url), headers: await AuthService.authHeaders()).timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (data['success'] == true && data['data'] != null) {
@@ -180,7 +182,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _fetchLeads() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/api/leads')).timeout(const Duration(seconds: 6));
+      final res = await http.get(Uri.parse('$_baseUrl/api/leads'), headers: await AuthService.authHeaders()).timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (data['success'] == true && data['data'] != null) {
@@ -197,7 +199,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _fetchOrders() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/api/orders')).timeout(const Duration(seconds: 6));
+      final res = await http.get(Uri.parse('$_baseUrl/api/orders'), headers: await AuthService.authHeaders()).timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (data['success'] == true && data['data'] != null) {
@@ -215,7 +217,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/api/member/inbody'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await AuthService.authHeaders(),
         body: jsonEncode({
           'memberId': memberId,
           'inbody': data.toJson(),
@@ -368,7 +370,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/api/leads'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await AuthService.authHeaders(),
         body: jsonEncode(payload),
       );
       final data = jsonDecode(res.body);
@@ -385,7 +387,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _convertLead(String leadId) async {
     try {
-      final res = await http.post(Uri.parse('$_baseUrl/api/admin/leads/$leadId/convert'));
+      final res = await http.post(Uri.parse('$_baseUrl/api/admin/leads/$leadId/convert'), headers: await AuthService.authHeaders());
       final data = jsonDecode(res.body);
       if (res.statusCode == 200 && data['success'] == true) {
         if (mounted) {
@@ -406,7 +408,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final res = await http.delete(
         Uri.parse('$_baseUrl/api/leads'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await AuthService.authHeaders(),
         body: jsonEncode({'id': leadId}),
       );
       if (res.statusCode == 200) {
@@ -552,7 +554,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/api/turnstile/scan'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await AuthService.authHeaders(),
         body: jsonEncode({'identifier': 'أمر إداري - ${widget.user.name}', 'gateName': 'بوابة 1 - الدخول الرئيسي'}),
       );
       if (res.statusCode == 200) {
@@ -594,7 +596,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final userCtrl = TextEditingController();
-    final passCtrl = TextEditingController(text: '123456');
+    final passCtrl = TextEditingController(text: _genPassword());
     final planCtrl = TextEditingController(text: 'اشتراك شهري أساسي');
     final daysCtrl = TextEditingController(text: '30');
 
@@ -960,7 +962,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         'name': name,
                         'phone': phone,
                         'username': userCtrl.text.trim().isNotEmpty ? userCtrl.text.trim() : phone,
-                        'password': passCtrl.text.trim().isNotEmpty ? passCtrl.text.trim() : '123456',
+                        'password': passCtrl.text.trim().isNotEmpty ? passCtrl.text.trim() : _genPassword(),
                         'plan': planCtrl.text.trim(),
                         'days': int.tryParse(daysCtrl.text.trim()) ?? 30,
                         'facilityId': widget.user.facilityId.isNotEmpty ? widget.user.facilityId : 'FAC-01',
@@ -989,7 +991,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/api/members'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await AuthService.authHeaders(),
         body: jsonEncode(payload),
       );
       final data = jsonDecode(res.body);
@@ -1029,7 +1031,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final specCtrl = TextEditingController(text: 'لياقة وبناء أجسام');
     final phoneCtrl = TextEditingController();
     final expCtrl = TextEditingController(text: '5');
-    final passCtrl = TextEditingController(text: '123456');
+    final passCtrl = TextEditingController(text: _genPassword());
 
     showModalBottomSheet(
       context: context,
@@ -1154,7 +1156,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       'specialty': specCtrl.text.trim(),
                       'experienceYears': int.tryParse(expCtrl.text.trim()) ?? 5,
                       'phone': phone,
-                      'password': passCtrl.text.trim().isNotEmpty ? passCtrl.text.trim() : '123456',
+                      'password': passCtrl.text.trim().isNotEmpty ? passCtrl.text.trim() : _genPassword(),
                     });
                   },
                 ),
@@ -1170,7 +1172,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/api/trainers'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await AuthService.authHeaders(),
         body: jsonEncode(payload),
       );
       final data = jsonDecode(res.body);
@@ -1192,7 +1194,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final managerCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final adminUserCtrl = TextEditingController();
-    final adminPassCtrl = TextEditingController(text: '123456');
+    final adminPassCtrl = TextEditingController(text: _genPassword());
     final cityCtrl = TextEditingController(text: 'القاهرة');
     final addressCtrl = TextEditingController(text: 'شارع النصر، المعادي، القاهرة');
     final latCtrl = TextEditingController(text: '30.0444');
@@ -1490,7 +1492,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       final adminUser = adminUserCtrl.text.trim().isNotEmpty
                           ? adminUserCtrl.text.trim()
                           : (phone.isNotEmpty ? phone : name.toLowerCase().replaceAll(' ', '_'));
-                      final adminPass = adminPassCtrl.text.trim().isNotEmpty ? adminPassCtrl.text.trim() : '123456';
+                      final adminPass = adminPassCtrl.text.trim().isNotEmpty ? adminPassCtrl.text.trim() : _genPassword();
 
                       if (name.isEmpty || phone.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -1528,7 +1530,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/api/admin/clients'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await AuthService.authHeaders(),
         body: jsonEncode(payload),
       );
       final data = jsonDecode(res.body);
@@ -1583,7 +1585,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (confirmed != true) return;
 
     try {
-      final res = await http.delete(Uri.parse('$_baseUrl/api/members/$id'));
+      final res = await http.delete(Uri.parse('$_baseUrl/api/members/$id'), headers: await AuthService.authHeaders());
       if (res.statusCode == 200) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('تم حذف العضو ($name) بنجاح')),
@@ -1596,7 +1598,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _toggleFreezeMember(String id) async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/api/members/$id/toggle-freeze'));
+      final res = await http.get(Uri.parse('$_baseUrl/api/members/$id/toggle-freeze'), headers: await AuthService.authHeaders());
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1612,7 +1614,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'تم تفعيل اشتراكك في ${m['facilityName'] ?? 'Tatweer Gym'}.\n'
         'بيانات الدخول للتطبيق:\n'
         'اسم المستخدم: ${m['username'] ?? m['phone']}\n'
-        'كلمة المرور: ${m['password'] ?? '123456'}\n'
+        'كلمة المرور: ${m['password'] ?? '••••••'}\n'
         'رابط التطبيق: https://sas-dusky.vercel.app/app';
 
     Clipboard.setData(ClipboardData(text: text));
@@ -2480,7 +2482,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'اليوزر: ${m['username'] ?? m['phone']}  |  الباسوورد: ${m['password'] ?? '123456'}',
+                                    'اليوزر: ${m['username'] ?? m['phone']}  |  الباسوورد: ${m['password'] ?? '••••••'}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.primary),
@@ -2715,7 +2717,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     IconButton(
                       icon: const Icon(LucideIcons.trash2, size: 16, color: AppTheme.danger),
                       onPressed: () async {
-                        await http.delete(Uri.parse('$_baseUrl/api/trainers/${t['id']}'));
+                        await http.delete(Uri.parse('$_baseUrl/api/trainers/${t['id']}'), headers: await AuthService.authHeaders());
                         _fetchTrainers();
                       },
                     ),

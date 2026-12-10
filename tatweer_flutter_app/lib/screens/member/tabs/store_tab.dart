@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../services/gps_service.dart';
+import '../../../services/auth_service.dart';
 import '../../../theme/app_theme.dart';
 
 class StoreTab extends StatefulWidget {
@@ -647,7 +648,7 @@ class _StoreTabState extends State<StoreTab> {
                         try {
                           await http.post(
                             Uri.parse('https://sas-dusky.vercel.app/api/member/orders'),
-                            headers: {'Content-Type': 'application/json'},
+                            headers: await AuthService.authHeaders(),
                             body: jsonEncode({
                               'items': _cart,
                               'totalAmount': total,

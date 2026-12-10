@@ -45,14 +45,23 @@ import {
   deleteClass,
   getClassBookings,
   bookClass,
-  cancelClassBooking
+  cancelClassBooking,
+  publicMember,
+  publicFacility,
+  publicTrainer,
+  storeOtp,
+  checkOtp
 } from './_store.js';
 
 import { 
   setSecurityHeaders, 
   deepSanitize, 
   detectSqlInjection, 
-  checkRateLimit 
+  checkRateLimit,
+  issueSession,
+  verifySession,
+  safeCompare,
+  generateOtp
 } from './security.js';
 
 // In-memory chat storage (Real messages only)
@@ -85,6 +94,41 @@ export default async function handler(req, res) {
     try { body = JSON.parse(body); } catch (e) { }
   }
   body = deepSanitize(body);
+
+  // -------------------------------------------------------------
+  // AUTH GATE: signed sessions, role checks, tenant scoping
+  // -------------------------------------------------------------
+  const authHeader = req.headers['authorization'] || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : (req.headers['x-session-token'] || '');
+  const session = verifySession(bearerToken);
+  const isSuper = Boolean(session && session.role === 'superadmin');
+  const isStaff = Boolean(session && (session.role === 'superadmin' || session.role === 'admin' || session.role === 'coach'));
+  const scopedFacilityId = session && !isSuper ? (session.facilityId || null) : null;
+
+  const PUBLIC_PATHS = ['/api/app/version', '/api/auth/login', '/api/auth/register', '/api/auth/send-otp', '/api/auth/verify-otp', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/geo/ip', '/api/plans', '/api/ai/tts', '/api/ai/voice-coach'];
+  const isPublicPath = PUBLIC_PATHS.includes(pathname);
+  const isPublicGet = req.method === 'GET' && (pathname === '/api/store/products' || pathname === '/api/member/store/products' || pathname === '/api/gyms/nearby' || pathname === '/api/facilities/nearby' || pathname === '/api/classes');
+  const isPublicLead = pathname === '/api/leads' && req.method === 'POST';
+
+  if (!isPublicPath && !isPublicGet && !isPublicLead) {
+    if (!session) {
+      return res.status(401).json({ success: false, code: 'AUTH_REQUIRED', message: 'يرجى تسجيل الدخول أولاً' });
+    }
+    const superOnly = pathname.startsWith('/api/admin/') || pathname === '/api/facilities' || pathname === '/api/facilities/toggle' || (pathname === '/api/leads' && req.method !== 'POST');
+    if (superOnly && !isSuper) {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بتنفيذ هذا الإجراء' });
+    }
+    const staffPaths = ['/api/members', '/api/expenses', '/api/cash-shifts', '/api/stats', '/api/notifications/send', '/api/turnstile/logs', '/api/pos/checkout', '/api/orders'];
+    if (staffPaths.some(p => pathname === p || pathname.startsWith(p + '/')) && !isStaff) {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بتنفيذ هذا الإجراء' });
+    }
+    if ((pathname === '/api/trainers' || pathname.startsWith('/api/trainers/')) && req.method !== 'GET' && !isStaff) {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بتنفيذ هذا الإجراء' });
+    }
+    if ((pathname === '/api/classes' || pathname.startsWith('/api/classes/')) && req.method !== 'GET' && !isStaff) {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بتنفيذ هذا الإجراء' });
+    }
+  }
 
   // -------------------------------------------------------------
   // 0. APP VERSION & AUTO-UPDATE ENGINE (Disabled update alerts)
@@ -497,9 +541,14 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, message: 'يرجى إدخال اسم المستخدم وكلمة المرور' });
     }
 
-    // A. SaaS Platform Super Admin Check (admin / 99980400)
-    if (cleanId === 'admin' || cleanId === 'superadmin' || cleanId === 'master' || cleanId === 'super') {
-      if (cleanPass !== '99980400') {
+    // A. SaaS Platform Super Admin Check (credentials from env, never hardcoded)
+    const superUser = (process.env.SUPER_ADMIN_USERNAME || 'admin').toLowerCase();
+    const superPass = process.env.SUPER_ADMIN_PASSWORD || '';
+    if (cleanId === superUser || cleanId === 'superadmin' || cleanId === 'master' || cleanId === 'super') {
+      if (!superPass) {
+        return res.status(503).json({ success: false, message: 'حساب المشرف العام غير مفعّل بعد. يرجى ضبط SUPER_ADMIN_PASSWORD في إعدادات السيرفر.' });
+      }
+      if (!safeCompare(cleanPass, superPass)) {
         return res.status(401).json({ success: false, message: 'كلمة مرور المشرف الإداري غير صحيحة، يرجى التأكد والمحاولة مرة أخرى.' });
       }
       return res.status(200).json({
@@ -510,12 +559,13 @@ export default async function handler(req, res) {
         facilityName: 'الإدارة المركزية العامة للمنظومة',
         facilityType: 'platform',
         name: 'admin',
+        token: issueSession({ role: 'superadmin', facilityId: 'ALL', sub: superUser }),
         redirect: '/gym.html'
       });
     }
 
     // B. Check Registered Gym Accounts (Tenant Admin Check)
-    const matchedGym = findFacilityByAdmin(cleanId, cleanPass);
+    const matchedGym = await findFacilityByAdmin(cleanId, cleanPass);
     if (matchedGym) {
       return res.status(200).json({
         success: true,
@@ -534,6 +584,7 @@ export default async function handler(req, res) {
           facilityType: 'gym',
           phone: matchedGym.phone
         },
+        token: issueSession({ role: 'admin', facilityId: matchedGym.id, sub: matchedGym.adminUser || cleanId }),
         redirect: '/gym.html'
       });
     }
@@ -559,12 +610,13 @@ export default async function handler(req, res) {
         facilityType: 'gym',
         name: matchedTrainer.name,
         trainerId: matchedTrainer.id,
+        token: issueSession({ role: 'coach', facilityId: matchedTrainer.facilityId || 'FAC-01', sub: matchedTrainer.id }),
         redirect: '/gym.html'
       });
     }
 
     // E. Real Member Accounts Verification
-    const authResult = verifyMemberCredentials(cleanId, cleanPass);
+    const authResult = await verifyMemberCredentials(cleanId, cleanPass);
     if (!authResult.success) {
       if (authResult.reason === 'not_found') {
         return res.status(401).json({
@@ -598,7 +650,8 @@ export default async function handler(req, res) {
       facilityId: member.facilityId || 'FAC-01',
       facilityName: member.facilityName || 'Tatweer Gym Hub',
       name: member.name,
-      user: member,
+      user: publicMember(member),
+      token: issueSession({ role: 'member', facilityId: member.facilityId || 'FAC-01', sub: member.username || cleanId }),
       redirect: '/member-gym.html'
     });
   }
@@ -628,6 +681,8 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       ...regResult,
+      user: regResult.user ? publicMember(regResult.user) : undefined,
+      token: issueSession({ role: regResult.role || 'member', facilityId: regResult.facilityId || 'FAC-01', sub: (regResult.user && regResult.user.username) || cleanPhone }),
       message: role === 'admin' 
         ? `تهانينا! تم إنشاء حساب الصالة (${regResult.facilityName}) بنجاح. جاري الدخول...`
         : `أهلاً بك يا كابتن ${cleanName}! تم إنشاء عضويتك بنجاح. جاري الدخول...`
@@ -640,22 +695,27 @@ export default async function handler(req, res) {
   if (pathname === '/api/auth/send-otp') {
     if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
     const { phone, email, provider, name } = body;
-    const target = phone || email || 'المستخدم';
+    const target = (phone || email || '').trim();
+    if (!target) {
+      return res.status(400).json({ success: false, message: 'يرجى إدخال رقم الهاتف أو البريد الإلكتروني' });
+    }
 
-    // Generate real secure 6-digit OTP
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes validity
+    // Cryptographically random 6-digit OTP, stored server-side (hashed, 5-min expiry)
+    const otpCode = generateOtp();
+    const expiresAt = Date.now() + 5 * 60 * 1000;
+    await storeOtp(target, otpCode);
 
-    // Simulated integration point for live SMS Gateway (Twilio / SMSMisr / VictoryLink / WhatsApp Cloud API)
-    // When live credentials are provided, simply dispatch via axios/fetch here.
+    // SMS gateway integration point (SMSMisr / Twilio / WhatsApp Cloud API).
+    // Until a gateway is configured, the code is returned only when OTP_DEBUG_CODE=true
+    // is set in the server env (local testing only - never enable in production).
+    const debug = process.env.OTP_DEBUG_CODE === 'true';
     return res.status(200).json({
       success: true,
       message: `تم توليد وإرسال كود التحقق الأمني بنجاح إلى (${target})`,
-      otpCode: otpCode, // Provided for instant client testing & sandbox verification
-      provider: provider || 'google',
+      ...(debug ? { otpCode } : {}),
+      provider: provider || 'phone',
       target: target,
-      expiresAt: expiresAt,
-      gatewayStatus: 'DISPATCHED_SECURE_SSL'
+      expiresAt: expiresAt
     });
   }
 
@@ -667,8 +727,13 @@ export default async function handler(req, res) {
     const { code, target, provider, name } = body;
     const cleanCode = (code || '').toString().trim();
 
-    if (!cleanCode || cleanCode.length !== 6) {
+    if (!cleanCode || cleanCode.length !== 6 || !target) {
       return res.status(400).json({ success: false, message: 'يرجى إدخال كود التحقق المكون من 6 أرقام بشكل صحيح' });
+    }
+
+    const otpOk = await checkOtp(target, cleanCode);
+    if (!otpOk) {
+      return res.status(401).json({ success: false, message: 'كود التحقق غير صحيح أو منتهي الصلاحية. يرجى طلب كود جديد.' });
     }
 
     // Verified successfully
@@ -692,7 +757,7 @@ export default async function handler(req, res) {
       facilityName: 'Tatweer Gym Hub',
       name: member.name,
       user: member,
-      token: 'jwt_secure_' + Date.now(),
+      token: issueSession({ role: 'member', facilityId: 'FAC-01', sub: `${provider || 'member'}_${cleanCode.substring(0, 3)}` }),
       redirect: '/member-gym.html'
     });
   }
@@ -703,12 +768,14 @@ export default async function handler(req, res) {
   if (pathname === '/api/auth/forgot-password') {
     const { identifier } = body;
     if (!identifier) return res.status(400).json({ success: false, message: 'يرجى إدخال الحساب أو الهاتف.' });
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpCode = generateOtp();
+    await storeOtp(`reset_${identifier}`, otpCode);
     const waLink = `https://wa.me/?text=${encodeURIComponent(`رمز التحقق السحابي الخاص بك في منصة تطوير هو: ${otpCode}`)}`;
+    const debug = process.env.OTP_DEBUG_CODE === 'true';
     return res.status(200).json({
       success: true,
       message: `تم إرسال رمز التحقق الآمن بنجاح للحساب (${identifier}).`,
-      otpPreview: otpCode,
+      ...(debug ? { otpPreview: otpCode } : {}),
       waLink
     });
   }
@@ -718,6 +785,18 @@ export default async function handler(req, res) {
     if (!identifier || !otp || !newPassword) {
       return res.status(400).json({ success: false, message: 'جميع الحقول مطلوبة.' });
     }
+    if (String(newPassword).trim().length < 6) {
+      return res.status(400).json({ success: false, message: 'كلمة المرور يجب أن لا تقل عن 6 خانات.' });
+    }
+    const otpOk = await checkOtp(`reset_${identifier}`, otp);
+    if (!otpOk) {
+      return res.status(401).json({ success: false, message: 'رمز التحقق غير صحيح أو منتهي الصلاحية. يرجى طلب رمز جديد.' });
+    }
+    const targetMember = getMemberByUsername(identifier) || getMemberById(identifier);
+    if (!targetMember) {
+      return res.status(404).json({ success: false, message: 'لم يتم العثور على الحساب المطلوب.' });
+    }
+    await updateMember(targetMember.id || targetMember.username, { password: String(newPassword).trim() });
     return res.status(200).json({
       success: true,
       message: 'تم تعيين كلمة المرور الجديدة وتحديث حسابك السحابي بنجاح!'
@@ -746,7 +825,7 @@ export default async function handler(req, res) {
       const member = getMemberById(targetId) || getMemberByUsername(targetId);
       if (member) {
         member.status = member.status === 'مجمد' || member.status === 'suspended' ? 'active' : 'مجمد';
-        return res.status(200).json({ success: true, message: `تم تحديث حالة العضو إلى ${member.status}`, member });
+        return res.status(200).json({ success: true, message: `تم تحديث حالة العضو إلى ${member.status}`, member: publicMember(member) });
       }
       return res.status(404).json({ success: false, message: 'العضو غير موجود' });
     }
@@ -760,14 +839,14 @@ export default async function handler(req, res) {
         member.daysLeft = (Number(member.daysLeft) || 0) + (Number(days) || 30);
         member.status = 'active';
         member.endDate = new Date(Date.now() + member.daysLeft * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-        return res.status(200).json({ success: true, message: 'تم تجديد الاشتراك بنجاح', member });
+        return res.status(200).json({ success: true, message: 'تم تجديد الاشتراك بنجاح', member: publicMember(member) });
       }
       return res.status(404).json({ success: false, message: 'العضو غير موجود' });
     }
 
     // 4C. GET: List members (with facility filter & search)
     if (req.method === 'GET') {
-      const facilityId = searchParams.get('facilityId');
+      const facilityId = scopedFacilityId || searchParams.get('facilityId');
       const search = (searchParams.get('search') || searchParams.get('q') || '').toLowerCase().trim();
       let list = getMembers(facilityId);
       if (search) {
@@ -778,7 +857,7 @@ export default async function handler(req, res) {
           (m.id && m.id.toLowerCase().includes(search))
         );
       }
-      return res.status(200).json({ success: true, count: list.length, data: list });
+      return res.status(200).json({ success: true, count: list.length, data: list.map(publicMember) });
     }
 
     // 4D. POST: Add new member
@@ -825,7 +904,7 @@ export default async function handler(req, res) {
       return res.status(201).json({
         success: true,
         message: 'تم تسجيل العضو الجديد بنجاح في قاعدة البيانات السحابية مع توثيق قياسات الـ InBody',
-        member: newMember,
+        member: publicMember(newMember),
         credentials: {
           username: newMember.username,
           password: newMember.password
@@ -845,7 +924,7 @@ export default async function handler(req, res) {
       }
       const updated = await updateMember(targetId, body);
       if (updated) {
-        return res.status(200).json({ success: true, message: 'تم تحديث بيانات العضو بنجاح', member: updated });
+        return res.status(200).json({ success: true, message: 'تم تحديث بيانات العضو بنجاح', member: publicMember(updated) });
       }
       return res.status(404).json({ success: false, message: 'لم يتم العثور على العضو المطلوب' });
     }
@@ -871,7 +950,8 @@ export default async function handler(req, res) {
   // 5. MEMBER PROFILE (Strict Profile Lookup)
   // -------------------------------------------------------------
   if (pathname === '/api/member/profile') {
-    const username = searchParams.get('username') || searchParams.get('id');
+    let username = searchParams.get('username') || searchParams.get('id');
+    if (session && session.role === 'member') username = session.sub || username;
     if (!username) {
       return res.status(400).json({ success: false, message: 'معرف المشترك مطلوب' });
     }
@@ -882,7 +962,7 @@ export default async function handler(req, res) {
     const stats = getStats();
     return res.status(200).json({
       success: true,
-      member: member,
+      member: publicMember(member),
       gym: {
         id: member.facilityId || 'FAC-01',
         name: member.facilityName || 'Tatweer Gym Hub',
@@ -1170,20 +1250,53 @@ export default async function handler(req, res) {
   // -------------------------------------------------------------
   // 9. TURNSTILE: SCAN & LOGS
   // -------------------------------------------------------------
-  if (pathname === '/api/turnstile/scan') {
+  if (pathname === '/api/turnstile/scan' || pathname === '/api/scan') {
+    if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method not allowed' });
     let { identifier, gate } = body;
-    if (typeof identifier === 'string' && identifier.startsWith('TATWEER:')) {
-      const parts = identifier.split(':');
-      identifier = parts[1] || identifier;
+    if (typeof identifier !== 'string' || !identifier.trim()) {
+      return res.status(400).json({ success: false, accessGranted: false, message: 'معرف العضوية مطلوب للمسح' });
     }
-    const member = getMemberByUsername(identifier);
-    const rec = recordCheckin(member ? member.name : (identifier || 'عضو المنظومة'), gate || 'بوابة 1 - الدخول الرئيسي');
+    let raw = identifier.trim();
+    // Supported token formats: TATWEER:<id>, TATWEER-<id>-xxxx-QR, FP-<id>-QR, or a plain id/username/phone
+    if (raw.startsWith('TATWEER:')) raw = raw.split(':')[1] || raw;
+    const tatMatch = raw.match(/^TATWEER-(.+)-\d{4}-QR$/i);
+    const fpMatch = raw.match(/^FP-(.+)-QR$/i);
+    const coreId = (tatMatch && tatMatch[1]) || (fpMatch && fpMatch[1]) || raw;
+    const member = getMemberByUsername(raw)
+      || (coreId !== raw ? getMemberByUsername(coreId) : null)
+      || getMembers().find(m => m.qrToken && m.qrToken === raw)
+      || null;
+    const gateName = gate || 'بوابة 1 - الدخول الرئيسي';
+
+    if (!member) {
+      recordCheckin(null, gateName, { allowed: false, reason: 'باركود غير مسجل بالمنظومة' });
+      return res.status(404).json({ success: false, accessGranted: false, message: 'عذراً، هذا الباركود غير مسجل في النظام', reason: 'باركود غير مسجل بالمنظومة' });
+    }
+
+    // A member session may only scan for themselves; staff may scan anyone
+    if (session && session.role === 'member') {
+      const sub = (session.sub || '').toLowerCase();
+      const ownIds = [member.username, member.phone, member.id].filter(Boolean).map(v => String(v).toLowerCase());
+      if (!ownIds.includes(sub)) {
+        return res.status(403).json({ success: false, accessGranted: false, message: 'يمكنك مسح باركود العضوية الخاص بك فقط' });
+      }
+    }
+
+    const expired = member.endDate && new Date(member.endDate).getTime() < Date.now();
+    const suspended = member.status === 'suspended' || member.status === 'معلق';
+    if (suspended || expired) {
+      const reason = suspended ? 'الاشتراك موقوف - يرجى مراجعة الاستقبال' : 'الاشتراك منتهي - يرجى التجديد';
+      const rec = recordCheckin(member.name, gateName, { allowed: false, memberId: member.id, reason });
+      return res.status(403).json({ success: false, accessGranted: false, message: reason, reason, member: publicMember(member), checkin: rec });
+    }
+
+    const rec = recordCheckin(member.name, gateName, { memberId: member.id });
     const stats = getStats();
     return res.status(200).json({
       success: true,
       message: 'تم تأكيد مسح الباركود والدخول مسموح',
       accessGranted: true,
-      member: member,
+      member: publicMember(member),
       checkin: rec,
       stats: stats
     });
@@ -1201,7 +1314,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       return res.status(200).json({
         success: true,
-        data: getTrainers(facilityId)
+        data: getTrainers(facilityId).map(publicTrainer)
       });
     }
 
@@ -1210,7 +1323,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         message: `تم إضافة المدرب (${created.name}) بنجاح!`,
-        data: created
+        data: publicTrainer(created)
       });
     }
 
@@ -1221,7 +1334,7 @@ export default async function handler(req, res) {
       }
       const updated = await updateTrainer(targetId, body);
       if (updated) {
-        return res.status(200).json({ success: true, message: 'تم تحديث بيانات المدرب بنجاح', data: updated });
+        return res.status(200).json({ success: true, message: 'تم تحديث بيانات المدرب بنجاح', data: publicTrainer(updated) });
       }
       return res.status(404).json({ success: false, message: 'لم يتم العثور على المدرب' });
     }
@@ -1306,12 +1419,12 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         message: `تم إنشاء الصالة الرياضية (${created.name}) بنجاح وتوليد حساب الإدارة الخاص بها!`,
-        data: created
+        data: publicFacility(created)
       });
     }
     return res.status(200).json({
       success: true,
-      data: getFacilities()
+      data: getFacilities().map(publicFacility)
     });
   }
 
@@ -1377,7 +1490,6 @@ export default async function handler(req, res) {
       activeMembersCount: f.activeMembersCount || 0,
       createdAt: f.createdAt || '2026-01-01',
       adminUser: f.adminUser,
-      adminPass: f.adminPass,
       lat: f.lat || 30.0444,
       lng: f.lng || 31.2357,
       address: f.address || f.city || 'القاهرة',
@@ -1452,7 +1564,7 @@ export default async function handler(req, res) {
   // 17. EXPENSES & CASHIER SHIFTS (الخزائن والمصروفات والعهد)
   // -------------------------------------------------------------
   if (pathname === '/api/expenses' || pathname.startsWith('/api/expenses/')) {
-    const facilityId = searchParams.get('facilityId') || req.headers['x-facility-id'];
+    const facilityId = scopedFacilityId || searchParams.get('facilityId') || req.headers['x-facility-id'];
     if (req.method === 'GET') {
       const list = getExpenses(facilityId);
       const totalAmount = list.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -1475,7 +1587,7 @@ export default async function handler(req, res) {
   }
 
   if (pathname === '/api/cash-shifts') {
-    const facilityId = searchParams.get('facilityId') || req.headers['x-facility-id'];
+    const facilityId = scopedFacilityId || searchParams.get('facilityId') || req.headers['x-facility-id'];
     if (req.method === 'GET') {
       return res.status(200).json({ success: true, data: getCashShifts(facilityId) });
     }
@@ -1539,9 +1651,9 @@ export default async function handler(req, res) {
   }
 
   // Default fallback for any other route
-  return res.status(200).json({
-    success: true,
+  return res.status(404).json({
+    success: false,
     route: pathname,
-    message: 'Tatweer SAS API Engine Online'
+    message: 'المسار غير موجود في واجهة البرمجة (API)'
   });
 }
