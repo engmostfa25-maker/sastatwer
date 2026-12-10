@@ -1,0 +1,184 @@
+// Facilities slice on Postgres. Same function names and return shapes as
+// _store.js, so the routes keep working unchanged:
+// getFacilities, getFacilityById, addFacility, toggleFacilityStatus,
+// deleteFacility, findFacilityByAdmin, rotateFacilityPassword.
+//
+// Admin credentials live in staff_users (role 'facility_admin'), not on the
+// facilities row. A facility imported from the API has no admin hash yet,
+// because the API never returns one: findFacilityByAdmin returns null for
+// those until the password is set, instead of failing with a wrong password.
+
+import { sql, isoDate } from '../db.js';
+import { hashPassword, verifyPassword } from '../_store.js';
+
+const SELECT_FACILITY = `
+  select f.*,
+         s.code     as admin_code,
+         s.username as admin_user,
+         s.password_hash as admin_hash
+  from facilities f
+  left join lateral (
+    select * from staff_users su
+    where su.facility_id = f.id and su.role = 'facility_admin'
+    order by su.created_at asc
+    limit 1
+  ) s on true
+`;
+
+// Row -> the object the rest of the app already expects.
+// `adminPass` is only present for internal callers; publicFacility() strips it.
+export function facilityToContract(row) {
+  if (!row) return null;
+  return {
+    id: row.code,
+    name: row.name,
+    city: row.city || '',
+    address: row.address || row.city || '',
+    phone: row.phone || '',
+    managerName: row.manager_name || '',
+    adminUser: row.admin_user || '',
+    adminPass: row.admin_hash || undefined,
+    plan: row.plan || '',
+    status: row.status,
+    activeMembersCount: Number(row.active_members_count || 0),
+    monthlyFee: Number(row.monthly_fee || 0),
+    lat: row.lat === null ? null : Number(row.lat),
+    lng: row.lng === null ? null : Number(row.lng),
+    amenities: row.amenities || [],
+    offers: row.offers || [],
+    logo: row.logo_url || '/logo.png',
+    rating: Number(row.rating || 0),
+    reviewsCount: Number(row.reviews_count || 0),
+    workingHours: typeof row.working_hours === 'string' ? row.working_hours : (row.working_hours ?? ''),
+    createdAt: isoDate(row.created_at)
+  };
+}
+
+export async function getFacilities() {
+  const rows = await sql(`${SELECT_FACILITY} order by f.created_at asc`);
+  return rows.map(facilityToContract);
+}
+
+export async function getFacilityById(id) {
+  if (!id) return null;
+  const rows = await sql(`${SELECT_FACILITY} where f.code = $1 or lower(f.name) = $1 limit 1`, [String(id).trim()]);
+  return facilityToContract(rows[0]);
+}
+
+function nextFacilityCode(rows) {
+  const max = rows
+    .map((r) => (r.code || '').match(/^FAC-(\d+)$/))
+    .filter(Boolean)
+    .map((m) => parseInt(m[1], 10))
+    .reduce((a, b) => Math.max(a, b), 0);
+  return `FAC-${String(max + 1).padStart(2, '0')}`;
+}
+
+export async function addFacility(fac = {}) {
+  const existing = await sql('select code from facilities');
+  const code = fac.id || nextFacilityCode(existing);
+  const adminUser = String(fac.adminUser || fac.username || fac.phone || `gym_${Date.now().toString().slice(-4)}`)
+    .toLowerCase().trim();
+  const adminPass = String(fac.adminPass || fac.password || '123456').trim();
+  const adminHash = await hashPassword(adminPass);
+
+  const inserted = await sql(
+    `insert into facilities (code, name, city, address, phone, manager_name, logo_url, plan, status,
+                             monthly_fee, lat, lng, amenities, offers, working_hours, rating, reviews_count)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,'active',$9,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16)
+     returning id, code`,
+    [
+      code,
+      fac.name || 'صالة رياضية جديدة',
+      fac.city || 'القاهرة',
+      fac.address || fac.city || 'القاهرة',
+      fac.phone || '',
+      fac.managerName || fac.name || 'مدير الصالة',
+      fac.logo || '/logo.png',
+      fac.plan || 'باقة المحترفين (Pro)',
+      Number(fac.monthlyFee) || 2000,
+      Number(fac.lat || fac.latitude || 30.0444),
+      Number(fac.lng || fac.longitude || 31.2357),
+      JSON.stringify(fac.amenities || ['أجهزة حديثة', 'مدربين معتمدين', 'واي فاي']),
+      JSON.stringify(fac.offers || 'خصم 20% للاشتراك السنوي لأعضاء المنظومة'),
+      JSON.stringify(fac.workingHours || '6:00 ص - 12:00 م'),
+      Number(fac.rating || 4.9),
+      Number(fac.reviewsCount || 45)
+    ]
+  );
+  const facilityId = inserted[0].id;
+
+  await sql(
+    `insert into staff_users (code, facility_id, name, username, password_hash, role, phone, status)
+     values ($1,$2,$3,$4,$5,'facility_admin',$6,'active')`,
+    [`STF-${code.replace(/^FAC-/, '')}`, facilityId, fac.managerName || fac.name || 'مدير الصالة',
+     adminUser, adminHash, fac.phone || null]
+  );
+
+  return getFacilityById(code);
+}
+
+export async function toggleFacilityStatus(id) {
+  const rows = await sql(
+    `update facilities set status = case when status = 'active' then 'suspended' else 'active' end,
+                          updated_at = now()
+     where code = $1 returning code`,
+    [String(id).trim()]
+  );
+  if (!rows.length) return null;
+  return getFacilityById(id);
+}
+
+export async function deleteFacility(id) {
+  const code = String(id).trim();
+  // staff rows reference the facility with on delete restrict, so they go first,
+  // the same way the JSON store drops the facility together with its admin login.
+  await sql(
+    `delete from staff_users
+     where facility_id = (select id from facilities where code = $1)`,
+    [code]
+  );
+  const rows = await sql('delete from facilities where code = $1 returning code', [code]);
+  return rows.length > 0;
+}
+
+// Returns the facility when the password matches, otherwise null, exactly like
+// the JSON store. A facility whose admin hash is still missing (imported from
+// the API, password never set) never matches.
+export async function findFacilityByAdmin(username, password) {
+  const u = String(username || '').toLowerCase().trim();
+  const p = String(password || '').trim();
+  if (!u || !p) return null;
+  const rows = await sql(
+    `${SELECT_FACILITY}
+     where (lower(s.username) = $1 or f.phone = $1 or lower(f.code) = $1)
+       and s.password_hash is not null
+     limit 1`,
+    [u]
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const check = await verifyPassword(p, row.admin_hash);
+  if (!check.ok) return null;
+  if (check.upgraded) {
+    await sql('update staff_users set password_hash = $1, updated_at = now() where code = $2',
+      [await hashPassword(p), row.admin_code]);
+  }
+  return facilityToContract(row);
+}
+
+export async function rotateFacilityPassword(id) {
+  const fac = await getFacilityById(id);
+  if (!fac) return null;
+  const { generateStrongPassword } = await import('../_store.js');
+  const password = generateStrongPassword();
+  const hash = await hashPassword(password);
+  const rows = await sql(
+    `update staff_users set password_hash = $1, password_rotated_at = now(), updated_at = now()
+     where facility_id = (select id from facilities where code = $2) and role = 'facility_admin'
+     returning username`,
+    [hash, String(id).trim()]
+  );
+  if (!rows.length) return null;
+  return { facilityId: fac.id, username: rows[0].username, password };
+}
