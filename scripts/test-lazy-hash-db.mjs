@@ -3,9 +3,10 @@
 // counts it, and a row that already has a hash is never offered the fallback.
 // Creates two throwaway rows and deletes them again.
 import { neon } from '@neondatabase/serverless';
+import { testDatabaseUrl } from './test-guard.mjs';
 import { resolveLegacyLogin, getHashMigrationStatus } from '../api/repositories/lazy-hash.js';
 
-const client = neon(process.env.DATABASE_URL);
+const client = neon(testDatabaseUrl());
 // same shape as api/db.js: text + params, going through .query
 const sql = (text, params) => client.query(text, params);
 const hashPassword = async (p) => `FAKEHASH:${p}`;

@@ -7,8 +7,11 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { neon } from '@neondatabase/serverless';
+import { testDatabaseUrl } from './test-guard.mjs';
 
-const db = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
+const TEST_DB = testDatabaseUrl();
+
+const db = neon(TEST_DB);
 const resetHashes = async () => {
   if (!db) return;
   await db.query("update staff_users set password_hash = null, hash_migrated_at = null where username = 'asdfg'");
@@ -94,7 +97,7 @@ const store = JSON.parse(readFileSync(STORE, 'utf8'));
 const results = [];
 results.push(await run('json (before)', { STORE_FILE: STORE, STORE_BACKEND: '', AUTH_SECRET: 'e2e-secret' }));
 await resetHashes();
-results.push(await run('postgres (after)', { STORE_FILE: STORE, STORE_BACKEND: process.env.E2E_BACKEND || 'facilities,trainers', AUTH_SECRET: 'e2e-secret' }));
+results.push(await run('postgres (after)', { STORE_FILE: STORE, DATABASE_URL: TEST_DB, STORE_BACKEND: process.env.E2E_BACKEND || 'facilities,trainers', AUTH_SECRET: 'e2e-secret' }));
 
 let bad = 0;
 for (const r of results) {
