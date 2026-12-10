@@ -7,6 +7,8 @@
 
 import { sql, memberToContract, isoDate } from '../db.js';
 import { hashPassword, verifyPassword } from '../_store.js';
+import { resolveLegacyLogin } from './lazy-hash.js';
+import { legacyVerifyMember } from './legacy-auth.js';
 
 const SELECT_MEMBER = `
   select m.*, f.code as facility_code, f.name as facility_name
@@ -48,15 +50,43 @@ export async function getMemberByUsername(username) {
 
 // Same return contract as _store.js:
 // { success, member } | { success:false, reason:'wrong_password'|'password_reset_required', ... }
+// Raw row for the credential path, which needs password_hash and
+// legacy_imported; toInternal() drops both on the way to the contract shape.
+async function getMemberRow(identifier) {
+  if (!identifier) return null;
+  const clean = String(identifier).toLowerCase().trim();
+  const rows = await sql(
+    `${SELECT_MEMBER} where lower(m.username) = $1 or m.phone = $1 or lower(m.code) = $1 limit 1`,
+    [clean]
+  );
+  return rows[0] || null;
+}
+
 export async function verifyMemberCredentials(identifier, password) {
   if (!identifier || !password) {
     return { success: false, reason: 'missing_credentials' };
   }
-  const member = await getMemberByUsername(identifier);
-  if (!member) return { success: false, reason: 'not_found' };
+  const row = await getMemberRow(identifier);
+  if (!row) return { success: false, reason: 'not_found' };
+  const member = toInternal(row);
 
-  const stored = member.password || '';
-  const ok = stored ? await verifyPassword(String(password).trim(), stored) : false;
+  // Imported row, first login: check the legacy store once and store the hash.
+  if (!row.password_hash) {
+    const legacy = await resolveLegacyLogin({
+      table: 'members',
+      row,
+      password,
+      legacyVerify: (pw) => legacyVerifyMember(identifier, pw),
+      hashPassword,
+      sql
+    });
+    if (!legacy.ok) {
+      return { success: false, reason: 'wrong_password', memberName: member.name };
+    }
+    return { success: true, member, hashMigrated: legacy.migrated };
+  }
+
+  const ok = await verifyPassword(String(password).trim(), row.password_hash);
   if (!ok) {
     return { success: false, reason: 'wrong_password', memberName: member.name };
   }
