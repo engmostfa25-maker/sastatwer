@@ -13,7 +13,8 @@
   "dependencies": {
     "@vercel/blob": "^2.9.0",
     "bcryptjs": "^3.0.3",
-    "msedge-tts": "^2.1.1"
+    "msedge-tts": "^2.1.1",
+    "@neondatabase/serverless": "^1.0.0"
   },
   "devDependencies": {
     "vercel": "^66.2.0"
