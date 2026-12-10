@@ -2,39 +2,62 @@ import { put, get as blobGet } from '@vercel/blob';
 import { hashOtp } from './security.js';
 import bcrypt from 'bcryptjs';
 
-const BLOB_URL = 'https://tjzl6zhgf48fdbmn.public.blob.vercel-storage.com/tatweer_data.json';
+const BLOB_PATH = 'tatweer_data.json';
+// Transitional only: this public URL stops working once the object is stored private.
+const LEGACY_PUBLIC_URL = 'https://tjzl6zhgf48fdbmn.public.blob.vercel-storage.com/tatweer_data.json';
 let isLoadedFromBlob = false;
+// true when the store is known to exist but we could not read it: writes are blocked
+// so a failed read can never overwrite real data with seed defaults.
+let stateReadBlocked = false;
+
+function blobAuth() {
+  const auth = {};
+  if (process.env.BLOB_READ_WRITE_TOKEN) auth.token = process.env.BLOB_READ_WRITE_TOKEN;
+  if (process.env.BLOB_STORE_ID) auth.storeId = process.env.BLOB_STORE_ID;
+  if (process.env.VERCEL_OIDC_TOKEN) auth.oidcToken = process.env.VERCEL_OIDC_TOKEN;
+  return Object.keys(auth).length ? auth : null;
+}
 
 async function readBlobState() {
-  // Preferred: private read through the Blob SDK (requires BLOB_READ_WRITE_TOKEN)
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  const auth = blobAuth();
+  if (auth) {
     try {
-      const res = await blobGet('tatweer_data.json', {
-        access: 'private',
-        token: process.env.BLOB_READ_WRITE_TOKEN,
-      });
+      const res = await blobGet(BLOB_PATH, { access: 'private', ...auth });
       if (res && res.statusCode === 200 && res.stream) {
         const text = await new Response(res.stream).text();
-        return JSON.parse(text);
+        return { ok: true, data: JSON.parse(text) };
       }
     } catch (e) {
-      console.warn('private blob read notice:', e.message);
+      const msg = String((e && e.message) || e);
+      if (/not.?found/i.test(msg)) return { ok: false, missing: true };
+      console.warn('private blob read notice:', msg);
+      // while the object is still public, a private read fails: fall through to the public read
     }
   }
-  // Legacy fallback: public URL (only works while the store is still public)
+  // Transitional fallback: works only until the object is rewritten as private.
   try {
-    const res = await fetch(`${BLOB_URL}?t=${Date.now()}`);
-    if (res.ok) return await res.json();
+    const res = await fetch(`${LEGACY_PUBLIC_URL}?t=${Date.now()}`);
+    if (res.ok) return { ok: true, data: await res.json() };
+    if (res.status === 404) return { ok: false, missing: true };
   } catch (e) {
     console.warn('public blob read notice:', e.message);
   }
-  return null;
+  return { ok: false };
 }
 
 export async function ensureStateLoaded() {
   if (isLoadedFromBlob) return state;
   try {
-    const data = await readBlobState();
+    const result = await readBlobState();
+    const data = result && result.data;
+    if (result && result.missing) {
+      // Store is empty: allow the first write to create it.
+      stateReadBlocked = false;
+    } else if (!data || typeof data !== 'object') {
+      // Could not read the store: never persist over it.
+      stateReadBlocked = true;
+      console.error('ensureStateLoaded: store unreadable, writes are blocked until it can be read');
+    }
     if (data && typeof data === 'object') {
         if (Array.isArray(data.members)) state.members = data.members;
         if (Array.isArray(data.facilities) && data.facilities.length > 0) {
@@ -60,6 +83,10 @@ export async function ensureStateLoaded() {
 }
 
 export async function persistState() {
+  if (stateReadBlocked && !isLoadedFromBlob) {
+    console.error('persistState skipped: store could not be read, refusing to overwrite it');
+    return;
+  }
   try {
     const payload = JSON.stringify({
       stats: state.stats,
@@ -77,22 +104,28 @@ export async function persistState() {
       otps: state.otps || {}
     });
 
+    const auth = blobAuth();
     const opts = {
-      access: process.env.BLOB_READ_WRITE_TOKEN ? 'private' : 'public',
+      access: auth ? 'private' : 'public',
       addRandomSuffix: false,
       allowOverwrite: true,
+      ...(auth || {}),
     };
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      opts.token = process.env.BLOB_READ_WRITE_TOKEN;
-    }
-    if (process.env.BLOB_STORE_ID) {
-      opts.storeId = process.env.BLOB_STORE_ID;
-    }
-    if (process.env.VERCEL_OIDC_TOKEN) {
-      opts.oidcToken = process.env.VERCEL_OIDC_TOKEN;
-    }
 
-    await put('tatweer_data.json', payload, opts);
+    try {
+      await put(BLOB_PATH, payload, opts);
+    } catch (err) {
+      // A public object cannot be overwritten as private in place: replace it.
+      if (auth && /access|public|private|conflict/i.test(String(err && err.message))) {
+        const { del } = await import('@vercel/blob');
+        await del(BLOB_PATH, auth);
+        await put(BLOB_PATH, payload, opts);
+      } else {
+        throw err;
+      }
+    }
+    isLoadedFromBlob = true;
+    stateReadBlocked = false;
   } catch (err) {
     console.error('persistState error:', err.message);
   }
