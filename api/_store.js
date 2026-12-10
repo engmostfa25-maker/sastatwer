@@ -664,6 +664,63 @@ export async function completeMemberPasswordReset(id, newPassword) {
   return member;
 }
 
+export function memberSessionEpoch(member) {
+  return member && member.sessionEpoch ? member.sessionEpoch : 0;
+}
+
+export function findMemberForSession(sub) {
+  if (!sub) return null;
+  const key = String(sub).toLowerCase();
+  return state.members.find(m =>
+    (m.username && String(m.username).toLowerCase() === key) ||
+    (m.id && String(m.id).toLowerCase() === key) ||
+    (m.phone && String(m.phone) === String(sub))
+  ) || null;
+}
+
+export async function rotateAllMemberPasswords() {
+  const results = [];
+  const epoch = Date.now();
+  for (const member of state.members) {
+    const newPassword = generateStrongPassword();
+    member.password = await hashPassword(newPassword);
+    member.passwordRotatedAt = new Date().toISOString();
+    member.sessionEpoch = epoch;
+    delete member.mustResetPassword;
+    results.push({
+      id: member.id,
+      username: member.username,
+      name: member.name,
+      phone: member.phone,
+      facilityId: member.facilityId,
+      newPassword
+    });
+  }
+  if (results.length > 0) await persistState();
+  return results;
+}
+
+export async function rotateTrainerPasswords(onlyPlaintext = true) {
+  const results = [];
+  for (const trainer of state.trainers || []) {
+    const stored = String(trainer.password || '');
+    const isBcrypt = stored.startsWith('$2');
+    if (onlyPlaintext && isBcrypt) continue;
+    const newPassword = generateStrongPassword();
+    trainer.password = await hashPassword(newPassword);
+    trainer.passwordRotatedAt = new Date().toISOString();
+    results.push({
+      id: trainer.id,
+      name: trainer.name,
+      username: trainer.username || trainer.phone || trainer.id,
+      facilityId: trainer.facilityId,
+      newPassword
+    });
+  }
+  if (results.length > 0) await persistState();
+  return results;
+}
+
 export async function findFacilityByAdmin(username, password) {
   const u = (username || '').toLowerCase().trim();
   const p = (password || '').trim();

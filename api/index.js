@@ -55,7 +55,11 @@ import {
   setMemberPasswordResetFlag,
   setAllMembersPasswordResetFlag,
   completeMemberPasswordReset,
-  generateStrongPassword
+  generateStrongPassword,
+  rotateAllMemberPasswords,
+  rotateTrainerPasswords,
+  memberSessionEpoch,
+  findMemberForSession
 } from './_store.js';
 
 import { 
@@ -106,6 +110,20 @@ export default async function handler(req, res) {
   const authHeader = req.headers['authorization'] || '';
   const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : (req.headers['x-session-token'] || '');
   const session = verifySession(bearerToken);
+  // Member sessions carry the epoch they were issued under. A password rotation
+  // bumps the member's epoch, which invalidates every older member session while
+  // leaving facility admin, coach and superadmin sessions untouched.
+  if (session && session.role === 'member') {
+    const sessionMember = findMemberForSession(session.sub);
+    if (sessionMember && memberSessionEpoch(sessionMember) !== (session.epoch || 0)) {
+      return res.status(401).json({
+        success: false,
+        code: 'SESSION_REVOKED',
+        message: 'انتهت صلاحية الجلسة بعد تحديث أمني لكلمة المرور. يرجى تسجيل الدخول من جديد.'
+      });
+    }
+  }
+
   const isSuper = Boolean(session && session.role === 'superadmin');
   const isStaff = Boolean(session && (session.role === 'superadmin' || session.role === 'admin' || session.role === 'coach'));
   const scopedFacilityId = session && !isSuper ? (session.facilityId || null) : null;
@@ -666,7 +684,7 @@ export default async function handler(req, res) {
       facilityName: member.facilityName || 'Tatweer Gym Hub',
       name: member.name,
       user: publicMember(member),
-      token: issueSession({ role: 'member', facilityId: member.facilityId || 'FAC-01', sub: member.username || cleanId }),
+      token: issueSession({ role: 'member', facilityId: member.facilityId || 'FAC-01', sub: member.username || cleanId, epoch: memberSessionEpoch(member) }),
       redirect: '/member-gym.html'
     });
   }
@@ -855,7 +873,7 @@ export default async function handler(req, res) {
       facilityName: member.facilityName || 'Tatweer Gym Hub',
       name: member.name,
       user: publicMember(member),
-      token: issueSession({ role: 'member', facilityId: member.facilityId || 'FAC-01', sub: member.username || member.id }),
+      token: issueSession({ role: 'member', facilityId: member.facilityId || 'FAC-01', sub: member.username || member.id, epoch: memberSessionEpoch(member) }),
       redirect: '/member-gym.html'
     });
   }
@@ -1599,6 +1617,28 @@ export default async function handler(req, res) {
     const member = await setMemberPasswordResetFlag(targetId, body.flag === false ? false : true);
     if (!member) return res.status(404).json({ success: false, message: 'لم يتم العثور على العضو' });
     return res.status(200).json({ success: true, scope: 'one', id: member.id, mustResetPassword: Boolean(member.mustResetPassword) });
+  }
+
+  if (pathname === '/api/admin/members/rotate-passwords') {
+    if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    const rotated = await rotateAllMemberPasswords();
+    return res.status(200).json({
+      success: true,
+      rotated: rotated.length,
+      note: 'كلمات المرور الجديدة تُعرض مرة واحدة فقط، احفظها الآن. تم إلغاء كل الجلسات القديمة للأعضاء.',
+      credentials: rotated
+    });
+  }
+
+  if (pathname === '/api/admin/trainers/rotate-passwords') {
+    if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    const rotated = await rotateTrainerPasswords(body.all === true ? false : true);
+    return res.status(200).json({
+      success: true,
+      rotated: rotated.length,
+      note: 'كلمات المرور الجديدة تُعرض مرة واحدة فقط، احفظها الآن.',
+      credentials: rotated
+    });
   }
 
   if (pathname === '/api/admin/leads' || pathname === '/api/leads') {
