@@ -20,6 +20,16 @@ function blobAuth() {
 }
 
 async function readBlobState() {
+  // Test hook only: point the store at a local JSON file. Never set in production.
+  if (process.env.STORE_FILE) {
+    const { readFileSync } = await import('node:fs');
+    try {
+      return { ok: true, data: JSON.parse(readFileSync(process.env.STORE_FILE, 'utf8')) };
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return { ok: false, missing: true };
+      throw e;
+    }
+  }
   const auth = blobAuth();
   if (auth) {
     try {
@@ -104,6 +114,13 @@ export async function persistState() {
       classBookings: state.classBookings || [],
       otps: state.otps || {}
     });
+
+    // Test hook only, matching readBlobState: write back to the same local file.
+    if (process.env.STORE_FILE) {
+      const { writeFileSync } = await import('node:fs');
+      writeFileSync(process.env.STORE_FILE, payload);
+      return true;
+    }
 
     const auth = blobAuth();
     const opts = {
@@ -874,6 +891,34 @@ export async function deleteFacility(id) {
   state.facilities = state.facilities.filter(f => f.id !== id);
   await persistState();
   return true;
+}
+
+// Credential check for coaches, mirroring verifyMemberCredentials so the
+// Postgres slice and the JSON store answer the same way.
+export async function verifyTrainerCredentials(identifier, password) {
+  await ensureStateLoaded();
+  const cleanId = String(identifier || '').toLowerCase().trim();
+  const cleanPass = String(password || '').trim();
+  if (!cleanId || !cleanPass) return { success: false, reason: 'not_found' };
+
+  const trainer = getTrainers().find((t) =>
+    (t.id && String(t.id).toLowerCase() === cleanId) ||
+    (t.phone && String(t.phone) === cleanId) ||
+    (t.username && String(t.username).toLowerCase() === cleanId) ||
+    (t.name && String(t.name).toLowerCase() === cleanId)
+  );
+  if (!trainer) return { success: false, reason: 'not_found' };
+
+  const stored = trainer.password || '';
+  let check = await verifyPassword(cleanPass, stored);
+  // Legacy plaintext/no-password coaches: the documented default still works once.
+  if (!check.ok && !stored && cleanPass === '123456') check = { ok: true, upgraded: true };
+  if (!check.ok) return { success: false, reason: 'wrong_password' };
+  if (check.upgraded) {
+    trainer.password = await hashPassword(cleanPass);
+    await persistState();
+  }
+  return { success: true, trainer };
 }
 
 export function getTrainers(facilityId) {

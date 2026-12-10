@@ -27,6 +27,7 @@ import {
   convertLead,
   deleteFacility,
   getTrainers,
+  verifyTrainerCredentials,
   addTrainer,
   updateTrainer,
   deleteTrainer,
@@ -62,7 +63,7 @@ import {
   rotateTrainerPasswords,
   memberSessionEpoch,
   findMemberForSession
-} from './_store.js';
+} from './store.js';
 
 import { 
   setSecurityHeaders, 
@@ -615,27 +616,12 @@ export default async function handler(req, res) {
     }
 
     // C. Check Registered Coach / Trainer Accounts
-    const allTrainers = getTrainers();
-    const matchedTrainer = allTrainers.find(t => 
-      (t.id && t.id.toLowerCase() === cleanId) || 
-      (t.phone && t.phone === cleanId) ||
-      (t.username && t.username.toLowerCase() === cleanId) ||
-      (t.name && t.name.toLowerCase() === cleanId)
-    );
-    if (matchedTrainer) {
-      // bcrypt-aware: legacy plaintext trainer passwords are upgraded on first login
-      const storedTrainerPass = matchedTrainer.password || '';
-      let trainerCheck = await verifyPassword(cleanPass, storedTrainerPass);
-      if (!trainerCheck.ok && !storedTrainerPass && cleanPass === '123456') {
-        trainerCheck = { ok: true, upgraded: true };
-      }
-      if (!trainerCheck.ok) {
-        return res.status(401).json({ success: false, message: 'كلمة مرور المدرب غير صحيحة' });
-      }
-      if (trainerCheck.upgraded) {
-        matchedTrainer.password = await hashPassword(cleanPass);
-        await persistState();
-      }
+    const trainerAuth = await verifyTrainerCredentials(cleanId, cleanPass);
+    if (trainerAuth.reason === 'wrong_password') {
+      return res.status(401).json({ success: false, message: 'كلمة مرور المدرب غير صحيحة' });
+    }
+    if (trainerAuth.success) {
+      const matchedTrainer = trainerAuth.trainer;
       return res.status(200).json({
         success: true,
         message: `أهلاً بك كابتن ${matchedTrainer.name}`,
@@ -836,7 +822,7 @@ export default async function handler(req, res) {
     if (!otpOk) {
       return res.status(401).json({ success: false, message: 'رمز التحقق غير صحيح أو منتهي الصلاحية. يرجى طلب رمز جديد.' });
     }
-    const targetMember = getMemberByUsername(identifier) || getMemberById(identifier);
+    const targetMember = (await getMemberByUsername(identifier)) || (await getMemberById(identifier));
     if (!targetMember) {
       return res.status(404).json({ success: false, message: 'لم يتم العثور على الحساب المطلوب.' });
     }
@@ -897,7 +883,7 @@ export default async function handler(req, res) {
     if (pathname.includes('/toggle-freeze')) {
       const parts = pathname.split('/');
       const targetId = parts[3];
-      const member = getMemberById(targetId) || getMemberByUsername(targetId);
+      const member = (await getMemberById(targetId)) || (await getMemberByUsername(targetId));
       if (member) {
         member.status = member.status === 'مجمد' || member.status === 'suspended' ? 'active' : 'مجمد';
         return res.status(200).json({ success: true, message: `تم تحديث حالة العضو إلى ${member.status}`, member: publicMember(member) });
@@ -908,7 +894,7 @@ export default async function handler(req, res) {
     // 4B. Specific subroute: /api/members/renew
     if (pathname === '/api/members/renew' && req.method === 'POST') {
       const { memberId, plan, days } = body;
-      const member = getMemberById(memberId) || getMemberByUsername(memberId);
+      const member = (await getMemberById(memberId)) || (await getMemberByUsername(memberId));
       if (member) {
         member.plan = plan || member.plan;
         member.daysLeft = (Number(member.daysLeft) || 0) + (Number(days) || 30);
@@ -923,7 +909,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const facilityId = scopedFacilityId || searchParams.get('facilityId');
       const search = (searchParams.get('search') || searchParams.get('q') || '').toLowerCase().trim();
-      let list = getMembers(facilityId);
+      let list = await getMembers(facilityId);
       if (search) {
         list = list.filter(m => 
           (m.name && m.name.toLowerCase().includes(search)) ||
@@ -1030,7 +1016,7 @@ export default async function handler(req, res) {
     if (!username) {
       return res.status(400).json({ success: false, message: 'معرف المشترك مطلوب' });
     }
-    const member = getMemberByUsername(username) || getMemberById(username);
+    const member = (await getMemberByUsername(username)) || (await getMemberById(username));
     if (!member) {
       return res.status(404).json({ success: false, message: 'عذراً، هذا المشترك غير مسجل في النظام' });
     }
@@ -1263,7 +1249,7 @@ export default async function handler(req, res) {
 
     // GET inbody history
     const target = searchParams.get('memberId') || searchParams.get('username') || searchParams.get('id');
-    const member = getMemberById(target) || getMemberByUsername(target);
+    const member = (await getMemberById(target)) || (await getMemberByUsername(target));
     if (member) {
       return res.status(200).json({
         success: true,
@@ -1337,9 +1323,9 @@ export default async function handler(req, res) {
     const tatMatch = raw.match(/^TATWEER-(.+)-\d{4}-QR$/i);
     const fpMatch = raw.match(/^FP-(.+)-QR$/i);
     const coreId = (tatMatch && tatMatch[1]) || (fpMatch && fpMatch[1]) || raw;
-    const member = getMemberByUsername(raw)
-      || (coreId !== raw ? getMemberByUsername(coreId) : null)
-      || getMembers().find(m => m.qrToken && m.qrToken === raw)
+    const member = (await getMemberByUsername(raw))
+      || (coreId !== raw ? await getMemberByUsername(coreId) : null)
+      || (await getMembers()).find(m => m.qrToken && m.qrToken === raw)
       || null;
     const gateName = gate || 'بوابة 1 - الدخول الرئيسي';
 
@@ -1404,7 +1390,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       return res.status(200).json({
         success: true,
-        data: getTrainers(facilityId).map(publicTrainer)
+        data: (await getTrainers(facilityId)).map(publicTrainer)
       });
     }
 
@@ -1514,7 +1500,7 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({
       success: true,
-      data: getFacilities().map(publicFacility)
+      data: (await getFacilities()).map(publicFacility)
     });
   }
 
@@ -1533,10 +1519,10 @@ export default async function handler(req, res) {
   // 16. SUPER ADMIN MANAGEMENT ENDPOINTS
   // -------------------------------------------------------------
   if (pathname === '/api/admin/stats') {
-    const facs = getFacilities();
+    const facs = await getFacilities();
     const leads = getLeads();
-    const members = getMembers();
-    const trainers = getTrainers();
+    const members = await getMembers();
+    const trainers = await getTrainers();
     const totalProfits = facs.reduce((sum, f) => sum + (Number(f.monthlyFee) || 0), 0) + (getStats().monthRevenue || 0);
     return res.status(200).json({
       success: true,
@@ -1562,7 +1548,7 @@ export default async function handler(req, res) {
         data: created
       });
     }
-    const facs = getFacilities();
+    const facs = await getFacilities();
     const clientsFormatted = facs.map(f => ({
       id: f.id,
       name: f.name,
