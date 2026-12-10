@@ -5,17 +5,21 @@
 //
 // Admin credentials live in staff_users (role 'facility_admin'), not on the
 // facilities row. A facility imported from the API has no admin hash yet,
-// because the API never returns one: findFacilityByAdmin returns null for
-// those until the password is set, instead of failing with a wrong password.
+// because the API never returns one: findFacilityByAdmin falls back to the
+// legacy JSON store once and writes the hash on the first successful login.
+// See lazy-hash.js.
 
 import { sql, isoDate } from '../db.js';
 import { hashPassword, verifyPassword } from '../_store.js';
+import { resolveLegacyLogin } from './lazy-hash.js';
+import { legacyVerifyFacilityAdmin } from './legacy-auth.js';
 
 const SELECT_FACILITY = `
   select f.*,
          s.code     as admin_code,
          s.username as admin_user,
-         s.password_hash as admin_hash
+         s.password_hash as admin_hash,
+         s.legacy_imported as admin_legacy
   from facilities f
   left join lateral (
     select * from staff_users su
@@ -152,12 +156,26 @@ export async function findFacilityByAdmin(username, password) {
   const rows = await sql(
     `${SELECT_FACILITY}
      where (lower(s.username) = $1 or f.phone = $1 or lower(f.code) = $1)
-       and s.password_hash is not null
      limit 1`,
     [u]
   );
   const row = rows[0];
-  if (!row) return null;
+  if (!row || !row.admin_code) return null;
+
+  // Imported admin, first login: check the legacy store once and store the hash.
+  if (!row.admin_hash) {
+    const legacy = await resolveLegacyLogin({
+      table: 'staff_users',
+      row: { code: row.admin_code, password_hash: null, legacy_imported: row.admin_legacy },
+      password: p,
+      legacyVerify: (pw) => legacyVerifyFacilityAdmin(u, pw),
+      hashPassword,
+      sql
+    });
+    if (!legacy.ok) return null;
+    return facilityToContract(row);
+  }
+
   const check = await verifyPassword(p, row.admin_hash);
   if (!check.ok) return null;
   if (check.upgraded) {

@@ -61,7 +61,9 @@ for (const f of facilities) {
     status: f.status === 'suspended' ? 'suspended' : 'active',
     monthly_fee: num(f.monthlyFee ?? f.price),
     lat: f.lat ?? null,
-    lng: f.lng ?? null
+    lng: f.lng ?? null,
+    admin_user: f.adminUser ? String(f.adminUser).toLowerCase().trim() : null,
+    manager: f.managerName ?? f.manager ?? null
   });
 }
 
@@ -259,6 +261,25 @@ for (const f of facilityRows) {
 const facId = new Map();
 for (const r of await sql`select id, code from facilities`) facId.set(r.code, r.id);
 
+// Facility admins. The API never returns adminPass, so these rows land with a
+// null hash and legacy_imported = true: the first successful login checks the
+// JSON store once and writes the hash here.
+let staffWritten = 0;
+const staffSeen = new Set();
+for (const f of facilityRows) {
+  if (!f.admin_user || staffSeen.has(f.admin_user)) continue;
+  staffSeen.add(f.admin_user);
+  const fid = facId.get(f.code);
+  if (!fid) continue;
+  await sql`
+    insert into staff_users (code, facility_id, name, username, password_hash, role, status, legacy_imported)
+    values (${`STF-${f.code}`}, ${fid}, ${f.manager || f.name}, ${f.admin_user}, null, 'facility_admin', 'active', true)
+    on conflict (code) do update set facility_id = excluded.facility_id, name = excluded.name,
+      username = excluded.username, role = 'facility_admin', updated_at = now()`;
+  staffWritten += 1;
+}
+console.log(`  staff_users: ${staffWritten} facility admins (no hash yet)`);
+
 for (const p of planRows) {
   await sql`
     insert into plans (code, name, price, duration_days, features, active)
@@ -272,15 +293,17 @@ for (const t of trainerRows) {
   const fid = t.facility_code ? facId.get(t.facility_code) ?? null : null;
   await sql`
     insert into trainers (code, facility_id, name, username, phone, specialty, status, experience_years,
-                          sessions_count, active_clients, rating, pt_earned_this_month, password_hash, must_reset_password)
+                          sessions_count, active_clients, rating, pt_earned_this_month, password_hash, must_reset_password,
+                          legacy_imported)
     values (${t.code}, ${fid}, ${t.name}, ${t.username}, ${t.phone}, ${t.specialty}, ${t.status},
             ${t.experience_years}, ${t.sessions_count}, ${t.active_clients}, ${t.rating}, ${t.pt_earned_this_month},
-            null, true)
+            null, true, true)
     on conflict (code) do update set facility_id = excluded.facility_id, name = excluded.name,
       username = excluded.username, phone = excluded.phone, specialty = excluded.specialty,
       status = excluded.status, experience_years = excluded.experience_years,
       sessions_count = excluded.sessions_count, active_clients = excluded.active_clients,
-      rating = excluded.rating, pt_earned_this_month = excluded.pt_earned_this_month, updated_at = now()`;
+      rating = excluded.rating, pt_earned_this_month = excluded.pt_earned_this_month,
+      legacy_imported = true, updated_at = now()`;
   trnWritten += 1;
 }
 
@@ -339,21 +362,23 @@ for (const m of (withMembers ? memberRows : [])) {
   await sql`
     insert into members (code, facility_id, name, phone, username, password_hash, must_reset_password, role,
                          plan, price, status, start_date, end_date, days_left, pt_sessions_left, trainer_name,
-                         qr_token, inbody, inbody_history, duplicate_flag, duplicate_of, duplicate_note)
+                         qr_token, inbody, inbody_history, duplicate_flag, duplicate_of, duplicate_note,
+                         legacy_imported)
     values (${m.code}, ${fid}, ${m.name}, ${m.phone}, ${m.username},
-            ${m.password_hash ?? 'x'}, ${m.must_reset_password}, ${m.role}, ${m.plan}, ${m.price}, ${m.status},
+            ${isHash(m.password_hash) ? m.password_hash : null}, ${m.must_reset_password}, ${m.role}, ${m.plan}, ${m.price}, ${m.status},
             ${m.start_date}, ${m.end_date}, ${m.days_left}, ${m.pt_sessions_left}, ${m.trainer_name},
             ${m.qr_token}, ${JSON.stringify(m.inbody)}, ${JSON.stringify(m.inbody_history)},
-            ${m.duplicate_flag}, ${dupOf}, ${m.duplicate_note})
+            ${m.duplicate_flag}, ${dupOf}, ${m.duplicate_note}, true)
     on conflict (code) do update set
       facility_id = excluded.facility_id, name = excluded.name, phone = excluded.phone,
-      username = excluded.username, password_hash = excluded.password_hash,
+      username = excluded.username, password_hash = coalesce(excluded.password_hash, members.password_hash),
       must_reset_password = excluded.must_reset_password, plan = excluded.plan, price = excluded.price,
       status = excluded.status, start_date = excluded.start_date, end_date = excluded.end_date,
       days_left = excluded.days_left, pt_sessions_left = excluded.pt_sessions_left,
       trainer_name = excluded.trainer_name, qr_token = excluded.qr_token, inbody = excluded.inbody,
       inbody_history = excluded.inbody_history, duplicate_flag = excluded.duplicate_flag,
-      duplicate_of = excluded.duplicate_of, duplicate_note = excluded.duplicate_note, updated_at = now()`;
+      duplicate_of = excluded.duplicate_of, duplicate_note = excluded.duplicate_note,
+      legacy_imported = true, updated_at = now()`;
   memWritten += 1;
 }
 

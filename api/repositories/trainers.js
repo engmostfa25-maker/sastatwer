@@ -3,10 +3,13 @@
 // deleteTrainer, verifyTrainerCredentials.
 //
 // A trainer imported from the API has no password hash (the API never returns
-// one), so verifyTrainerCredentials refuses that login instead of guessing.
+// one), so verifyTrainerCredentials falls back to the legacy JSON store once and
+// writes the hash on the first successful login. See lazy-hash.js.
 
 import { sql, isoDate } from '../db.js';
 import { hashPassword, verifyPassword } from '../_store.js';
+import { resolveLegacyLogin } from './lazy-hash.js';
+import { legacyVerifyTrainer } from './legacy-auth.js';
 
 const SELECT_TRAINER = `
   select t.*, f.code as facility_code, f.name as facility_name
@@ -139,7 +142,19 @@ export async function verifyTrainerCredentials(identifier, password) {
   );
   const row = rows[0];
   if (!row) return { success: false, reason: 'not_found' };
-  if (!row.password_hash) return { success: false, reason: 'password_reset_required', trainer: trainerToContract(row) };
+  // Imported row, first login: check the legacy store once and store the hash.
+  if (!row.password_hash) {
+    const legacy = await resolveLegacyLogin({
+      table: 'trainers',
+      row,
+      password: cleanPass,
+      legacyVerify: (pw) => legacyVerifyTrainer(cleanId, pw),
+      hashPassword,
+      sql
+    });
+    if (!legacy.ok) return { success: false, reason: 'wrong_password' };
+    return { success: true, trainer: trainerToContract(row), hashMigrated: legacy.migrated };
+  }
 
   const check = await verifyPassword(cleanPass, row.password_hash);
   if (!check.ok) return { success: false, reason: 'wrong_password' };
