@@ -20,6 +20,7 @@ const get = (name, fallback = null) => {
 };
 const file = get('--file');
 const apply = args.includes('--apply');
+const withMembers = args.includes('--with-members');
 if (!file) {
   console.error('usage: node scripts/import-json.mjs --file <tatweer_data.json> [--apply]');
   process.exit(2);
@@ -118,6 +119,80 @@ for (const m of members) {
   });
 }
 
+// ---- plans ----
+const planRows = list('plans').map((p, i) => ({
+  code: code(p, `PLN-${i + 1}`),
+  name: String(p.name || 'باقة').trim(),
+  price: num(p.price),
+  duration_days: (() => {
+    const m = String(p.period || '').match(/\d+/);
+    const n = m ? Number(m[0]) : 0;
+    if (/سنة|year/i.test(String(p.period))) return n > 0 ? n * 365 : 365;
+    if (/شهر|month/i.test(String(p.period))) return n > 0 ? n * 30 : 30;
+    return n > 0 ? n : 30;
+  })(),
+  features: Array.isArray(p.features) ? p.features : [],
+  active: p.active !== false
+}));
+
+// ---- trainers ----
+const trainerRows = list('trainers').map((t, i) => ({
+  code: code(t, `TRN-${i + 1}`),
+  facility_code: t.facilityId ? String(t.facilityId).trim() : null,
+  name: String(t.name || 'مدرب').trim(),
+  username: String(t.username || code(t, `trn${i + 1}`)).toLowerCase().trim(),
+  phone: t.phone ?? null,
+  specialty: t.specialty ?? null,
+  status: t.status === 'inactive' ? 'inactive' : 'active',
+  experience_years: num(t.experienceYears),
+  sessions_count: num(t.sessionsCount),
+  active_clients: num(t.activeClients),
+  rating: num(t.rating),
+  pt_earned_this_month: num(t.ptEarnedThisMonth)
+}));
+
+// ---- classes ----
+const classRows = list('classes').map((c, i) => ({
+  code: code(c, `CLS-${i + 1}`),
+  facility_code: c.facilityId ? String(c.facilityId).trim() : null,
+  title: String(c.title || 'حصة').trim(),
+  trainer_name: c.trainerName ?? null,
+  days: c.days ?? null,
+  time_label: c.time ?? null,
+  capacity: num(c.capacity),
+  booked_count: num(c.bookedCount),
+  price: num(c.price),
+  intensity: c.intensity ?? null,
+  location: c.location ?? null
+}));
+
+// ---- expenses ----
+const expenseRows = list('expenses').map((e, i) => ({
+  code: code(e, `EXP-${i + 1}`),
+  facility_code: e.facilityId ? String(e.facilityId).trim() : null,
+  title: String(e.title || 'مصروف').trim(),
+  category: e.category ?? null,
+  paid_by: e.paidBy ?? null,
+  notes: e.notes ?? null,
+  amount: num(e.amount),
+  spent_on: dateOnly(e.date || e.createdAt) || new Date().toISOString().slice(0, 10)
+}));
+
+// ---- products ----
+const productRows = list('products').map((p, i) => ({
+  code: code(p, `PRD-${i + 1}`),
+  name: String(p.name || 'منتج').trim(),
+  brand: p.brand ?? null,
+  category: p.category ?? null,
+  description: p.description ?? null,
+  price: num(p.price),
+  orig_price: num(p.origPrice ?? p.price),
+  discount: Math.max(0, Math.min(100, num(p.discount))),
+  badge: p.badge ?? null,
+  stock: num(p.stock),
+  active: p.active !== false
+}));
+
 // ---- report ----
 const dupes = memberRows.filter((r) => r.duplicate_flag);
 const line = (label, n) => console.log(`  ${label.padEnd(28)} ${n}`);
@@ -135,9 +210,15 @@ line('check-ins', checkins.length);
 line('bookings', bookings.length);
 line('leads', leads.length);
 
+if (!withMembers) console.log('\nmembers are held back: pass --with-members to include them');
 console.log('\nrows this script would write');
+line('plans', planRows.length);
 line('facilities', facilityRows.length);
-line('members', memberRows.length);
+line('trainers', trainerRows.length);
+line('classes', classRows.length);
+line('expenses', expenseRows.length);
+line('products', productRows.length);
+line('members', withMembers ? memberRows.length : 0);
 line('members flagged duplicate', dupes.length);
 line('members needing a reset', memberRows.filter((r) => r.must_reset_password).length);
 if (dupes.length) {
@@ -177,11 +258,78 @@ for (const f of facilityRows) {
 
 const facId = new Map();
 for (const r of await sql`select id, code from facilities`) facId.set(r.code, r.id);
+
+for (const p of planRows) {
+  await sql`
+    insert into plans (code, name, price, duration_days, features, active)
+    values (${p.code}, ${p.name}, ${p.price}, ${p.duration_days}, ${JSON.stringify(p.features)}, ${p.active})
+    on conflict (code) do update set name = excluded.name, price = excluded.price,
+      duration_days = excluded.duration_days, features = excluded.features, active = excluded.active`;
+}
+
+let trnWritten = 0;
+for (const t of trainerRows) {
+  const fid = t.facility_code ? facId.get(t.facility_code) ?? null : null;
+  await sql`
+    insert into trainers (code, facility_id, name, username, phone, specialty, status, experience_years,
+                          sessions_count, active_clients, rating, pt_earned_this_month, password_hash, must_reset_password)
+    values (${t.code}, ${fid}, ${t.name}, ${t.username}, ${t.phone}, ${t.specialty}, ${t.status},
+            ${t.experience_years}, ${t.sessions_count}, ${t.active_clients}, ${t.rating}, ${t.pt_earned_this_month},
+            null, true)
+    on conflict (code) do update set facility_id = excluded.facility_id, name = excluded.name,
+      username = excluded.username, phone = excluded.phone, specialty = excluded.specialty,
+      status = excluded.status, experience_years = excluded.experience_years,
+      sessions_count = excluded.sessions_count, active_clients = excluded.active_clients,
+      rating = excluded.rating, pt_earned_this_month = excluded.pt_earned_this_month, updated_at = now()`;
+  trnWritten += 1;
+}
+
+let clsWritten = 0;
+for (const c of classRows) {
+  const fid = c.facility_code ? facId.get(c.facility_code) : null;
+  if (!fid) { console.log(`  skip class ${c.code}: no facility row for ${c.facility_code}`); continue; }
+  const cap = c.capacity > 0 ? c.capacity : 0;
+  const booked = cap > 0 ? Math.min(c.booked_count, cap) : c.booked_count;
+  await sql`
+    insert into classes (code, facility_id, title, trainer_name, days, time_label, capacity, booked_count,
+                         price, intensity, location)
+    values (${c.code}, ${fid}, ${c.title}, ${c.trainer_name}, ${c.days}, ${c.time_label}, ${cap}, ${booked},
+            ${c.price}, ${c.intensity}, ${c.location})
+    on conflict (code) do update set facility_id = excluded.facility_id, title = excluded.title,
+      trainer_name = excluded.trainer_name, days = excluded.days, time_label = excluded.time_label,
+      capacity = excluded.capacity, booked_count = excluded.booked_count, price = excluded.price,
+      intensity = excluded.intensity, location = excluded.location`;
+  clsWritten += 1;
+}
+
+let expWritten = 0;
+for (const e of expenseRows) {
+  const fid = e.facility_code ? facId.get(e.facility_code) ?? null : null;
+  await sql`
+    insert into expenses (code, facility_id, title, category, paid_by, notes, amount, spent_on)
+    values (${e.code}, ${fid}, ${e.title}, ${e.category}, ${e.paid_by}, ${e.notes}, ${e.amount}, ${e.spent_on})
+    on conflict (code) do update set facility_id = excluded.facility_id, title = excluded.title,
+      category = excluded.category, paid_by = excluded.paid_by, notes = excluded.notes,
+      amount = excluded.amount, spent_on = excluded.spent_on`;
+  expWritten += 1;
+}
+
+let prdWritten = 0;
+for (const p of productRows) {
+  await sql`
+    insert into products (code, name, brand, category, description, price, orig_price, discount, badge, stock, active)
+    values (${p.code}, ${p.name}, ${p.brand}, ${p.category}, ${p.description}, ${p.price}, ${p.orig_price},
+            ${p.discount}, ${p.badge}, ${p.stock}, ${p.active})
+    on conflict (code) do update set name = excluded.name, brand = excluded.brand, category = excluded.category,
+      description = excluded.description, price = excluded.price, orig_price = excluded.orig_price,
+      discount = excluded.discount, badge = excluded.badge, stock = excluded.stock, active = excluded.active`;
+  prdWritten += 1;
+}
 const memId = new Map();
 for (const r of await sql`select id, code from members`) memId.set(r.code, r.id);
 
 let memWritten = 0;
-for (const m of memberRows) {
+for (const m of (withMembers ? memberRows : [])) {
   const fid = m.facility_code ? facId.get(m.facility_code) : null;
   if (!fid) {
     console.log(`  skip ${m.code}: no facility row for ${m.facility_code}`);
@@ -209,8 +357,13 @@ for (const m of memberRows) {
   memWritten += 1;
 }
 
-const [{ count: facCount }] = await sql`select count(*)::int as count from facilities`;
-const [{ count: memCount }] = await sql`select count(*)::int as count from members`;
-const [{ count: dupCount }] = await sql`select count(*)::int as count from members where duplicate_flag`;
-console.log(`\nwritten: ${facWritten} facilities, ${memWritten} members`);
-console.log(`database now holds: ${facCount} facilities, ${memCount} members, ${dupCount} flagged duplicate`);
+const counts = (await sql`select
+  (select count(*) from facilities)::int as facilities,
+  (select count(*) from plans)::int as plans,
+  (select count(*) from trainers)::int as trainers,
+  (select count(*) from classes)::int as classes,
+  (select count(*) from expenses)::int as expenses,
+  (select count(*) from products)::int as products,
+  (select count(*) from members)::int as members`)[0];
+console.log(`\nwritten: ${facWritten} facilities, ${planRows.length} plans, ${trnWritten} trainers, ${clsWritten} classes, ${expWritten} expenses, ${prdWritten} products, ${memWritten} members`);
+console.log(`database now holds: ${counts.facilities} facilities, ${counts.plans} plans, ${counts.trainers} trainers, ${counts.classes} classes, ${counts.expenses} expenses, ${counts.products} products, ${counts.members} members`);
