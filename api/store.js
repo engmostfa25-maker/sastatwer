@@ -48,6 +48,74 @@ export const updateTrainer = route('trainers', trainersPg, 'updateTrainer');
 export const deleteTrainer = route('trainers', trainersPg, 'deleteTrainer');
 export const verifyTrainerCredentials = route('trainers', trainersPg, 'verifyTrainerCredentials');
 
+// Sign-up writes to the same place the facility list reads from, otherwise a
+// gym that registers after the switch would never appear in the directory.
+// Member sign-up still goes to the JSON store, because members stay on JSON.
+export async function registerAccount(payload) {
+  const body = payload || {};
+  if (!backendEnabled('facilities')) return json.registerAccount(body);
+  if (body.role !== 'admin' && body.role !== 'gym') return json.registerAccount(body);
+
+  const cleanPhone = String(body.phone || '').trim();
+  const cleanName = String(body.name || '').trim();
+  const cleanUser = String(body.username || cleanPhone || `user_${Date.now().toString().slice(-4)}`).toLowerCase().trim();
+  const cleanPass = String(body.password || '123456').trim();
+  const created = await facilitiesPg.addFacility({
+    name: body.facilityName || `${cleanName} Gym`,
+    managerName: cleanName,
+    phone: cleanPhone,
+    adminUser: cleanUser,
+    adminPass: cleanPass,
+    city: body.city || 'القاهرة'
+  });
+  return {
+    success: true,
+    role: 'admin',
+    facilityId: created.id,
+    facilityName: created.name,
+    name: created.managerName,
+    user: {
+      username: cleanUser,
+      name: cleanName,
+      role: 'admin',
+      facilityId: created.id,
+      facilityName: created.name
+    },
+    redirect: '/gym.html'
+  };
+}
+
+// Converting a lead also creates a facility, so it follows the same rule as
+// sign-up: the row lands where the facility list reads from.
+export async function convertLead(leadId) {
+  if (!backendEnabled('facilities')) return json.convertLead(leadId);
+  const lead = (json.getLeads() || []).find((l) => l.id === leadId);
+  if (!lead) return null;
+
+  const adminUser = (lead.facilityName || 'client').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8)
+    + '_' + Math.floor(100 + Math.random() * 900);
+  const adminPass = 'FP' + Math.floor(100000 + Math.random() * 900000);
+  const newFac = await facilitiesPg.addFacility({
+    name: lead.facilityName,
+    city: lead.governorate || 'القاهرة',
+    managerName: lead.contactName,
+    phone: lead.phone,
+    adminUser,
+    adminPass,
+    plan: lead.businessType === 'coach' ? 'باقة الكوتش المستقل (Solo)' : 'باقة الأندية المحترفة (Pro)'
+  });
+  // The lead itself still lives in the JSON store.
+  await json.convertLead(leadId).catch(() => null);
+  return {
+    facility: newFac,
+    credentials: {
+      username: adminUser,
+      password: adminPass,
+      portal: lead.businessType === 'academy' ? '/academy.html' : (lead.businessType === 'coach' ? '/coach.html' : '/gym.html')
+    }
+  };
+}
+
 // What this process is actually serving, for the health check and the logs.
 export function backendSummary() {
   const out = {};
