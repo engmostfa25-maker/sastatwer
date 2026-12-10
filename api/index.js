@@ -50,7 +50,12 @@ import {
   publicFacility,
   publicTrainer,
   storeOtp,
-  checkOtp
+  checkOtp,
+  rotateFacilityPassword,
+  setMemberPasswordResetFlag,
+  setAllMembersPasswordResetFlag,
+  completeMemberPasswordReset,
+  generateStrongPassword
 } from './_store.js';
 
 import { 
@@ -105,7 +110,7 @@ export default async function handler(req, res) {
   const isStaff = Boolean(session && (session.role === 'superadmin' || session.role === 'admin' || session.role === 'coach'));
   const scopedFacilityId = session && !isSuper ? (session.facilityId || null) : null;
 
-  const PUBLIC_PATHS = ['/api/app/version', '/api/auth/login', '/api/auth/register', '/api/auth/send-otp', '/api/auth/verify-otp', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/geo/ip', '/api/plans', '/api/ai/tts', '/api/ai/voice-coach'];
+  const PUBLIC_PATHS = ['/api/app/version', '/api/auth/login', '/api/auth/register', '/api/auth/send-otp', '/api/auth/verify-otp', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/auth/force-reset-password', '/api/geo/ip', '/api/plans', '/api/ai/tts', '/api/ai/voice-coach'];
   const isPublicPath = PUBLIC_PATHS.includes(pathname);
   const isPublicGet = req.method === 'GET' && (pathname === '/api/store/products' || pathname === '/api/member/store/products' || pathname === '/api/gyms/nearby' || pathname === '/api/facilities/nearby' || pathname === '/api/classes');
   const isPublicLead = pathname === '/api/leads' && req.method === 'POST';
@@ -630,6 +635,16 @@ export default async function handler(req, res) {
           message: 'كلمة المرور غير صحيحة، يرجى التأكد والمحاولة مرة أخرى.'
         });
       }
+      if (authResult.reason === 'password_reset_required') {
+        const pending = authResult.member || {};
+        return res.status(403).json({
+          success: false,
+          code: 'PASSWORD_RESET_REQUIRED',
+          message: 'تم إعادة تعيين كلمة المرور لأسباب أمنية. يرجى تعيين كلمة مرور جديدة للمتابعة.',
+          name: pending.name || '',
+          resetToken: issueSession({ role: 'member_reset', sub: pending.id, username: pending.username, facilityId: pending.facilityId }, 15 * 60 * 1000)
+        });
+      }
       if (authResult.reason === 'suspended') {
         return res.status(403).json({
           success: false,
@@ -812,6 +827,37 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, stats: updated });
     }
     return res.status(200).json({ success: true, stats: getStats() });
+  }
+
+  // -------------------------------------------------------------
+  // 3B. AUTH: FORCED PASSWORD RESET (after a security rotation)
+  // -------------------------------------------------------------
+  if (pathname === '/api/auth/force-reset-password') {
+    if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    const { resetToken, newPassword } = body;
+    if (!resetToken || !newPassword) {
+      return res.status(400).json({ success: false, message: 'رمز إعادة التعيين وكلمة المرور الجديدة مطلوبان.' });
+    }
+    if (String(newPassword).trim().length < 8) {
+      return res.status(400).json({ success: false, message: 'كلمة المرور يجب أن لا تقل عن 8 خانات.' });
+    }
+    const resetSession = verifySession(resetToken);
+    if (!resetSession || resetSession.role !== 'member_reset' || !resetSession.sub) {
+      return res.status(401).json({ success: false, code: 'RESET_TOKEN_INVALID', message: 'انتهت صلاحية طلب إعادة التعيين. يرجى تسجيل الدخول من جديد.' });
+    }
+    const member = await completeMemberPasswordReset(resetSession.sub, String(newPassword).trim());
+    if (!member) return res.status(404).json({ success: false, message: 'لم يتم العثور على الحساب المطلوب.' });
+    return res.status(200).json({
+      success: true,
+      message: `تم تعيين كلمة المرور الجديدة بنجاح. مرحباً بك كابتن ${member.name}`,
+      role: 'member',
+      facilityId: member.facilityId || 'FAC-01',
+      facilityName: member.facilityName || 'Tatweer Gym Hub',
+      name: member.name,
+      user: publicMember(member),
+      token: issueSession({ role: 'member', facilityId: member.facilityId || 'FAC-01', sub: member.username || member.id }),
+      redirect: '/member-gym.html'
+    });
   }
 
   // -------------------------------------------------------------
@@ -1521,6 +1567,38 @@ export default async function handler(req, res) {
       success: true,
       message: 'تم حذف المنشأة بنجاح'
     });
+  }
+
+  // -------------------------------------------------------------
+  // 16B. SUPER ADMIN: PASSWORD ROTATION (facility + member reset flags)
+  // -------------------------------------------------------------
+  if (pathname === '/api/admin/facilities/rotate-password') {
+    if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    const targetId = body.id || body.facilityId;
+    if (!targetId) return res.status(400).json({ success: false, message: 'معرف الصالة مطلوب' });
+    const rotated = await rotateFacilityPassword(targetId, body.password);
+    if (!rotated) return res.status(404).json({ success: false, message: 'لم يتم العثور على الصالة' });
+    return res.status(200).json({
+      success: true,
+      message: `تم تغيير كلمة مرور إدارة الصالة (${rotated.facility.name})`,
+      facility: publicFacility(rotated.facility),
+      adminUser: rotated.facility.adminUser,
+      newPassword: rotated.newPassword,
+      note: 'كلمة المرور الجديدة تُعرض مرة واحدة فقط، احفظها الآن.'
+    });
+  }
+
+  if (pathname === '/api/admin/members/force-reset') {
+    if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    if (body.all === true) {
+      const count = await setAllMembersPasswordResetFlag(body.flag === false ? false : true);
+      return res.status(200).json({ success: true, scope: 'all', updated: count });
+    }
+    const targetId = body.id || body.memberId;
+    if (!targetId) return res.status(400).json({ success: false, message: 'معرف العضو مطلوب (أو all=true)' });
+    const member = await setMemberPasswordResetFlag(targetId, body.flag === false ? false : true);
+    if (!member) return res.status(404).json({ success: false, message: 'لم يتم العثور على العضو' });
+    return res.status(200).json({ success: true, scope: 'one', id: member.id, mustResetPassword: Boolean(member.mustResetPassword) });
   }
 
   if (pathname === '/api/admin/leads' || pathname === '/api/leads') {

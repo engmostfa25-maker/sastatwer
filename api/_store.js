@@ -1,6 +1,7 @@
 import { put, get as blobGet } from '@vercel/blob';
 import { hashOtp } from './security.js';
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 
 const BLOB_PATH = 'tatweer_data.json';
 // Transitional only: this public URL stops working once the object is stored private.
@@ -406,6 +407,10 @@ export async function verifyMemberCredentials(identifier, password) {
     await persistState();
   }
 
+  if (member.mustResetPassword) {
+    return { success: false, reason: 'password_reset_required', member };
+  }
+
   if (member.status === 'suspended' || member.status === 'معلق') {
     return { success: false, reason: 'suspended', member };
   }
@@ -604,6 +609,59 @@ export async function toggleFacilityStatus(id) {
     return f;
   }
   return null;
+}
+
+// -------- Password rotation (superadmin maintenance) --------
+const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+
+export function generateStrongPassword(length = 18) {
+  const bytes = randomBytes(length);
+  let out = '';
+  for (let i = 0; i < length; i++) out += PASSWORD_ALPHABET[bytes[i] % PASSWORD_ALPHABET.length];
+  return out;
+}
+
+export async function rotateFacilityPassword(id, plainPassword) {
+  const f = state.facilities.find(fac => fac.id === id || (fac.adminUser && fac.adminUser === id));
+  if (!f) return null;
+  const newPassword = (plainPassword && String(plainPassword).trim()) || generateStrongPassword();
+  f.adminPass = await hashPassword(newPassword);
+  f.passwordRotatedAt = new Date().toISOString();
+  await persistState();
+  return { facility: f, newPassword };
+}
+
+export async function setMemberPasswordResetFlag(id, flag = true) {
+  const member = state.members.find(m => m.id === id || m.username === id);
+  if (!member) return null;
+  if (flag) member.mustResetPassword = true;
+  else delete member.mustResetPassword;
+  await persistState();
+  return member;
+}
+
+export async function setAllMembersPasswordResetFlag(flag = true) {
+  let count = 0;
+  for (const member of state.members) {
+    if (flag) {
+      if (!member.mustResetPassword) { member.mustResetPassword = true; count++; }
+    } else if (member.mustResetPassword) {
+      delete member.mustResetPassword;
+      count++;
+    }
+  }
+  if (count > 0) await persistState();
+  return count;
+}
+
+export async function completeMemberPasswordReset(id, newPassword) {
+  const member = state.members.find(m => m.id === id || m.username === id);
+  if (!member) return null;
+  member.password = await hashPassword(String(newPassword).trim());
+  delete member.mustResetPassword;
+  member.passwordChangedAt = new Date().toISOString();
+  await persistState();
+  return member;
 }
 
 export async function findFacilityByAdmin(username, password) {
