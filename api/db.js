@@ -21,7 +21,9 @@ function client() {
 
 // Parameterised query: await sql('select * from members where code = $1', [code])
 export function sql(text, params = []) {
-  return client()(text, params);
+  // The Neon HTTP driver only accepts tagged templates for sql`` itself;
+  // a conventional ($1, $2) call has to go through .query().
+  return client().query(text, params);
 }
 
 // For the migration script and anything that needs a real transaction.
