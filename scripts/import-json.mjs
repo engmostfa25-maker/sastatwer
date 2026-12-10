@@ -44,6 +44,11 @@ const isHash = (v) => typeof v === 'string' && /^\$2[aby]\$/.test(v);
 const num = (v, d = 0) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? d : Number(v));
 const dateOnly = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
 
+// Facilities the owner collapsed: one trial club registered four times. FAC-10
+// survives; the other three were deleted with their admins, members, trainers,
+// classes and expenses. Without this filter every re-run would bring them back.
+const EXCLUDED_FACILITIES = new Set(['FAC-11', 'FAC-12', 'FAC-13']);
+
 // ---- facilities ----
 const facilityRows = [];
 const facilityCodeToCode = new Map();
@@ -153,6 +158,10 @@ const trainerRows = list('trainers').map((t, i) => ({
   pt_earned_this_month: num(t.ptEarnedThisMonth)
 }));
 
+for (let i = memberRows.length - 1; i >= 0; i -= 1) {
+  if (EXCLUDED_FACILITIES.has(memberRows[i].facility_code)) memberRows.splice(i, 1);
+}
+
 // ---- classes ----
 const classRows = list('classes').map((c, i) => ({
   code: code(c, `CLS-${i + 1}`),
@@ -244,6 +253,14 @@ if (!url) {
   process.exit(2);
 }
 const { neon } = await import('@neondatabase/serverless');
+// Drop everything that belongs to an excluded facility, before anything is written.
+for (const list of [facilityRows, trainerRows, classRows, expenseRows]) {
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const f = list[i].code ?? list[i].facility_code;
+    if (EXCLUDED_FACILITIES.has(f)) list.splice(i, 1);
+  }
+}
+
 const sql = neon(url);
 
 let facWritten = 0;
