@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Before/after proof for the STORE_BACKEND switch, run against a local server.
+// It clears the test rows' hashes before and after, so pointing it at a real
+// database cannot leave a test password behind on a real account.
 //   node scripts/e2e-switch.mjs
 // Env: DATABASE_URL (for the postgres pass), E2E_STORE (JSON store file).
 import { spawn } from 'node:child_process';
@@ -102,6 +104,10 @@ for (const r of results) {
     if (!c.ok) bad += 1;
   }
 }
+// Leave the database as we found it: a run against a real database must not
+// keep the hashes its test logins wrote.
+await resetHashes();
+
 writeFileSync('/tmp/e2e-switch-result.json', JSON.stringify(results, null, 1));
 console.log(bad === 0 ? '\nboth passes clean' : `\n${bad} failing check(s)`);
 process.exit(bad === 0 ? 0 : 1);
