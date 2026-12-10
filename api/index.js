@@ -51,6 +51,8 @@ import {
   publicTrainer,
   storeOtp,
   checkOtp,
+  verifyPassword,
+  hashPassword,
   rotateFacilityPassword,
   setMemberPasswordResetFlag,
   setAllMembersPasswordResetFlag,
@@ -621,9 +623,18 @@ export default async function handler(req, res) {
       (t.name && t.name.toLowerCase() === cleanId)
     );
     if (matchedTrainer) {
-      const trainerPass = (matchedTrainer.password || '123456').trim();
-      if (cleanPass !== trainerPass) {
+      // bcrypt-aware: legacy plaintext trainer passwords are upgraded on first login
+      const storedTrainerPass = matchedTrainer.password || '';
+      let trainerCheck = await verifyPassword(cleanPass, storedTrainerPass);
+      if (!trainerCheck.ok && !storedTrainerPass && cleanPass === '123456') {
+        trainerCheck = { ok: true, upgraded: true };
+      }
+      if (!trainerCheck.ok) {
         return res.status(401).json({ success: false, message: 'كلمة مرور المدرب غير صحيحة' });
+      }
+      if (trainerCheck.upgraded) {
+        matchedTrainer.password = await hashPassword(cleanPass);
+        await persistState();
       }
       return res.status(200).json({
         success: true,
