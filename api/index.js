@@ -130,7 +130,7 @@ export default async function handler(req, res) {
   const isStaff = Boolean(session && (session.role === 'superadmin' || session.role === 'admin' || session.role === 'coach'));
   const scopedFacilityId = session && !isSuper ? (session.facilityId || null) : null;
 
-  const PUBLIC_PATHS = ['/api/app/version', '/api/auth/login', '/api/auth/register', '/api/auth/send-otp', '/api/auth/verify-otp', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/auth/force-reset-password', '/api/geo/ip', '/api/plans', '/api/ai/tts', '/api/ai/voice-coach'];
+  const PUBLIC_PATHS = ['/api/app/version', '/api/auth/login', '/api/auth/register', '/api/auth/send-otp', '/api/auth/verify-otp', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/auth/force-reset-password', '/api/geo/ip', '/api/plans', '/api/ai/tts', '/api/ai/voice-coach', '/api/public/activity'];
   const isPublicPath = PUBLIC_PATHS.includes(pathname);
   const isPublicGet = req.method === 'GET' && (pathname === '/api/store/products' || pathname === '/api/member/store/products' || pathname === '/api/gyms/nearby' || pathname === '/api/facilities/nearby' || pathname === '/api/classes');
   const isPublicLead = pathname === '/api/leads' && req.method === 'POST';
@@ -1375,6 +1375,21 @@ export default async function handler(req, res) {
       checkin: rec,
       stats: stats
     });
+  }
+
+  // Public, read-only marketing feed: last check-ins with member names masked.
+  if (pathname === '/api/public/activity' && req.method === 'GET') {
+    const rows = (getCheckins() || []).slice(0, 6).map((c) => {
+      const raw = String(c.memberName || '').trim();
+      const first = raw.split(/\s+/)[0] || '';
+      return {
+        name: first ? first.slice(0, 1) + '•••' : 'عضو',
+        gate: String(c.gate || '').slice(0, 40),
+        allowed: c.status !== 'مرفوض',
+        at: c.timestamp || null
+      };
+    });
+    return res.status(200).json({ success: true, data: rows });
   }
 
   if (pathname === '/api/turnstile/logs') {
