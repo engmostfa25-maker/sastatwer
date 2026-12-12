@@ -1370,7 +1370,16 @@ export default async function handler(req, res) {
   if (pathname === '/api/gyms/nearby' || pathname === '/api/facilities/nearby') {
     const userLat = searchParams.get('lat') || searchParams.get('latitude') || 30.0444;
     const userLng = searchParams.get('lng') || searchParams.get('longitude') || 31.2357;
-    const nearby = getNearbyGyms(userLat, userLng);
+    // Second lock: even if a mapper forgets, nothing credential-shaped leaves here.
+    const scrub = (row) => {
+      const out = {};
+      for (const [k, v] of Object.entries(row || {})) {
+        if (/pass|hash|secret|token/i.test(k)) continue;
+        out[k] = v;
+      }
+      return out;
+    };
+    const nearby = getNearbyGyms(userLat, userLng).map(scrub);
     return res.status(200).json({
       success: true,
       userLocation: { lat: Number(userLat), lng: Number(userLng) },
@@ -1581,7 +1590,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       message: toggled ? `تم تحديث حالة الصالة إلى: ${toggled.status === 'active' ? 'نشط' : 'معلق'}` : 'لم يتم العثور على الصالة',
-      data: toggled
+      data: toggled ? publicFacility(toggled) : toggled
     });
   }
 

@@ -1055,12 +1055,26 @@ function calculateDistanceKm(lat1, lon1, lat2, lon2) {
 export function getNearbyGyms(userLat, userLng) {
   const uLat = Number(userLat) || 30.0444; // Default to Cairo center
   const uLng = Number(userLng) || 31.2357;
+  // The public directory is an allowlist, never a spread of the stored row: the
+  // stored facility carries adminPass (a bcrypt hash of the manager's password)
+  // and a spread used to publish it to anyone who called this endpoint.
   return state.facilities.map(gym => {
     const gLat = Number(gym.lat || 30.0444);
     const gLng = Number(gym.lng || 31.2357);
     const dist = calculateDistanceKm(uLat, uLng, gLat, gLng);
     return {
-      ...gym,
+      id: gym.id,
+      name: gym.name,
+      city: gym.city || '',
+      address: gym.address || '',
+      phone: gym.phone || '',
+      type: gym.type || 'gym',
+      plan: gym.plan || '',
+      status: gym.status || 'active',
+      activeMembersCount: Number(gym.activeMembersCount || 0),
+      monthlyFee: Number(gym.monthlyFee || 0),
+      offers: gym.offers || '',
+      amenities: Array.isArray(gym.amenities) ? gym.amenities : [],
       lat: gLat,
       lng: gLng,
       logo: gym.logo || '/logo.png',
