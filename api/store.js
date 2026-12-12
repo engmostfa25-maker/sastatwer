@@ -32,6 +32,10 @@ export const updateMember = route('members', membersPg, 'updateMember');
 export const deleteMember = route('members', membersPg, 'deleteMember');
 export const setMemberPasswordResetFlag = route('members', membersPg, 'setMemberPasswordResetFlag');
 export const addMemberInbody = route('members', membersPg, 'addMemberInbody');
+// The session epoch has to come from the same backend the member rows come from,
+// otherwise a token is issued under one epoch and checked against another.
+export const memberSessionEpoch = route('members', membersPg, 'memberSessionEpoch');
+export const findMemberForSession = route('members', membersPg, 'findMemberForSession');
 
 // facilities
 export const getFacilities = route('facilities', facilitiesPg, 'getFacilities');

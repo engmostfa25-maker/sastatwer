@@ -117,7 +117,7 @@ export default async function handler(req, res) {
   // bumps the member's epoch, which invalidates every older member session while
   // leaving facility admin, coach and superadmin sessions untouched.
   if (session && session.role === 'member') {
-    const sessionMember = findMemberForSession(session.sub);
+    const sessionMember = await findMemberForSession(session.sub);
     if (sessionMember && memberSessionEpoch(sessionMember) !== (session.epoch || 0)) {
       return res.status(401).json({
         success: false,
@@ -672,7 +672,13 @@ export default async function handler(req, res) {
       });
     }
 
-    const member = authResult.member;
+    // The credential may have been verified against the legacy JSON store, but the
+    // session epoch has to come from the backend that is live now, otherwise the
+    // token is issued under one epoch and checked against another and every member
+    // session is refused on its first request.
+    let member = authResult.member;
+    const liveMember = await getMemberByUsername(member.username || member.id);
+    if (liveMember) member = liveMember;
     return res.status(200).json({
       success: true,
       message: `مرحباً بك كابتن ${member.name}`,
