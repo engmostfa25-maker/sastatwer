@@ -200,3 +200,52 @@ export async function rotateFacilityPassword(id) {
   if (!rows.length) return null;
   return { facilityId: fac.id, username: rows[0].username, password };
 }
+
+// The public directory. Same rows and the same distance fields the JSON store
+// produced, but read from Postgres so the directory and the admin list show one
+// set of facilities.
+function distanceKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
+}
+
+export async function getNearbyGyms(userLat, userLng) {
+  const uLat = Number(userLat) || 30.0444;
+  const uLng = Number(userLng) || 31.2357;
+  const rows = await sql(`${SELECT_FACILITY} order by f.created_at asc`);
+  return rows
+    .map(facilityToContract)
+    .map((gym) => {
+      const gLat = Number(gym.lat ?? 30.0444);
+      const gLng = Number(gym.lng ?? 31.2357);
+      const dist = distanceKm(uLat, uLng, gLat, gLng);
+      return {
+        id: gym.id,
+        name: gym.name,
+        city: gym.city || '',
+        address: gym.address || '',
+        phone: gym.phone || '',
+        type: 'gym',
+        plan: gym.plan || '',
+        status: gym.status || 'active',
+        activeMembersCount: Number(gym.activeMembersCount || 0),
+        monthlyFee: Number(gym.monthlyFee || 0),
+        offers: gym.offers || '',
+        amenities: Array.isArray(gym.amenities) ? gym.amenities : [],
+        lat: gLat,
+        lng: gLng,
+        logo: gym.logo || '/logo.png',
+        rating: Number(gym.rating || 4.9),
+        reviewsCount: Number(gym.reviewsCount || 45),
+        workingHours: gym.workingHours || '6:00 ص - 12:00 م',
+        distanceKm: dist,
+        distanceText: dist < 1 ? `${Math.round(dist * 1000)} متر` : `${dist} كم`,
+        googleMapsUrl: `https://www.google.com/maps/dir/?api=1&destination=${gLat},${gLng}`
+      };
+    })
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+}

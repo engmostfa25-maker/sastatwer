@@ -39,6 +39,9 @@ export const findMemberForSession = route('members', membersPg, 'findMemberForSe
 
 // facilities
 export const getFacilities = route('facilities', facilitiesPg, 'getFacilities');
+// The public directory follows the facilities slice, so it can never disagree
+// with the admin list about which facilities exist.
+export const getNearbyGyms = route('facilities', facilitiesPg, 'getNearbyGyms');
 export const addFacility = route('facilities', facilitiesPg, 'addFacility');
 export const toggleFacilityStatus = route('facilities', facilitiesPg, 'toggleFacilityStatus');
 export const deleteFacility = route('facilities', facilitiesPg, 'deleteFacility');

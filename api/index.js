@@ -1405,7 +1405,7 @@ export default async function handler(req, res) {
       }
       return out;
     };
-    const nearby = getNearbyGyms(userLat, userLng).map(scrub);
+    const nearby = (await getNearbyGyms(userLat, userLng)).map(scrub);
     return res.status(200).json({
       success: true,
       userLocation: { lat: Number(userLat), lng: Number(userLng) },
