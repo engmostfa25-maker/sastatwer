@@ -5790,9 +5790,8 @@
       let token = data.qrToken || '';
       if (!token && (data.id || data.username)) {
         try {
-          const res = await fetch('/api/members/' + encodeURIComponent(data.id || data.username) + '/qr', {
-            headers: { authorization: 'Bearer ' + (localStorage.getItem('tatweer_token') || '') }
-          });
+          // The page's fetch wrapper adds the Authorization header.
+          const res = await fetch('/api/members/' + encodeURIComponent(data.id || data.username) + '/qr');
           const j = await res.json();
           if (j && j.qrToken) token = j.qrToken;
         } catch (e) { /* fall through to the placeholder below */ }
