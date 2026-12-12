@@ -949,6 +949,32 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, receipt });
   }
 
+  // The gate token opens a turnstile, so it is not part of a staff listing. The
+  // card screen asks for it one member at a time through /api/members/:id/qr,
+  // and only a facility admin or the superadmin may do that.
+  const staffMember = (m) => {
+    const clean = publicMember(m) || {};
+    const { qrToken, ...rest } = clean;
+    return rest;
+  };
+
+  if (pathname.startsWith('/api/members/') && pathname.endsWith('/qr') && req.method === 'GET') {
+    if (!isStaff) {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بطباعة كارت العضو' });
+    }
+    if (session && session.role === 'coach') {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'كود دخول العضو متاح لإدارة الصالة فقط' });
+    }
+    const code = decodeURIComponent(pathname.slice('/api/members/'.length, -'/qr'.length));
+    const member = (await getMemberById(code)) || (await getMemberByUsername(code));
+    if (!member) return res.status(404).json({ success: false, message: 'العضو غير موجود' });
+    return res.status(200).json({
+      success: true,
+      memberId: member.id,
+      qrToken: member.qrToken || `FP-${member.id || member.username}-QR`
+    });
+  }
+
   if (pathname === '/api/members' || pathname.startsWith('/api/members/')) {
     // 4A. Specific subroute: /api/members/:id/toggle-freeze
     if (pathname.includes('/toggle-freeze')) {
@@ -989,7 +1015,7 @@ export default async function handler(req, res) {
           (m.id && m.id.toLowerCase().includes(search))
         );
       }
-      return res.status(200).json({ success: true, count: list.length, data: list.map(publicMember) });
+      return res.status(200).json({ success: true, count: list.length, data: list.map(staffMember) });
     }
 
     // 4D. POST: Add new member
