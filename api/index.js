@@ -65,6 +65,9 @@ import {
   findMemberForSession
 } from './store.js';
 
+import { dbConfigured } from './db.js';
+import { listOverdueDues, memberLedger, recordPayment, receiptByNumber } from './repositories/ledger.js';
+
 import { 
   setSecurityHeaders, 
   deepSanitize, 
@@ -144,7 +147,7 @@ export default async function handler(req, res) {
     if (superOnly && !isSuper) {
       return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بتنفيذ هذا الإجراء' });
     }
-    const staffPaths = ['/api/members', '/api/expenses', '/api/cash-shifts', '/api/stats', '/api/notifications/send', '/api/turnstile/logs', '/api/pos/checkout', '/api/orders'];
+    const staffPaths = ['/api/members', '/api/expenses', '/api/cash-shifts', '/api/stats', '/api/notifications/send', '/api/turnstile/logs', '/api/pos/checkout', '/api/orders', '/api/dues', '/api/payments'];
     if (staffPaths.some(p => pathname === p || pathname.startsWith(p + '/')) && !isStaff) {
       return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بتنفيذ هذا الإجراء' });
     }
@@ -884,6 +887,68 @@ export default async function handler(req, res) {
   // -------------------------------------------------------------
   // 4. MEMBERS CRUD (GET, POST, PUT, DELETE, TOGGLE-FREEZE, RENEW)
   // -------------------------------------------------------------
+  // -------------------------------------------------------------
+  // DUES, PAYMENTS AND RECEIPTS (Postgres only)
+  // -------------------------------------------------------------
+  // The money path lives in the database function record_payment(), so these
+  // routes only validate the caller and pass the numbers through.
+  if (pathname === '/api/dues' && req.method === 'GET') {
+    if (!dbConfigured()) {
+      return res.status(503).json({ success: false, message: 'دفتر المستحقات يعمل على قاعدة البيانات فقط' });
+    }
+    const rows = await listOverdueDues(scopedFacilityId || searchParams.get('facilityId') || null);
+    const totalOutstanding = rows.reduce((sum, r) => sum + r.outstanding, 0);
+    return res.status(200).json({ success: true, count: rows.length, totalOutstanding, data: rows });
+  }
+
+  if (pathname === '/api/payments' && req.method === 'POST') {
+    if (!dbConfigured()) {
+      return res.status(503).json({ success: false, message: 'دفتر الإيصالات يعمل على قاعدة البيانات فقط' });
+    }
+    const memberCode = String(body.memberId || body.memberCode || '').trim();
+    if (!memberCode) return res.status(400).json({ success: false, message: 'كود العضو مطلوب' });
+    const facilityCode = scopedFacilityId || String(body.facilityId || '').trim();
+    if (!facilityCode || facilityCode === 'ALL') {
+      return res.status(400).json({ success: false, message: 'الفرع مطلوب لتحصيل دفعة' });
+    }
+    try {
+      const receipt = await recordPayment({
+        facilityCode,
+        memberCode,
+        amount: body.amount,
+        method: body.method,
+        dueId: body.dueId || null,
+        shiftId: body.shiftId || null,
+        issuedBy: session && session.sub && session.role !== 'member' ? null : null,
+        issuedLabel: String(body.issuedLabel || (session && session.name) || '').slice(0, 80) || null,
+        purpose: String(body.purpose || '').slice(0, 120) || null
+      });
+      return res.status(200).json({ success: true, receipt });
+    } catch (err) {
+      return res.status(400).json({ success: false, message: err.message || 'تعذر تسجيل الدفعة' });
+    }
+  }
+
+  if (pathname.startsWith('/api/members/') && pathname.endsWith('/ledger') && req.method === 'GET') {
+    if (!dbConfigured()) {
+      return res.status(503).json({ success: false, message: 'دفتر الحساب يعمل على قاعدة البيانات فقط' });
+    }
+    const code = decodeURIComponent(pathname.slice('/api/members/'.length, -'/ledger'.length));
+    const ledger = await memberLedger(code);
+    return res.status(200).json({ success: true, memberId: code, ...ledger });
+  }
+
+  if (pathname.startsWith('/api/receipts/') && req.method === 'GET') {
+    if (!dbConfigured()) {
+      return res.status(503).json({ success: false, message: 'الإيصالات تعمل على قاعدة البيانات فقط' });
+    }
+    const parts = pathname.split('/').filter(Boolean); // api, receipts, year, number
+    if (parts.length !== 4) return res.status(400).json({ success: false, message: 'رقم الإيصال غير صالح' });
+    const receipt = await receiptByNumber(scopedFacilityId || searchParams.get('facilityId') || 'ALL', Number(parts[2]), Number(parts[3]));
+    if (!receipt) return res.status(404).json({ success: false, message: 'الإيصال غير موجود' });
+    return res.status(200).json({ success: true, receipt });
+  }
+
   if (pathname === '/api/members' || pathname.startsWith('/api/members/')) {
     // 4A. Specific subroute: /api/members/:id/toggle-freeze
     if (pathname.includes('/toggle-freeze')) {

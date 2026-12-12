@@ -1,0 +1,111 @@
+// Dues, receipts and the drawer. The writes go through the database function
+// record_payment() so a receipt can never exist without its money, and a due can
+// never be marked paid without a receipt. Nothing here does arithmetic on money
+// in JavaScript.
+import { sql, isoDate } from '../db.js';
+
+const mapDue = (r) => ({
+  id: r.due_id || r.id,
+  memberId: r.member_code || null,
+  memberName: r.member_name || null,
+  memberPhone: r.member_phone || null,
+  facilityName: r.facility_name || null,
+  kind: r.kind,
+  description: r.description || '',
+  amount: Number(r.amount || 0),
+  amountPaid: Number(r.amount_paid || 0),
+  outstanding: Number(r.outstanding || 0),
+  dueDate: isoDate(r.due_date),
+  daysLate: Number(r.days_late || 0),
+  status: r.status
+});
+
+export async function listOverdueDues(facilityCode) {
+  const rows = facilityCode && facilityCode !== 'ALL'
+    ? await sql(`select * from v_overdue_dues where facility_id = (select id from facilities where code = $1)
+                 order by days_late desc, due_date asc`, [facilityCode])
+    : await sql('select * from v_overdue_dues order by days_late desc, due_date asc');
+  return rows.map(mapDue);
+}
+
+export async function memberLedger(memberCode) {
+  const dues = await sql(`select d.id as due_id, d.kind, d.description, d.amount, d.amount_paid,
+                                 (d.amount - d.amount_paid) as outstanding, d.due_date,
+                                 (current_date - d.due_date) as days_late, d.status
+                          from member_dues d join members m on m.id = d.member_id
+                          where m.code = $1 order by d.due_date asc`, [memberCode]);
+  const receipts = await sql(`select r.id, r.number, r.year, r.amount, r.method, r.purpose,
+                                     r.issued_at, r.voided_at, r.void_reason, r.share_token, r.issued_label
+                              from receipts r join members m on m.id = r.member_id
+                              where m.code = $1 order by r.issued_at desc`, [memberCode]);
+  const balance = (await sql(`select * from v_member_balance where member_code = $1`, [memberCode]))[0] || null;
+  return {
+    dues: dues.map(mapDue),
+    receipts: receipts.map((r) => ({
+      id: r.id,
+      number: `${r.year}-${String(r.number).padStart(6, '0')}`,
+      amount: Number(r.amount || 0),
+      method: r.method || '',
+      purpose: r.purpose || '',
+      issuedAt: r.issued_at,
+      issuedBy: r.issued_label || '',
+      voidedAt: r.voided_at || null,
+      voidReason: r.void_reason || '',
+      shareToken: r.share_token || null
+    })),
+    balance: balance ? {
+      totalDue: Number(balance.total_due || 0),
+      totalPaid: Number(balance.total_paid || 0),
+      outstanding: Number(balance.outstanding || 0)
+    } : { totalDue: 0, totalPaid: 0, outstanding: 0 }
+  };
+}
+
+export async function recordPayment({ facilityCode, memberCode, amount, method, dueId = null, shiftId = null, issuedBy = null, issuedLabel = null, purpose = null }) {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) throw new Error('المبلغ يجب أن يكون أكبر من صفر');
+  // The 9-argument overload (with purpose) fails inside the database with an
+  // ambiguous column reference, so the receipt is written through the 8-argument
+  // one and the purpose is set on the row afterwards. Swap this back once the
+  // overload is fixed in a migration.
+  const rows = await sql(`select * from record_payment($1::text, $2::text, $3::numeric, $4::text, $5::uuid, $6::uuid, $7::uuid, $8::text)`,
+    [facilityCode, memberCode, value, method || 'cash', dueId, shiftId, issuedBy, issuedLabel]);
+  if (purpose && rows[0] && rows[0].receipt_id) {
+    await sql('update receipts set purpose = $2 where id = $1', [rows[0].receipt_id, purpose]);
+  }
+  const r = rows[0] || {};
+  return {
+    receiptId: r.receipt_id,
+    number: `${r.receipt_year}-${String(r.receipt_number).padStart(6, '0')}`,
+    year: r.receipt_year,
+    paymentId: r.payment_id,
+    dueStatus: r.due_status || null,
+    amount: value
+  };
+}
+
+export async function receiptByNumber(facilityCode, year, number) {
+  const scoped = facilityCode && facilityCode !== 'ALL';
+  const rows = await sql(`select r.*, m.code as member_code, m.name as member_name, f.name as facility_name
+                          from receipts r
+                          join members m on m.id = r.member_id
+                          join facilities f on f.id = r.facility_id
+                          where ($1::text is null or f.code = $1) and r.year = $2 and r.number = $3`,
+    [scoped ? facilityCode : null, year, number]);
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    number: `${r.year}-${String(r.number).padStart(6, '0')}`,
+    amount: Number(r.amount || 0),
+    method: r.method || '',
+    purpose: r.purpose || '',
+    memberCode: r.member_code,
+    memberName: r.member_name,
+    facilityName: r.facility_name,
+    issuedAt: r.issued_at,
+    issuedBy: r.issued_label || '',
+    voidedAt: r.voided_at || null,
+    voidReason: r.void_reason || '',
+    shareToken: r.share_token || null
+  };
+}
