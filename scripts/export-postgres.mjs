@@ -30,6 +30,15 @@ const trainerRows = await sql.query(`
   from trainers t left join facilities f on f.id = t.facility_id
   order by t.code`);
 
+const isoDate = (v) => {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  const t = String(v);
+  if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+};
+
 const facilities = facilityRows.map((r) => ({
   id: r.code,
   name: r.name,
@@ -63,5 +72,38 @@ const trainers = trainerRows.map((r) => ({
   createdAt: r.created_at
 }));
 
-writeFileSync(out, JSON.stringify({ exportedAt: new Date().toISOString(), facilities, trainers }, null, 1));
-console.log(`wrote ${out}: ${facilities.length} facilities, ${trainers.length} trainers`);
+
+const memberRows = await sql.query(`
+  select m.*, f.code as facility_code, t.code as trainer_code,
+         m.start_date::text as start_date_txt, m.end_date::text as end_date_txt
+  from members m
+  left join facilities f on f.id = m.facility_id
+  left join trainers t on t.id = m.trainer_id
+  order by m.code`);
+
+const members = memberRows.map((r) => ({
+  id: r.code,
+  username: r.username,
+  name: r.name,
+  phone: r.phone || '',
+  role: 'member',
+  plan: r.plan || '',
+  price: Number(r.price || 0),
+  status: r.status,
+  facilityId: r.facility_code || null,
+  startDate: isoDate(r.start_date_txt || r.start_date),
+  endDate: isoDate(r.end_date_txt || r.end_date),
+  daysLeft: r.days_left === null ? undefined : Number(r.days_left),
+  ptSessionsLeft: Number(r.pt_sessions_left || 0),
+  trainer: r.trainer_name || '',
+  trainerId: r.trainer_code || null,
+  qrToken: r.qr_token || null,
+  inbody: r.inbody || null,
+  inbodyHistory: r.inbody_history || [],
+  hasPassword: Boolean(r.password_hash),
+  imported: Boolean(r.legacy_imported),
+  createdAt: r.created_at
+}));
+
+writeFileSync(out, JSON.stringify({ exportedAt: new Date().toISOString(), facilities, trainers, members }, null, 1));
+console.log(`wrote ${out}: ${facilities.length} facilities, ${trainers.length} trainers, ${members.length} members`);
