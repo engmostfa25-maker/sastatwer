@@ -36,6 +36,8 @@ import {
   addMemberInbody,
   getNotifications,
   addNotification,
+  deleteNotification,
+  deleteAllNotifications,
   markNotificationRead,
   getNearbyGyms,
   getExpenses,
@@ -1420,7 +1422,27 @@ export default async function handler(req, res) {
   // -------------------------------------------------------------
   // 8D. NOTIFICATIONS SYSTEM
   // -------------------------------------------------------------
-  if (pathname === '/api/notifications' || pathname === '/api/notifications/send') {
+  if (pathname === '/api/notifications' || pathname === '/api/notifications/send'
+      || (pathname.startsWith('/api/notifications/') && req.method === 'DELETE')) {
+    if (req.method === 'DELETE') {
+      if (!isSuper) {
+        return res.status(403).json({ success: false, message: 'مسح الإشعارات متاح للمشرف العام فقط.' });
+      }
+      if (searchParams.get('all') === 'true') {
+        const removed = await deleteAllNotifications();
+        return res.status(200).json({ success: true, message: `تم مسح ${removed} إشعار`, removed });
+      }
+      const notifId = pathname.split('/')[3] || body.id;
+      if (!notifId) {
+        return res.status(400).json({ success: false, message: 'معرف الإشعار مطلوب' });
+      }
+      const removedOne = await deleteNotification(notifId);
+      if (!removedOne) {
+        return res.status(404).json({ success: false, message: 'الإشعار غير موجود' });
+      }
+      return res.status(200).json({ success: true, message: 'تم مسح الإشعار' });
+    }
+
     if (req.method === 'POST') {
       const { title, message, target, type } = body;
       if (!title || !message) {

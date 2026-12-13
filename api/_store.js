@@ -1058,6 +1058,22 @@ export async function addNotification(notif) {
   return item;
 }
 
+export async function deleteNotification(id) {
+  if (!state.notifications) return false;
+  const before = state.notifications.length;
+  state.notifications = state.notifications.filter(n => n.id !== id);
+  if (state.notifications.length === before) return false;
+  await persistState();
+  return true;
+}
+
+export async function deleteAllNotifications() {
+  const count = (state.notifications || []).length;
+  state.notifications = [];
+  await persistState();
+  return count;
+}
+
 export async function markNotificationRead(id) {
   if (!state.notifications) return false;
   const notif = state.notifications.find(n => n.id === id);
