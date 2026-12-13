@@ -52,3 +52,40 @@ export async function getFacilityStats(facilityCode) {
     retentionRate: totalMembers > 0 ? 100 - churnRate : 0
   };
 }
+
+// Platform-wide numbers from the same rows, for the super admin dashboard. The
+// stored blob keeps settings-like keys (capacity, peak hours) but its counters
+// are history, not the current state.
+export async function getPlatformStats() {
+  const rows = await sql(
+    `select
+       (select count(*) from members where status = 'active') as active_members,
+       (select count(*) from members) as total_members,
+       (select count(*) from members where end_date is not null and end_date < now()) as expired_members,
+       (select count(*) from checkins where occurred_at >= date_trunc('day', now()) and status = 'allowed') as today_checkins,
+       (select coalesce(sum(amount), 0) from payments where paid_at >= date_trunc('day', now())) as today_revenue,
+       (select coalesce(sum(amount), 0) from payments where paid_at >= date_trunc('month', now())) as month_revenue,
+       (select count(*) from facilities) as facilities_count`
+  );
+  const row = rows[0] || {};
+  const activeMembers = Number(row.active_members || 0);
+  const totalMembers = Number(row.total_members || 0);
+  const expiredMembers = Number(row.expired_members || 0);
+  const todayCheckins = Number(row.today_checkins || 0);
+  const todayRevenue = Number(row.today_revenue || 0);
+  const churnRate = totalMembers > 0 ? Math.round((expiredMembers / totalMembers) * 100) : 0;
+  return {
+    scope: 'platform',
+    activeMembers,
+    totalMembers,
+    expiredMembers,
+    currentInside: todayCheckins,
+    todayCheckins,
+    todayRevenue,
+    todaySales: `${todayRevenue.toLocaleString('en-US')} ج.م`,
+    monthRevenue: Number(row.month_revenue || 0),
+    facilitiesCount: Number(row.facilities_count || 0),
+    churnRate,
+    retentionRate: totalMembers > 0 ? 100 - churnRate : 0
+  };
+}

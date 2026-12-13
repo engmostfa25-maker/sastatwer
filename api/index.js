@@ -69,7 +69,7 @@ import {
 
 import { dbConfigured } from './db.js';
 import { listOverdueDues, memberLedger, recordPayment, receiptByNumber } from './repositories/ledger.js';
-import { getFacilityStats } from './repositories/stats.js';
+import { getFacilityStats, getPlatformStats } from './repositories/stats.js';
 
 import { 
   setSecurityHeaders, 
@@ -672,11 +672,11 @@ export default async function handler(req, res) {
         success: true,
         message: `أهلاً بك كابتن ${matchedTrainer.name}`,
         role: 'coach',
-        facilityId: matchedTrainer.facilityId || 'FAC-01',
+        facilityId: matchedTrainer.facilityId || null,
         facilityType: 'gym',
         name: matchedTrainer.name,
         trainerId: matchedTrainer.id,
-        token: issueSession({ role: 'coach', facilityId: matchedTrainer.facilityId || 'FAC-01', sub: matchedTrainer.id }),
+        token: issueSession({ role: 'coach', facilityId: matchedTrainer.facilityId || null, sub: matchedTrainer.id }),
         redirect: '/gym.html'
       });
     }
@@ -731,11 +731,11 @@ export default async function handler(req, res) {
       success: true,
       message: `مرحباً بك كابتن ${member.name}`,
       role: 'member',
-      facilityId: member.facilityId || 'FAC-01',
+      facilityId: member.facilityId || null,
       facilityName: member.facilityName || 'Tatweer Gym Hub',
       name: member.name,
       user: publicMember(member),
-      token: issueSession({ role: 'member', facilityId: member.facilityId || 'FAC-01', sub: member.username || cleanId, epoch: memberSessionEpoch(member) }),
+      token: issueSession({ role: 'member', facilityId: member.facilityId || null, sub: member.username || cleanId, epoch: memberSessionEpoch(member) }),
       redirect: '/member-gym.html'
     });
   }
@@ -766,7 +766,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ...regResult,
       user: regResult.user ? publicMember(regResult.user) : undefined,
-      token: issueSession({ role: regResult.role || 'member', facilityId: regResult.facilityId || 'FAC-01', sub: (regResult.user && regResult.user.username) || cleanPhone }),
+      token: issueSession({ role: regResult.role || 'member', facilityId: regResult.facilityId || null, sub: (regResult.user && regResult.user.username) || cleanPhone }),
       message: role === 'admin' 
         ? `تهانينا! تم إنشاء حساب الصالة (${regResult.facilityName}) بنجاح. جاري الدخول...`
         : `أهلاً بك يا كابتن ${cleanName}! تم إنشاء عضويتك بنجاح. جاري الدخول...`
@@ -820,28 +820,30 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, message: 'كود التحقق غير صحيح أو منتهي الصلاحية. يرجى طلب كود جديد.' });
     }
 
-    // Verified successfully
-    const memberName = name || (provider ? `مشترك (${provider.toUpperCase()})` : 'مشترك معتمد');
-    const member = {
-      username: `${provider || 'member'}_${cleanCode.substring(0, 3)}`,
-      name: memberName,
-      role: 'member',
-      facilityName: 'Tatweer Gym Hub',
-      phone: target && target.match(/^[0-9+]+$/) ? target : '01012345678',
-      verified: true,
-      verifiedVia: provider || 'phone_otp',
-      verifiedAt: new Date().toISOString()
-    };
+    // The code proves the phone; it does not create a member. A verified
+    // number with no membership behind it gets no session and no made-up row.
+    const existingMember = await getMemberByUsername(String(target).trim());
+    if (!existingMember) {
+      return res.status(404).json({
+        success: false,
+        message: 'مفيش عضوية مسجلة بالرقم أو البريد ده. اطلب من صالتك تضيفك الأول، وبعدها تقدر تدخل بكود التحقق.'
+      });
+    }
 
     return res.status(200).json({
       success: true,
-      message: 'تم التحقق من كود التأكيد والمصداقية بنجاح! جاري فتح كارت العضوية...',
+      message: 'تم التحقق من كود التأكيد بنجاح! جاري فتح كارت العضوية...',
       role: 'member',
-      facilityId: 'FAC-01',
-      facilityName: 'Tatweer Gym Hub',
-      name: member.name,
-      user: member,
-      token: issueSession({ role: 'member', facilityId: 'FAC-01', sub: `${provider || 'member'}_${cleanCode.substring(0, 3)}` }),
+      facilityId: existingMember.facilityId || null,
+      facilityName: existingMember.facilityName || '',
+      name: existingMember.name,
+      user: publicMember(existingMember),
+      token: issueSession({
+        role: 'member',
+        facilityId: existingMember.facilityId,
+        sub: existingMember.username || existingMember.id,
+        epoch: memberSessionEpoch(existingMember)
+      }),
       redirect: '/member-gym.html'
     });
   }
@@ -907,7 +909,8 @@ export default async function handler(req, res) {
         });
       }
     }
-    return res.status(200).json({ success: true, stats: getStats() });
+    const platform = await getPlatformStats();
+    return res.status(200).json({ success: true, scope: 'platform', stats: { ...getStats(), ...platform } });
   }
 
   // -------------------------------------------------------------
@@ -932,11 +935,11 @@ export default async function handler(req, res) {
       success: true,
       message: `تم تعيين كلمة المرور الجديدة بنجاح. مرحباً بك كابتن ${member.name}`,
       role: 'member',
-      facilityId: member.facilityId || 'FAC-01',
+      facilityId: member.facilityId || null,
       facilityName: member.facilityName || 'Tatweer Gym Hub',
       name: member.name,
       user: publicMember(member),
-      token: issueSession({ role: 'member', facilityId: member.facilityId || 'FAC-01', sub: member.username || member.id, epoch: memberSessionEpoch(member) }),
+      token: issueSession({ role: 'member', facilityId: member.facilityId || null, sub: member.username || member.id, epoch: memberSessionEpoch(member) }),
       redirect: '/member-gym.html'
     });
   }
@@ -1179,7 +1182,7 @@ export default async function handler(req, res) {
       success: true,
       member: publicMember(member),
       gym: {
-        id: member.facilityId || 'FAC-01',
+        id: member.facilityId || null,
         name: member.facilityName || 'Tatweer Gym Hub',
         liveOccupancy: stats.liveOccupancy,
         maxCapacity: stats.maxCapacity,
