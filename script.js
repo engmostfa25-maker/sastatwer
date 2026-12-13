@@ -1103,6 +1103,7 @@ async function submitOnboarding(e) {
     trialDays: 14
   };
 
+  let leadSaved = false;
   try {
     localStorage.setItem('tatweer_last_lead', JSON.stringify(payload));
     const res = await fetch('/api/leads', {
@@ -1110,8 +1111,12 @@ async function submitOnboarding(e) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    const result = await res.json();
-    const leadData = result.lead || { ...payload, id: 'lead-' + Date.now(), createdAt: new Date().toISOString() };
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok || result.success === false) {
+      throw new Error(result.message || ('HTTP ' + res.status));
+    }
+    const leadData = result.data || result.lead || { ...payload, id: 'lead-' + Date.now(), createdAt: new Date().toISOString() };
+    leadSaved = true;
 
     // Real-time zero-latency broadcast to any open Admin tabs
     try {
@@ -1148,6 +1153,12 @@ async function submitOnboarding(e) {
 
   } catch (err) {
     console.error('Error submitting lead:', err);
+  }
+
+  if (!leadSaved) {
+    closeOnboardingWizard();
+    showToast('تعذر إرسال الطلب', 'حصلت مشكلة أثناء إرسال الطلب ولم يتم تسجيله. جرّب تاني، أو كلمنا على واتساب.');
+    return;
   }
 
   closeOnboardingWizard();

@@ -832,13 +832,23 @@ export function getLeads() {
 
 export async function addLead(data) {
   if (!state.leads) state.leads = [];
+  // The public signup form posts gymName/ownerName/contact; older callers used
+  // facilityName/contactName. Accept both so nothing the owner typed is lost.
   const lead = {
     id: data.id || `LEAD-${Date.now().toString().slice(-4)}`,
-    facilityName: data.facilityName || data.name || 'منشأة رياضية جديدة',
-    contactName: data.contactName || data.name || 'عميل محتمل',
-    phone: data.phone || '',
+    facilityName: data.facilityName || data.gymName || data.name || 'منشأة رياضية جديدة',
+    contactName: data.contactName || data.ownerName || data.name || 'عميل محتمل',
+    phone: data.phone || data.contact || '',
     governorate: data.governorate || data.city || 'القاهرة',
     businessType: data.businessType || data.type || 'gym',
+    businessTypeLabel: data.businessTypeLabel || '',
+    address: data.address || '',
+    email: data.email || '',
+    currentMembers: data.currentMembers ?? null,
+    targetMembers: data.targetMembers ?? null,
+    sports: data.sports || '',
+    specialty: data.specialty || '',
+    trialDays: data.trialDays ?? null,
     status: data.status || 'جديد',
     notes: data.notes || '',
     createdAt: new Date().toISOString()
