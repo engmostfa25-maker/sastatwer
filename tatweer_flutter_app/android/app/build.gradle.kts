@@ -74,8 +74,12 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // R8 was stripping code the app needs at startup: 1.0.9 (the first
+            // build that ever reached minify) died right after the splash
+            // screen. Off until the keep rules are proven, so the shipped APK
+            // runs the same code that was tested.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
