@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -51,7 +53,7 @@ android {
                 ?.let { encoded ->
                     File(project.layout.buildDirectory.get().asFile, "release-keystore.jks").apply {
                         parentFile.mkdirs()
-                        writeBytes(java.util.Base64.getDecoder().decode(encoded))
+                        writeBytes(Base64.getDecoder().decode(encoded))
                     }
                 }
             val fromPath: File? = System.getenv("ANDROID_KEYSTORE_PATH")
