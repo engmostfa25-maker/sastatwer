@@ -172,11 +172,13 @@ export default async function handler(req, res) {
       title: 'لوحة أدمن المنظومة',
       releaseNotes: 'حساب أدمن المنظومة بيشوف أرقام المنظومة كلها: الصالات والمشتركين والمدربين والطلبات. وأي رفض أو فشل في التحميل بيظهر كرسالة خطأ بدل ما يتقال عليه صفر.',
       downloadUrl: 'https://github.com/engmostfa25-maker/sastatwer/releases/download/android-latest/TatweerGym-App.apk',
-      fileSizeMb: '38.9 MB',
-      fileBytes: 38886933,
+      // Bump these three with every release; the CI run's summary prints the
+      // size and sha256 of the APK it just built and signed.
+      fileSizeMb: '33.2 MB',
+      fileBytes: 34840068,
       architecture: 'arm64-v8a',
-      sha256: 'd91be8b4f559fb29aff13c40d2483cfdac1e3715c9774f9e9d2ec0bea9e67053',
-      updatedAt: '2026-12-13T06:12:00Z'
+      sha256: '7b51c7ae6c770073f0f7a7005345787076e8b40f8382dae8ea81552f3ac8229d',
+      updatedAt: '2026-12-13T13:03:35Z'
     });
   }
 
