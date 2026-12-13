@@ -618,6 +618,20 @@ export async function addFacility(fac) {
   return newFacility;
 }
 
+export async function updateFacility(id, patch = {}) {
+  const f = state.facilities.find(fac => fac.id === id);
+  if (!f) return null;
+  if (patch.name) f.name = String(patch.name).trim();
+  if (patch.city) f.city = String(patch.city).trim();
+  if (patch.address) f.address = String(patch.address).trim();
+  if (patch.phone) f.phone = String(patch.phone).trim();
+  if (patch.managerName) f.managerName = String(patch.managerName).trim();
+  if (patch.plan) f.plan = String(patch.plan).trim();
+  if (patch.monthlyFee !== undefined && patch.monthlyFee !== null && patch.monthlyFee !== '') f.monthlyFee = Number(patch.monthlyFee);
+  await persistState();
+  return f;
+}
+
 export async function toggleFacilityStatus(id) {
   const f = state.facilities.find(fac => fac.id === id);
   if (f) {

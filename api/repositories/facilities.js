@@ -140,6 +140,46 @@ export async function addFacility(fac = {}) {
   return getFacilityById(code);
 }
 
+// Rename/re-detail a facility. The convert flow creates the row from whatever
+// the lead form carried, and a placeholder name had no way to be corrected.
+export async function updateFacility(id, patch = {}) {
+  const code = String(id || '').trim();
+  if (!code) return null;
+  const rows = await sql(
+    `update facilities set
+       name = coalesce(nullif($2, ''), name),
+       city = coalesce(nullif($3, ''), city),
+       address = coalesce(nullif($4, ''), address),
+       phone = coalesce(nullif($5, ''), phone),
+       manager_name = coalesce(nullif($6, ''), manager_name),
+       plan = coalesce(nullif($7, ''), plan),
+       monthly_fee = coalesce($8, monthly_fee),
+       updated_at = now()
+     where code = $1
+     returning code`,
+    [
+      code,
+      patch.name ? String(patch.name).trim() : '',
+      patch.city ? String(patch.city).trim() : '',
+      patch.address ? String(patch.address).trim() : '',
+      patch.phone ? String(patch.phone).trim() : '',
+      patch.managerName ? String(patch.managerName).trim() : '',
+      patch.plan ? String(patch.plan).trim() : '',
+      patch.monthlyFee === undefined || patch.monthlyFee === null || patch.monthlyFee === '' ? null : Number(patch.monthlyFee)
+    ]
+  );
+  if (!rows.length) return null;
+  if (patch.managerName) {
+    await sql(
+      `update staff_users set name = $1, updated_at = now()
+       where facility_id = (select id from facilities where code = $2)
+         and role in ('facility_admin', 'superadmin')`,
+      [String(patch.managerName).trim(), code]
+    );
+  }
+  return getFacilityById(code);
+}
+
 export async function toggleFacilityStatus(id) {
   const rows = await sql(
     `update facilities set status = case when status = 'active' then 'suspended' else 'active' end,

@@ -45,6 +45,7 @@ export const getNearbyGyms = route('facilities', facilitiesPg, 'getNearbyGyms');
 export const addFacility = route('facilities', facilitiesPg, 'addFacility');
 export const toggleFacilityStatus = route('facilities', facilitiesPg, 'toggleFacilityStatus');
 export const deleteFacility = route('facilities', facilitiesPg, 'deleteFacility');
+export const updateFacility = route('facilities', facilitiesPg, 'updateFacility');
 export const findFacilityByAdmin = route('facilities', facilitiesPg, 'findFacilityByAdmin');
 export const rotateFacilityPassword = route('facilities', facilitiesPg, 'rotateFacilityPassword');
 

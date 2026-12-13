@@ -27,6 +27,7 @@ import {
   deleteLead,
   convertLead,
   deleteFacility,
+  updateFacility,
   getTrainers,
   verifyTrainerCredentials,
   addTrainer,
@@ -1751,6 +1752,18 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       data: toggled
+    });
+  }
+
+  if (pathname.startsWith('/api/admin/clients/') && req.method === 'PUT') {
+    const parts = pathname.split('/');
+    const id = parts[4];
+    const updated = await updateFacility(id, body);
+    if (!updated) return res.status(404).json({ success: false, message: 'لم يتم العثور على المنشأة' });
+    return res.status(200).json({
+      success: true,
+      message: 'تم تحديث بيانات المنشأة',
+      data: publicFacility(updated)
     });
   }
 
