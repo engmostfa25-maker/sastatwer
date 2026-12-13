@@ -104,9 +104,14 @@ export async function convertLead(leadId) {
     return { alreadyConverted: true, leadId: lead.id, status: lead.status };
   }
 
-  const adminUser = (lead.facilityName || 'client').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8)
+  // Arabic-only facility names sanitise to an empty string, which used to hand
+  // out a login like "_361". Fall back to the phone's last digits, and generate
+  // a real password instead of FP + six digits.
+  const namePart = String(lead.facilityName || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+  const phonePart = String(lead.phone || '').replace(/[^0-9]/g, '').slice(-4);
+  const adminUser = (namePart || ('gym' + (phonePart || String(Date.now()).slice(-4))))
     + '_' + Math.floor(100 + Math.random() * 900);
-  const adminPass = 'FP' + Math.floor(100000 + Math.random() * 900000);
+  const adminPass = json.generateStrongPassword();
   const newFac = await facilitiesPg.addFacility({
     name: lead.facilityName,
     city: lead.governorate || 'القاهرة',

@@ -876,8 +876,10 @@ export async function convertLead(leadId) {
   lead.status = 'مفعل (عميل رسمي)';
   
   // Create facility
-  const adminUser = (lead.facilityName || 'client').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) + '_' + Math.floor(100 + Math.random() * 900);
-  const adminPass = 'FP' + Math.floor(100000 + Math.random() * 900000);
+  const namePart = String(lead.facilityName || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+  const phonePart = String(lead.phone || '').replace(/[^0-9]/g, '').slice(-4);
+  const adminUser = (namePart || ('gym' + (phonePart || String(Date.now()).slice(-4)))) + '_' + Math.floor(100 + Math.random() * 900);
+  const adminPass = generateStrongPassword();
   
   const newFac = await addFacility({
     name: lead.facilityName,
