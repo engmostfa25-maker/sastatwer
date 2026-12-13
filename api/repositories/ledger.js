@@ -82,7 +82,8 @@ export async function recordPayment({ facilityCode, memberCode, amount, method, 
     year: r.receipt_year,
     paymentId: r.payment_id,
     dueStatus: r.due_status || null,
-    amount: value
+    amount: value,
+    shareToken: r.share_token || null
   };
 }
 
@@ -109,5 +110,35 @@ export async function receiptByNumber(facilityCode, year, number) {
     voidedAt: r.voided_at || null,
     voidReason: r.void_reason || '',
     shareToken: r.share_token || null
+  };
+}
+
+// A receipt the customer can open without signing in, by its share token.
+export async function receiptByShareToken(token) {
+  const clean = String(token || '').trim();
+  if (!clean) return null;
+  const rows = await sql(
+    `select r.year, r.number, r.amount, r.method, r.purpose, r.issued_at, r.voided_at, r.void_reason,
+            m.code as member_code, m.name as member_name, f.name as facility_name, f.phone as facility_phone
+     from receipts r
+     join members m on m.id = r.member_id
+     join facilities f on f.id = r.facility_id
+     where r.share_token = $1`,
+    [clean]
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    number: `${r.year}-${String(r.number).padStart(6, '0')}`,
+    amount: Number(r.amount || 0),
+    method: r.method || '',
+    purpose: r.purpose || '',
+    memberCode: r.member_code,
+    memberName: r.member_name,
+    facilityName: r.facility_name,
+    facilityPhone: r.facility_phone || '',
+    issuedAt: r.issued_at,
+    voidedAt: r.voided_at || null,
+    voidReason: r.void_reason || ''
   };
 }

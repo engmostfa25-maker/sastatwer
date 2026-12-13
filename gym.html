@@ -5395,6 +5395,10 @@
                 <button onclick="toggleFreeze('${m.id}')" class="px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${isFrozen ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'}">
                   ${isFrozen ? 'استئناف' : 'تجميد'}
                 </button>
+                <button onclick="openQuickRenewalModal('${m.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition-all cursor-pointer flex items-center gap-1 shadow-2xs" title="تجديد اشتراك العضو">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span>تجديد</span>
+                </button>
               </div>
             </td>
           </tr>
@@ -5815,12 +5819,17 @@
         });
 
         if (res && res.success) {
-          alert(`تم تجديد اشتراك العضو بنجاح بمقدار ${days} يوم إضافية!`);
+          const parts = [res.message || 'تم التجديد'];
+          if (res.periodStillOpen) parts.push('الفترة السابقة كانت لسه مفتوحة فاتمددت من غير استحقاق جديد');
+          if (res.dueCreated) parts.push('واتعمل استحقاق جديد للفترة الجديدة');
+          if (res.openDue) parts.push(`فيه استحقاق مفتوح بالفعل بمتبقي ${Number(res.openDue.amount - res.openDue.paid).toLocaleString('en-US')} ج.م`);
+          showNotice(parts.join(' — '));
           closeQuickRenewalModal();
           await loadMembers();
           await loadDashboard();
+          if (typeof loadDues === 'function') loadDues();
         } else {
-          alert((res && res.message) ? res.message : 'تعذر إتمام التجديد');
+          showNotice((res && res.message) ? res.message : 'تعذر إتمام التجديد', true);
         }
       } catch (err) {
         console.error('Error renewing member:', err);
@@ -8804,7 +8813,8 @@
           memberCode: collectedCode,
           purpose,
           method,
-          dueStatus: data.receipt.dueStatus
+          dueStatus: data.receipt.dueStatus,
+          shareToken: data.receipt.shareToken
         });
         loadDues();
       } catch (e) {
@@ -8815,6 +8825,8 @@
     let lastReceipt = null;
     function showReceipt(receipt) {
       lastReceipt = receipt;
+      const label = document.getElementById('receipt-copy-label');
+      if (label) label.textContent = receipt.shareToken ? 'نسخ لينك الإيصال للعميل' : 'لينك الإيصال غير متاح';
       document.getElementById('receipt-number').textContent = receipt.number || '';
       document.getElementById('receipt-member').textContent = receipt.memberName
         ? `${receipt.memberName}${receipt.memberCode ? ' — ' + receipt.memberCode : ''}`
@@ -8836,6 +8848,30 @@
 
     function printReceipt() {
       window.print();
+    }
+
+    function receiptShareUrl(token) {
+      return location.origin + '/receipt.html?t=' + encodeURIComponent(token);
+    }
+
+    function copyReceiptLink() {
+      if (!lastReceipt || !lastReceipt.shareToken) {
+        showNotice('لينك الإيصال غير متاح', true);
+        return;
+      }
+      const url = receiptShareUrl(lastReceipt.shareToken);
+      const done = () => {
+        const label = document.getElementById('receipt-copy-label');
+        if (label) {
+          label.textContent = 'تم نسخ اللينك';
+          setTimeout(() => { label.textContent = 'نسخ لينك الإيصال للعميل'; }, 2000);
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(() => window.prompt('انسخ اللينك:', url));
+      } else {
+        window.prompt('انسخ اللينك:', url);
+      }
     }
 
     async function openLedgerModal(memberCode) {
@@ -9678,12 +9714,18 @@
         </div>
         <div class="text-[10px] text-slate-400 pt-1">شكراً لتعاملكم معنا — هذا الإيصال صادر إلكترونياً</div>
       </div>
-      <div class="p-4 border-t border-slate-100 grid grid-cols-2 gap-2">
-        <button onclick="printReceipt()" class="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
-          <i data-lucide="printer" class="w-4 h-4"></i>
-          <span>طباعة</span>
+      <div class="p-4 border-t border-slate-100 space-y-2">
+        <button onclick="copyReceiptLink()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+          <i data-lucide="link" class="w-4 h-4"></i>
+          <span id="receipt-copy-label">نسخ لينك الإيصال للعميل</span>
         </button>
-        <button onclick="closeReceiptModal()" class="py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-xs cursor-pointer">إغلاق</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="printReceipt()" class="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>طباعة</span>
+          </button>
+          <button onclick="closeReceiptModal()" class="py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-xs cursor-pointer">إغلاق</button>
+        </div>
       </div>
     </div>
   </div>

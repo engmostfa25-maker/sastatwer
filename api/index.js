@@ -72,7 +72,7 @@ import {
 } from './store.js';
 
 import { dbConfigured } from './db.js';
-import { listOverdueDues, memberLedger, recordPayment, receiptByNumber } from './repositories/ledger.js';
+import { listOverdueDues, memberLedger, recordPayment, receiptByNumber, receiptByShareToken } from './repositories/ledger.js';
 import { getFacilityStats, getPlatformStats } from './repositories/stats.js';
 
 import { 
@@ -145,8 +145,10 @@ export default async function handler(req, res) {
   const isPublicPath = PUBLIC_PATHS.includes(pathname);
   const isPublicGet = req.method === 'GET' && (pathname === '/api/store/products' || pathname === '/api/member/store/products' || pathname === '/api/gyms/nearby' || pathname === '/api/facilities/nearby' || pathname === '/api/classes');
   const isPublicLead = pathname === '/api/leads' && req.method === 'POST';
+  // A customer opens their own receipt from a link: no session, token only.
+  const isPublicReceipt = req.method === 'GET' && pathname.startsWith('/api/public/receipt/');
 
-  if (!isPublicPath && !isPublicGet && !isPublicLead) {
+  if (!isPublicPath && !isPublicGet && !isPublicLead && !isPublicReceipt) {
     if (!session) {
       return res.status(401).json({ success: false, code: 'AUTH_REQUIRED', message: 'يرجى تسجيل الدخول أولاً' });
     }
@@ -946,6 +948,18 @@ export default async function handler(req, res) {
       token: issueSession({ role: 'member', facilityId: member.facilityId || null, sub: member.username || member.id, epoch: memberSessionEpoch(member) }),
       redirect: '/member-gym.html'
     });
+  }
+
+  // Public receipt by share token. Registered before the auth wall so a
+  // customer can open the link a gym sent them without an account.
+  if (pathname.startsWith('/api/public/receipt/') && req.method === 'GET') {
+    if (!dbConfigured()) {
+      return res.status(503).json({ success: false, message: 'الإيصالات تعمل على قاعدة البيانات فقط' });
+    }
+    const token = decodeURIComponent(pathname.slice('/api/public/receipt/'.length)).trim();
+    const receipt = await receiptByShareToken(token);
+    if (!receipt) return res.status(404).json({ success: false, message: 'الإيصال غير موجود أو اللينك غير صحيح' });
+    return res.status(200).json({ success: true, receipt });
   }
 
   // -------------------------------------------------------------
