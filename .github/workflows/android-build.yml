@@ -130,7 +130,8 @@ jobs:
           echo "--- apksigner"
           "$bt/apksigner" verify --verbose --print-certs "$apk"
           signer_fp=$("$bt/apksigner" verify --print-certs "$apk" \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+            | grep 'Signer: certificate SHA-256 digest' | head -1 \
+            | sed 's/.*digest: //' | tr -d ':' | tr '[:lower:]' '[:upper:]')
           test "$signer_fp" = "$EXPECTED_CERT_SHA256" \
             || { echo "::error::APK is signed with $signer_fp, expected $EXPECTED_CERT_SHA256"; exit 1; }
 
