@@ -1760,12 +1760,17 @@ export default async function handler(req, res) {
     if (!targetId) return res.status(400).json({ success: false, message: 'معرف الصالة مطلوب' });
     const rotated = await rotateFacilityPassword(targetId, body.password);
     if (!rotated) return res.status(404).json({ success: false, message: 'لم يتم العثور على الصالة' });
+    // The JSON store returns {facility, newPassword}; the Postgres repository
+    // returns {facilityId, username, password}. Accept both.
+    const rotatedFacility = rotated.facility || null;
+    const rotatedPassword = rotated.newPassword || rotated.password || null;
+    const rotatedUser = rotated.username || (rotatedFacility && rotatedFacility.adminUser) || null;
     return res.status(200).json({
       success: true,
-      message: `تم تغيير كلمة مرور إدارة الصالة (${rotated.facility.name})`,
-      facility: publicFacility(rotated.facility),
-      adminUser: rotated.facility.adminUser,
-      newPassword: rotated.newPassword,
+      message: `تم تغيير كلمة مرور إدارة الصالة${rotatedFacility ? ' (' + rotatedFacility.name + ')' : ''}`,
+      facility: rotatedFacility ? publicFacility(rotatedFacility) : { id: rotated.facilityId || targetId },
+      adminUser: rotatedUser,
+      newPassword: rotatedPassword,
       note: 'كلمة المرور الجديدة تُعرض مرة واحدة فقط، احفظها الآن.'
     });
   }
