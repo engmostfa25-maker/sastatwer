@@ -2094,6 +2094,62 @@
     </section>
 
     <!-- ---------------------------------------------------- -->
+    <!-- 12B. DUES, COLLECTION AND RECEIPTS (المتأخرات والتحصيل) -->
+    <!-- ---------------------------------------------------- -->
+    <section id="tab-dues" class="tab-content hidden">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900">المتأخرات والتحصيل</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">كل استحقاق غير مدفوع أو مدفوع جزئياً، بعدد أيام التأخير، مع تحصيل يصدر إيصال مرقّم.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="loadDues()"
+            class="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>تحديث</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+          <p class="text-xs font-bold text-slate-500">إجمالي المتأخرات</p>
+          <h3 class="text-2xl font-black text-rose-600 mt-1" id="dues-total">0 ج.م</h3>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+          <p class="text-xs font-bold text-slate-500">عدد الحالات</p>
+          <h3 class="text-2xl font-black text-slate-900 mt-1" id="dues-count">0</h3>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+          <p class="text-xs font-bold text-slate-500">أقدم تأخير</p>
+          <h3 class="text-2xl font-black text-amber-600 mt-1" id="dues-oldest">—</h3>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs sm:text-sm">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold">
+              <tr>
+                <th class="p-4">العضو</th>
+                <th class="p-4">البيان</th>
+                <th class="p-4">المبلغ</th>
+                <th class="p-4">المدفوع</th>
+                <th class="p-4">المتبقي</th>
+                <th class="p-4">الاستحقاق</th>
+                <th class="p-4">التأخير</th>
+                <th class="p-4 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="dues-table-body" class="divide-y divide-slate-100">
+              <tr><td colspan="8" class="py-10 text-center text-slate-400">اضغط تحديث لعرض المتأخرات</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------- -->
     <!-- 13. LEADS & CRM (طلبات العروض والعملاء المحتملين) -->
     <!-- ---------------------------------------------------- -->
     <section id="tab-leads" class="tab-content hidden">
@@ -4596,6 +4652,15 @@
             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-[#0245ec] font-mono"
               id="drawer-badge-leads">0</span>
           </div>
+          <div onclick="selectCategory('dues')" id="drawer-item-dues"
+            class="drawer-cat-item p-3 rounded-xl border border-slate-200 hover:border-[#0245ec] hover:bg-blue-50/50 transition-all cursor-pointer flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <i data-lucide="receipt-text" class="w-4 h-4 text-slate-600"></i>
+              <span class="font-bold text-slate-800">المتأخرات والإيصالات</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 font-mono"
+              id="drawer-badge-dues">0</span>
+          </div>
         </div>
       </div>
 
@@ -4782,6 +4847,7 @@
         'broadcasts': 'إشعارات البث المباشر',
         'analytics': 'تحليلات الإيرادات ونسبة الإلغاء',
         'leads': 'طلبات العروض والـ CRM',
+        'dues': 'المتأخرات والتحصيل والإيصالات',
         'chats': 'رقابة محادثات التدريب الخاص (PT)'
       };
       const headerTitle = document.getElementById('header-active-cat-name');
@@ -4853,6 +4919,7 @@
       if (tabId === 'broadcasts') loadBroadcasts();
       if (tabId === 'analytics') loadDashboard();
       if (tabId === 'leads') loadLeads();
+      if (tabId === 'dues') loadDues();
       if (tabId === 'chats') loadAdminChats();
 
       setTimeout(() => lucide.createIcons(), 50);
@@ -8615,6 +8682,186 @@
       }
     }
 
+    // ========================================================
+    // DUES, COLLECTION AND RECEIPTS
+    // ========================================================
+    let cachedDues = [];
+    let collectingDue = null;
+
+    async function loadDues() {
+      const res = await apiFetch('/api/dues');
+      const rows = (res && res.data) || [];
+      cachedDues = rows;
+      const total = rows.reduce((sum, r) => sum + Number(r.outstanding || 0), 0);
+      const oldest = rows.reduce((max, r) => Math.max(max, Number(r.daysLate || 0)), 0);
+      const setText = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+      setText('dues-total', total.toLocaleString('en-US') + ' ج.م');
+      setText('dues-count', rows.length);
+      setText('dues-oldest', rows.length ? oldest + ' يوم' : '—');
+      setText('drawer-badge-dues', rows.length);
+
+      const tbody = document.getElementById('dues-table-body');
+      if (!tbody) return;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-slate-400">لا توجد متأخرات — كل الاستحقاقات مدفوعة</td></tr>';
+        lucide.createIcons();
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const late = Number(r.daysLate || 0);
+        const lateBadge = late > 0
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-200">${late} يوم</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">في الميعاد</span>`;
+        const statusBadge = r.status === 'partial'
+          ? '<span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">مدفوع جزئياً</span>'
+          : '<span class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded px-1.5 py-0.5">غير مدفوع</span>';
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="p-4">
+              <div class="font-bold text-slate-900 text-sm">${r.memberName || '-'}</div>
+              <div class="text-[11px] text-slate-500 font-mono">${r.memberCode || r.memberId || ''} ${r.memberPhone ? '• ' + r.memberPhone : ''}</div>
+            </td>
+            <td class="p-4">
+              <div class="text-xs font-bold text-slate-700">${r.description || 'اشتراك'}</div>
+              <div class="mt-1">${statusBadge}</div>
+            </td>
+            <td class="p-4 font-mono font-bold text-slate-800">${Number(r.amount).toLocaleString('en-US')}</td>
+            <td class="p-4 font-mono text-emerald-700">${Number(r.amountPaid).toLocaleString('en-US')}</td>
+            <td class="p-4 font-mono font-black text-rose-600">${Number(r.outstanding).toLocaleString('en-US')}</td>
+            <td class="p-4 text-xs text-slate-500 font-mono">${r.dueDate ? new Date(r.dueDate).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}</td>
+            <td class="p-4">${lateBadge}</td>
+            <td class="p-4 text-center whitespace-nowrap">
+              <button onclick="openCollectModal('${r.id}')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
+                <i data-lucide="banknote" class="w-3.5 h-3.5"></i>
+                <span>تحصيل</span>
+              </button>
+              <button onclick="openLedgerModal('${r.memberCode || r.memberId}')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs mr-1 cursor-pointer">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                <span>كشف حساب</span>
+              </button>
+            </td>
+          </tr>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function openCollectModal(dueId) {
+      const due = cachedDues.find(d => String(d.id) === String(dueId));
+      if (!due) return;
+      collectingDue = due;
+      document.getElementById('collect-member').textContent = due.memberName || '';
+      document.getElementById('collect-due-info').textContent = `${due.description || 'اشتراك'} — المتبقي ${Number(due.outstanding).toLocaleString('en-US')} ج.م (متأخر ${Number(due.daysLate || 0)} يوم)`;
+      document.getElementById('collect-amount').value = Number(due.outstanding) || '';
+      document.getElementById('collect-purpose').value = due.description || 'اشتراك';
+      const modal = document.getElementById('collect-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeCollectModal() {
+      const modal = document.getElementById('collect-modal');
+      if (!modal) return;
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+      collectingDue = null;
+    }
+
+    async function submitCollection() {
+      if (!collectingDue) return;
+      const amount = Number(document.getElementById('collect-amount').value);
+      const method = document.getElementById('collect-method').value;
+      const purpose = document.getElementById('collect-purpose').value.trim();
+      if (!amount || amount <= 0) { showNotice('المبلغ لازم يكون أكبر من صفر', true); return; }
+      if (amount > Number(collectingDue.outstanding) + 0.001) {
+        showNotice('المبلغ أكبر من المتبقي على العضو (' + Number(collectingDue.outstanding).toLocaleString('en-US') + ' ج.م)', true);
+        return;
+      }
+      try {
+        const res = await fetch('/api/payments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            memberId: collectingDue.memberCode || collectingDue.memberId,
+            dueId: collectingDue.id,
+            amount,
+            method,
+            purpose,
+            facilityId: collectingDue.facilityCode || ''
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success !== true) {
+          showNotice(data.message || ('فشل التحصيل — HTTP ' + res.status), true);
+          return;
+        }
+        closeCollectModal();
+        showReceipt({
+          number: data.receipt.number,
+          amount: data.receipt.amount,
+          memberName: collectingDue ? collectingDue.memberName : '',
+          purpose,
+          method,
+          dueStatus: data.receipt.dueStatus
+        });
+        loadDues();
+      } catch (e) {
+        showNotice('فشل الاتصال بالسيرفر', true);
+      }
+    }
+
+    let lastReceipt = null;
+    function showReceipt(receipt) {
+      lastReceipt = receipt;
+      document.getElementById('receipt-number').textContent = receipt.number || '';
+      document.getElementById('receipt-member').textContent = receipt.memberName || '';
+      document.getElementById('receipt-amount').textContent = Number(receipt.amount || 0).toLocaleString('en-US') + ' ج.م';
+      document.getElementById('receipt-purpose').textContent = receipt.purpose || '';
+      document.getElementById('receipt-method').textContent = receipt.method === 'cash' ? 'نقدي' : (receipt.method === 'visa' ? 'فيزا' : (receipt.method === 'wallet' ? 'محفظة' : receipt.method || ''));
+      document.getElementById('receipt-date').textContent = new Date().toLocaleString('ar-EG');
+      const modal = document.getElementById('receipt-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeReceiptModal() {
+      const modal = document.getElementById('receipt-modal');
+      if (!modal) return;
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+
+    function printReceipt() {
+      window.print();
+    }
+
+    async function openLedgerModal(memberCode) {
+      if (!memberCode) return;
+      const res = await apiFetch('/api/members/' + encodeURIComponent(memberCode) + '/ledger');
+      const dues = (res && res.dues) || [];
+      const receipts = (res && res.receipts) || [];
+      const balance = (res && res.balance) || { totalDue: 0, totalPaid: 0, outstanding: 0 };
+      document.getElementById('ledger-member').textContent = memberCode;
+      document.getElementById('ledger-balance').innerHTML = `
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500 font-bold">إجمالي المستحق</div><div class="font-black text-slate-900">${Number(balance.totalDue).toLocaleString('en-US')}</div></div>
+          <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] text-emerald-700 font-bold">المدفوع</div><div class="font-black text-emerald-700">${Number(balance.totalPaid).toLocaleString('en-US')}</div></div>
+          <div class="p-2 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[10px] text-rose-700 font-bold">المتبقي</div><div class="font-black text-rose-700">${Number(balance.outstanding).toLocaleString('en-US')}</div></div>
+        </div>`;
+      document.getElementById('ledger-dues').innerHTML = dues.length
+        ? dues.map(d => `<div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100"><span>${d.description || 'اشتراك'} <span class="text-slate-400 font-mono">${d.dueDate ? String(d.dueDate).slice(0, 10) : ''}</span></span><span class="font-mono">${Number(d.outstanding).toLocaleString('en-US')} / ${Number(d.amount).toLocaleString('en-US')}</span></div>`).join('')
+        : '<div class="text-xs text-slate-400 py-2">لا توجد استحقاقات</div>';
+      document.getElementById('ledger-receipts').innerHTML = receipts.length
+        ? receipts.map(r => `<div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100"><span class="font-mono font-bold text-slate-800">${r.number}</span><span class="font-mono">${Number(r.amount).toLocaleString('en-US')} ج.م</span></div>`).join('')
+        : '<div class="text-xs text-slate-400 py-2">لا توجد إيصالات</div>';
+      const modal = document.getElementById('ledger-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeLedgerModal() {
+      const modal = document.getElementById('ledger-modal');
+      if (!modal) return;
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+
     function filterFacilitiesList() {
       const q = (document.getElementById('facility-search-input')?.value || '').trim().toLowerCase();
       if (!q) {
@@ -9356,6 +9603,121 @@
       </div>
     </div>
   </div>
+
+  <!-- Collect a payment -->
+  <div id="collect-modal" class="hidden fixed inset-0 z-[120] items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-black text-slate-900 text-base">تحصيل دفعة</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5" id="collect-due-info"></p>
+        </div>
+        <button onclick="closeCollectModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div>
+          <label class="text-[11px] font-bold text-slate-500 block mb-1">العضو</label>
+          <div class="font-bold text-slate-900 text-sm" id="collect-member"></div>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-500 block mb-1">المبلغ المحصّل</label>
+          <input id="collect-amount" type="number" min="1" step="0.01" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold font-mono text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-bold text-slate-500 block mb-1">طريقة الدفع</label>
+            <select id="collect-method" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="cash">نقدي</option>
+              <option value="visa">فيزا</option>
+              <option value="wallet">محفظة إلكترونية</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500 block mb-1">البيان</label>
+            <input id="collect-purpose" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button onclick="closeCollectModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer text-xs">إلغاء</button>
+          <button onclick="submitCollection()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer text-xs">تحصيل وإصدار إيصال</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt -->
+  <div id="receipt-modal" class="hidden fixed inset-0 z-[120] items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+        <span class="font-black text-slate-900 text-sm">إيصال استلام</span>
+        <button onclick="closeReceiptModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="receipt-print-area" dir="rtl" class="p-6 text-center space-y-3">
+        <div class="font-black text-slate-900 text-lg">Tatweer SAS</div>
+        <div class="text-[11px] text-slate-500">إيصال استلام نقدية</div>
+        <div class="py-3 border-y border-dashed border-slate-300">
+          <div class="text-[11px] text-slate-500 font-bold">رقم الإيصال</div>
+          <div class="font-mono font-black text-3xl text-slate-900 tracking-wide" id="receipt-number"></div>
+        </div>
+        <div class="text-sm font-bold text-slate-800" id="receipt-member"></div>
+        <div class="font-black text-2xl text-emerald-700 font-mono" id="receipt-amount"></div>
+        <div class="text-xs text-slate-600" id="receipt-purpose"></div>
+        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-100">
+          <span>طريقة الدفع: <span id="receipt-method"></span></span>
+          <span id="receipt-date"></span>
+        </div>
+        <div class="text-[10px] text-slate-400 pt-1">شكراً لتعاملكم معنا — هذا الإيصال صادر إلكترونياً</div>
+      </div>
+      <div class="p-4 border-t border-slate-100 grid grid-cols-2 gap-2">
+        <button onclick="printReceipt()" class="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>طباعة</span>
+        </button>
+        <button onclick="closeReceiptModal()" class="py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-xs cursor-pointer">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Member ledger -->
+  <div id="ledger-modal" class="hidden fixed inset-0 z-[120] items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-black text-slate-900 text-base">كشف حساب العضو</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5 font-mono" id="ledger-member"></p>
+        </div>
+        <button onclick="closeLedgerModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+        <div id="ledger-balance"></div>
+        <div>
+          <div class="text-[11px] font-bold text-slate-500 mb-1">الاستحقاقات</div>
+          <div id="ledger-dues"></div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-slate-500 mb-1">الإيصالات</div>
+          <div id="ledger-receipts"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    @media print {
+      body * { visibility: hidden !important; }
+      #receipt-print-area, #receipt-print-area * { visibility: visible !important; }
+      #receipt-print-area {
+        position: fixed; inset: 0; margin: 0; padding: 28px; background: #fff;
+        display: flex; flex-direction: column; justify-content: center;
+      }
+    }
+  </style>
 
 </body>
 

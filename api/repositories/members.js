@@ -97,7 +97,8 @@ export async function verifyMemberCredentials(identifier, password) {
 }
 
 export async function addMember(data) {
-  const facilityCode = data.facilityId || 'FAC-01';
+  const facilityCode = String(data.facilityId || '').trim();
+  if (!facilityCode) throw new Error('الفرع مطلوب لإنشاء عضو');
   const facRows = await sql('select id from facilities where code = $1 limit 1', [facilityCode]);
   if (!facRows.length) throw new Error('الفرع غير موجود');
   const facilityId = facRows[0].id;
@@ -132,7 +133,42 @@ export async function addMember(data) {
   );
 
   const created = await getMemberById(inserted[0].code);
+  // A paid subscription opens one due for its first period. A free or trial
+  // member (price 0) gets no due at all: nothing is owed on day one.
+  if (created && Number(created.price) > 0) {
+    await createMembershipDue(created.id, {
+      amount: created.price,
+      dueDate: created.startDate || null,
+      description: created.plan ? `اشتراك ${created.plan}` : 'اشتراك'
+    });
+  }
   return created;
+}
+
+// The arrears list is built from member_dues, so something has to open a due.
+// One due per subscription period: never a second open due for the same member.
+export async function createMembershipDue(memberCode, { amount, dueDate = null, description = null, kind = 'membership' } = {}) {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const rows = await sql(
+    `insert into member_dues (facility_id, member_id, kind, description, amount, due_date, status)
+     select m.facility_id, m.id, $3::text, $4::text, $2::numeric, coalesce($5::date, current_date), 'unpaid'
+     from members m where m.code = $1
+     returning id`,
+    [String(memberCode), value, kind, description, dueDate]
+  );
+  return rows[0] ? rows[0].id : null;
+}
+
+export async function openDueForMember(memberCode) {
+  const rows = await sql(
+    `select d.id, d.amount, d.amount_paid, d.status, d.due_date
+     from member_dues d join members m on m.id = d.member_id
+     where m.code = $1 and d.status in ('unpaid', 'partial')
+     order by d.due_date asc limit 1`,
+    [String(memberCode)]
+  );
+  return rows[0] || null;
 }
 
 export async function updateMember(id, updates) {

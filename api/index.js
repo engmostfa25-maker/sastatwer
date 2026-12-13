@@ -8,6 +8,8 @@ import {
   getMembers, 
   getMemberById,
   getMemberByUsername, 
+  createMembershipDue,
+  openDueForMember,
   verifyMemberCredentials,
   addMember,
   updateMember,
@@ -1054,14 +1056,49 @@ export default async function handler(req, res) {
     if (pathname === '/api/members/renew' && req.method === 'POST') {
       const { memberId, plan, days } = body;
       const member = (await getMemberById(memberId)) || (await getMemberByUsername(memberId));
-      if (member) {
-        member.plan = plan || member.plan;
-        member.daysLeft = (Number(member.daysLeft) || 0) + (Number(days) || 30);
-        member.status = 'active';
-        member.endDate = new Date(Date.now() + member.daysLeft * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-        return res.status(200).json({ success: true, message: 'تم تجديد الاشتراك بنجاح', member: publicMember(member) });
+      if (!member) {
+        return res.status(404).json({ success: false, message: 'العضو غير موجود' });
       }
-      return res.status(404).json({ success: false, message: 'العضو غير موجود' });
+      const addDays = Number(days) || 30;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const previousEnd = member.endDate ? new Date(member.endDate) : null;
+      // A period that has not ended yet is extended, not billed again.
+      const periodStillOpen = Boolean(previousEnd && previousEnd.getTime() >= today.getTime());
+      const base = periodStillOpen ? previousEnd : today;
+      const newEnd = new Date(base.getTime() + addDays * 86400000).toISOString().split('T')[0];
+      const updated = await updateMember(member.id, {
+        plan: plan || member.plan,
+        status: 'active',
+        startDate: periodStillOpen ? member.startDate : today.toISOString().split('T')[0],
+        endDate: newEnd,
+        daysLeft: addDays
+      });
+      // One due per period: only when a new period starts, and never on top of
+      // a due that is still open. A free member is never billed.
+      let dueCreated = false;
+      let openDue = null;
+      if (Number(updated.price) > 0) {
+        openDue = await openDueForMember(updated.id);
+        if (!periodStillOpen && !openDue) {
+          const dueId = await createMembershipDue(updated.id, {
+            amount: updated.price,
+            dueDate: today.toISOString().split('T')[0],
+            description: updated.plan ? `اشتراك ${updated.plan}` : 'اشتراك'
+          });
+          dueCreated = Boolean(dueId);
+        }
+      }
+      return res.status(200).json({
+        success: true,
+        message: periodStillOpen
+          ? 'الفترة الحالية لسه مفتوحة، فاتمددت من غير استحقاق جديد'
+          : 'تم تجديد الاشتراك بنجاح',
+        member: publicMember(updated),
+        periodStillOpen,
+        dueCreated,
+        openDue: openDue ? { id: openDue.id, amount: Number(openDue.amount), paid: Number(openDue.amount_paid), status: openDue.status } : null
+      });
     }
 
     // 4C. GET: List members (with facility filter & search)

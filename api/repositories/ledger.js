@@ -64,15 +64,10 @@ export async function memberLedger(memberCode) {
 export async function recordPayment({ facilityCode, memberCode, amount, method, dueId = null, shiftId = null, issuedBy = null, issuedLabel = null, purpose = null }) {
   const value = Number(amount);
   if (!Number.isFinite(value) || value <= 0) throw new Error('المبلغ يجب أن يكون أكبر من صفر');
-  // The 9-argument overload (with purpose) fails inside the database with an
-  // ambiguous column reference, so the receipt is written through the 8-argument
-  // one and the purpose is set on the row afterwards. Swap this back once the
-  // overload is fixed in a migration.
-  const rows = await sql(`select * from record_payment($1::text, $2::text, $3::numeric, $4::text, $5::uuid, $6::uuid, $7::uuid, $8::text)`,
-    [facilityCode, memberCode, value, method || 'cash', dueId, shiftId, issuedBy, issuedLabel]);
-  if (purpose && rows[0] && rows[0].receipt_id) {
-    await sql('update receipts set purpose = $2 where id = $1', [rows[0].receipt_id, purpose]);
-  }
+  // One overload only: the 8-argument copy was dropped because a call with 8
+  // arguments matched both and the database refused to choose.
+  const rows = await sql(`select * from record_payment($1::text, $2::text, $3::numeric, $4::text, $5::uuid, $6::uuid, $7::uuid, $8::text, $9::text)`,
+    [facilityCode, memberCode, value, method || 'cash', dueId, shiftId, issuedBy, issuedLabel, purpose || null]);
   const r = rows[0] || {};
   return {
     receiptId: r.receipt_id,
