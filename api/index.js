@@ -165,8 +165,8 @@ export default async function handler(req, res) {
   if (pathname === '/api/app/version') {
     return res.status(200).json({
       success: true,
-      latestVersion: '1.0.7',
-      versionCode: 8,
+      latestVersion: '1.0.8',
+      versionCode: 9,
       minSupportedVersion: '1.0.0',
       isForceUpdate: false,
       title: 'تحديث الكوتش الصوتي الذكي',
