@@ -15,8 +15,6 @@ import '../login_screen.dart';
 import '../member/nearby_gyms_sheet.dart';
 String _genPassword() => 'FP${(DateTime.now().millisecondsSinceEpoch % 900000) + 100000}';
 
-String _genPassword() => 'FP${(DateTime.now().millisecondsSinceEpoch % 900000) + 100000}';
-
 class AdminDashboardScreen extends StatefulWidget {
   final UserModel user;
 
@@ -41,6 +39,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<dynamic> _gymsList = [];
   List<dynamic> _leadsList = [];
   String? _leadsError;
+  String? _dataError;
   List<dynamic> _ordersList = [];
   int _leadsCount = 0;
 
@@ -114,9 +113,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           if (mounted) {
             setState(() {
               _leadsCount = d['leadsCount'] ?? 0;
+              _dataError = null;
             });
           }
         }
+      } else {
+        String message = 'تعذر تحميل إحصائيات المنظومة (كود ${res.statusCode}).';
+        try {
+          final body = jsonDecode(res.body);
+          if (body is Map && body['message'] != null) message = body['message'].toString();
+        } catch (_) {}
+        if (mounted) setState(() => _dataError = message);
       }
 
       final resStats = await http.get(Uri.parse('$_baseUrl/api/stats'), headers: await AuthService.authHeaders()).timeout(const Duration(seconds: 6));
@@ -2167,6 +2174,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     // Clean Admin Banner
                     _buildAdminWelcomeCard(),
+                    if (_dataError != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFFCA5A5)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.alertTriangle, size: 16, color: Color(0xFFB91C1C)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _dataError!,
+                                style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C), height: 1.4),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 14),
 
                     // User Statistics Counters Row (المشتركين، الصالات، المدربين، الطلبات)
@@ -2235,7 +2265,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'مدير الصالة: ${widget.user.name} (${widget.user.username})',
+                  (widget.user.role == 'superadmin' || widget.user.facilityId == 'ALL')
+                      ? 'أدمن المنظومة: ${widget.user.name} (${widget.user.username})'
+                      : 'مدير الصالة: ${widget.user.name} (${widget.user.username})',
                   style: const TextStyle(color: Color(0xFFE0E7FF), fontSize: 11),
                 ),
               ],

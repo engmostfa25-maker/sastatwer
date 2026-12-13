@@ -165,13 +165,13 @@ export default async function handler(req, res) {
   if (pathname === '/api/app/version') {
     return res.status(200).json({
       success: true,
-      latestVersion: '1.0.8',
-      versionCode: 9,
+      latestVersion: '1.0.9',
+      versionCode: 10,
       minSupportedVersion: '1.0.0',
       isForceUpdate: false,
-      title: 'نسخة أخف بنفس المزايا',
-      releaseNotes: 'حجم التطبيق بقى 38.9 ميجا بدل 94.4 مع كل المزايا زي ما هي، والكوتش الصوتي الذكي شغال. النسخة دي لأجهزة أندرويد 64-بت (arm64).',
-      downloadUrl: 'https://sas-dusky.vercel.app/downloads/TatweerGym-App.apk',
+      title: 'لوحة أدمن المنظومة',
+      releaseNotes: 'حساب أدمن المنظومة بيشوف أرقام المنظومة كلها: الصالات والمشتركين والمدربين والطلبات. وأي رفض أو فشل في التحميل بيظهر كرسالة خطأ بدل ما يتقال عليه صفر.',
+      downloadUrl: 'https://github.com/engmostfa25-maker/sastatwer/releases/download/android-latest/TatweerGym-App.apk',
       fileSizeMb: '38.9 MB',
       fileBytes: 38886933,
       architecture: 'arm64-v8a',
