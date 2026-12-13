@@ -5746,7 +5746,7 @@
       
       const select = document.getElementById('renew-member-select');
       if (select) {
-        const members = Array.isArray(cachedMembers) ? cachedMembers : [];
+        const members = Array.isArray(cachedMembersList) ? cachedMembersList : [];
         if (members.length === 0) {
           select.innerHTML = '<option value="">لا يوجد مشتركون حالياً - يرجى تسجيل عضو أولاً</option>';
         } else {
@@ -5773,7 +5773,7 @@
       const box = document.getElementById('renew-member-info-box');
       if (!select || !box) return;
       const memberId = select.value;
-      const member = (cachedMembers || []).find(m => m.id === memberId);
+      const member = (cachedMembersList || []).find(m => m.id === memberId);
       if (member) {
         box.classList.remove('hidden');
         document.getElementById('renew-info-plan').textContent = member.plan || 'اشتراك قياسي';
