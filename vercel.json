@@ -47,5 +47,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "api/app-version.json"
+    }
+  }
 }

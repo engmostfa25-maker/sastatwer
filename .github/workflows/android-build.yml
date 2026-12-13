@@ -189,6 +189,41 @@ jobs:
           gh release upload "$tag" "$RUNNER_TEMP/TatweerGym-App.apk" --clobber
           echo "download: https://github.com/${{ github.repository }}/releases/download/$tag/TatweerGym-App.apk" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Record this build for the app-version endpoint
+        working-directory: .
+        run: |
+          set -euo pipefail
+          size_mb=$(awk "BEGIN{printf \"%.1f\", $APK_SIZE_BYTES/1048576}")
+          jq -n \
+            --arg latestVersion "$APK_VERSION_NAME" \
+            --argjson versionCode "$APK_VERSION_CODE" \
+            --arg fileSizeMb "$size_mb MB" \
+            --argjson fileBytes "$APK_SIZE_BYTES" \
+            --arg sha256 "$APK_SHA256" \
+            --arg updatedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg commit "$GITHUB_SHA" \
+            --arg downloadUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/android-latest/TatweerGym-App.apk" \
+            '{latestVersion: $latestVersion, versionCode: $versionCode, fileSizeMb: $fileSizeMb, fileBytes: $fileBytes, architecture: "arm64-v8a", sha256: $sha256, downloadUrl: $downloadUrl, updatedAt: $updatedAt, commit: $commit}' \
+            > api/app-version.json
+          cat api/app-version.json
+
+          git config user.name "tatweer-ci"
+          git config user.email "ci@tatweer.invalid"
+          git add api/app-version.json
+          if git diff --cached --quiet; then
+            echo "app-version.json already matches this build"
+            exit 0
+          fi
+          git commit -m "android: record ${APK_VERSION_NAME}+${APK_VERSION_CODE} in app-version.json (${GITHUB_SHA:0:7})"
+          pushed=0
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin main && git push origin HEAD:main; then pushed=1; break; fi
+            echo "push attempt $attempt failed, retrying"
+            sleep 5
+          done
+          test "$pushed" = "1" || { echo "::error::could not commit app-version.json back to main"; exit 1; }
+          echo "/api/app/version now serves $APK_VERSION_NAME ($APK_VERSION_CODE), sha256 $APK_SHA256" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Remove the decoded keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/tatweer-release.jks" "$RUNNER_TEMP/TatweerGym-App.apk"

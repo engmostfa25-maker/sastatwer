@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { 
   ensureStateLoaded,
@@ -163,22 +164,32 @@ export default async function handler(req, res) {
   // 0. APP VERSION & AUTO-UPDATE ENGINE (Disabled update alerts)
   // -------------------------------------------------------------
   if (pathname === '/api/app/version') {
+    // Version, size and hash come from api/app-version.json, which the Android
+    // build workflow rewrites and commits on every successful build. Nothing
+    // here is typed by hand, so the numbers cannot drift from the shipped APK.
+    let meta = null;
+    try {
+      meta = JSON.parse(fs.readFileSync(new URL('./app-version.json', import.meta.url), 'utf8'));
+    } catch (err) {
+      console.error('app-version.json could not be read:', err && err.message);
+    }
+    if (!meta) {
+      return res.status(500).json({ success: false, message: 'version metadata unavailable' });
+    }
     return res.status(200).json({
       success: true,
-      latestVersion: '1.0.9',
-      versionCode: 10,
+      latestVersion: meta.latestVersion,
+      versionCode: meta.versionCode,
       minSupportedVersion: '1.0.0',
       isForceUpdate: false,
       title: 'لوحة أدمن المنظومة',
       releaseNotes: 'حساب أدمن المنظومة بيشوف أرقام المنظومة كلها: الصالات والمشتركين والمدربين والطلبات. وأي رفض أو فشل في التحميل بيظهر كرسالة خطأ بدل ما يتقال عليه صفر.',
-      downloadUrl: 'https://github.com/engmostfa25-maker/sastatwer/releases/download/android-latest/TatweerGym-App.apk',
-      // Bump these three with every release; the CI run's summary prints the
-      // size and sha256 of the APK it just built and signed.
-      fileSizeMb: '33.2 MB',
-      fileBytes: 34840068,
-      architecture: 'arm64-v8a',
-      sha256: '7b51c7ae6c770073f0f7a7005345787076e8b40f8382dae8ea81552f3ac8229d',
-      updatedAt: '2026-12-13T13:03:35Z'
+      downloadUrl: meta.downloadUrl,
+      fileSizeMb: meta.fileSizeMb,
+      fileBytes: meta.fileBytes,
+      architecture: meta.architecture,
+      sha256: meta.sha256,
+      updatedAt: meta.updatedAt
     });
   }
 
