@@ -1712,6 +1712,9 @@ export default async function handler(req, res) {
       subscriptionFee: f.monthlyFee || 2000,
       paymentMethod: 'Paymob / Visa',
       status: f.status === 'active' ? 'نشط' : 'معلق',
+      trialEndsAt: f.trialEndsAt || null,
+      trialDaysLeft: f.trialDaysLeft || 0,
+      isTrial: !!f.isTrial,
       activeMembersCount: f.activeMembersCount || 0,
       createdAt: f.createdAt || '2026-01-01',
       adminUser: f.adminUser,
@@ -1845,6 +1848,12 @@ export default async function handler(req, res) {
     const parts = pathname.split('/');
     const leadId = parts[4];
     const result = await convertLead(leadId);
+    if (result && result.alreadyConverted) {
+      return res.status(409).json({
+        success: false,
+        message: 'الطلب ده اتحوّل لعميل رسمي قبل كده. لو محتاج بيانات الدخول، استخدم «إعادة تعيين وعرضها مرة واحدة» من قايمة الصالات.'
+      });
+    }
     if (result) {
       return res.status(200).json({
         success: true,

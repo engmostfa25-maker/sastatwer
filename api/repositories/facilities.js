@@ -30,10 +30,18 @@ const SELECT_FACILITY = `
   ) s on true
 `;
 
+// Days left on the trial window. 0 means no trial or an expired one.
+function trialDaysLeft(endsAt) {
+  if (!endsAt) return 0;
+  const ms = new Date(endsAt).getTime() - Date.now();
+  return ms > 0 ? Math.ceil(ms / 86400000) : 0;
+}
+
 // Row -> the object the rest of the app already expects.
 // `adminPass` is only present for internal callers; publicFacility() strips it.
 export function facilityToContract(row) {
   if (!row) return null;
+  const left = trialDaysLeft(row.trial_ends_at);
   return {
     id: row.code,
     name: row.name,
@@ -56,7 +64,10 @@ export function facilityToContract(row) {
     rating: Number(row.rating || 0),
     reviewsCount: Number(row.reviews_count || 0),
     workingHours: typeof row.working_hours === 'string' ? row.working_hours : (row.working_hours ?? ''),
-    createdAt: isoDate(row.created_at)
+    createdAt: isoDate(row.created_at),
+    trialEndsAt: row.trial_ends_at ? isoDate(row.trial_ends_at) : null,
+    trialDaysLeft: left,
+    isTrial: left > 0
   };
 }
 
@@ -88,10 +99,14 @@ export async function addFacility(fac = {}) {
   const adminPass = String(fac.adminPass || fac.password || '123456').trim();
   const adminHash = await hashPassword(adminPass);
 
+  const trialDays = Number(fac.trialDays);
+  const trialEndsAt = trialDays > 0 ? new Date(Date.now() + trialDays * 86400000) : null;
+
   const inserted = await sql(
     `insert into facilities (code, name, city, address, phone, manager_name, logo_url, plan, status,
-                             monthly_fee, lat, lng, amenities, offers, working_hours, rating, reviews_count)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,'active',$9,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16)
+                             monthly_fee, lat, lng, amenities, offers, working_hours, rating, reviews_count,
+                             trial_ends_at)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,'active',$9,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16,$17)
      returning id, code`,
     [
       code,
@@ -109,7 +124,8 @@ export async function addFacility(fac = {}) {
       JSON.stringify(fac.offers || 'خصم 20% للاشتراك السنوي لأعضاء المنظومة'),
       JSON.stringify(fac.workingHours || '6:00 ص - 12:00 م'),
       Number(fac.rating || 4.9),
-      Number(fac.reviewsCount || 45)
+      Number(fac.reviewsCount || 45),
+      trialEndsAt
     ]
   );
   const facilityId = inserted[0].id;

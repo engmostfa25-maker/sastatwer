@@ -870,6 +870,9 @@ export async function convertLead(leadId) {
   if (!state.leads) return null;
   const lead = state.leads.find(l => l.id === leadId);
   if (!lead) return null;
+  if (String(lead.status || '').includes('مفعل')) {
+    return { alreadyConverted: true, leadId: lead.id, status: lead.status };
+  }
   lead.status = 'مفعل (عميل رسمي)';
   
   // Create facility

@@ -98,6 +98,11 @@ export async function convertLead(leadId) {
   if (!backendEnabled('facilities')) return json.convertLead(leadId);
   const lead = (json.getLeads() || []).find((l) => l.id === leadId);
   if (!lead) return null;
+  // One lead converts once. A second click used to create another facility and
+  // throw away its credentials; refuse it and point at the reset button.
+  if (String(lead.status || '').includes('مفعل')) {
+    return { alreadyConverted: true, leadId: lead.id, status: lead.status };
+  }
 
   const adminUser = (lead.facilityName || 'client').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8)
     + '_' + Math.floor(100 + Math.random() * 900);
@@ -109,7 +114,8 @@ export async function convertLead(leadId) {
     phone: lead.phone,
     adminUser,
     adminPass,
-    plan: lead.businessType === 'coach' ? 'باقة الكوتش المستقل (Solo)' : 'باقة الأندية المحترفة (Pro)'
+    plan: lead.businessType === 'coach' ? 'باقة الكوتش المستقل (Solo)' : 'باقة الأندية المحترفة (Pro)',
+    trialDays: Number(lead.trialDays) || 14
   });
   // The lead itself still lives in the JSON store.
   await json.convertLead(leadId).catch(() => null);

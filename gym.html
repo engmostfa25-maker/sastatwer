@@ -8261,6 +8261,7 @@
           typeBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">أكاديمية فنون قتالية</span>`;
         }
 
+        const isConverted = String(l.status || '').includes('مفعل');
         const currentMems = l.currentMembers ? `${l.currentMembers} مشترك` : 'غير محدد';
         const targetMems = l.targetMembers ? `${l.targetMembers} مشترك` : '150 مشترك';
 
@@ -8296,6 +8297,17 @@
                 </a>
               ` : `
                 <span class="text-xs text-slate-400">مراسلة عبر الإيميل</span>
+              `}
+              ${isConverted ? `
+                <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-500 font-bold text-xs mt-1.5">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  <span>عميل رسمي</span>
+                </span>
+              ` : `
+                <button onclick="convertLeadToClient('${l.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0245ec] hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-all mt-1.5 cursor-pointer">
+                  <i data-lucide="user-plus" class="w-4 h-4"></i>
+                  <span>تحويل لعميل</span>
+                </button>
               `}
             </td>
           </tr>
@@ -8352,6 +8364,16 @@
 
       container.innerHTML = list.map(f => {
         const isActive = f.status === 'active';
+        const isTrial = !!f.isTrial;
+        const statusBadge = isTrial
+          ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">تجربة — باقي ${f.trialDaysLeft} يوم</span>`
+          : `<span class="px-2.5 py-1 rounded-full text-[10px] font-black ${isActive ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-rose-100 text-rose-800 border border-rose-200'}">${isActive ? 'نشط' : 'معلق'}</span>`;
+        const trialRow = isTrial
+          ? `<div class="flex items-center justify-between pt-1 border-t border-slate-200/60">
+                <span class="text-slate-500 font-medium text-[11px]">نهاية النسخة التجريبية:</span>
+                <span class="font-bold text-amber-700 text-[11px] font-mono">${new Date(f.trialEndsAt).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+              </div>`
+          : '';
         const waMsg = encodeURIComponent(`مرحباً كابتن ${f.managerName}، إليك بيانات حساب الإدارة الخاص بصالة (${f.name}) في منظومة Tatweer SAS:\n\n رابط تسجيل الدخول: https://sas-dusky.vercel.app/login.html\n اسم المستخدم: ${f.adminUser}\n كلمة المرور: ${f.adminPass}\n\nيمكنك الآن إدارة الصالة وتطبيق الأعضاء فوراً!`);
         const waLink = f.phone ? `https://wa.me/2${f.phone.replace(/^0+/, '')}?text=${waMsg}` : '';
 
@@ -8367,9 +8389,7 @@
                   <span>${f.city || 'القاهرة'}</span>
                 </p>
               </div>
-              <span class="px-2.5 py-1 rounded-full text-[10px] font-black ${isActive ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-rose-100 text-rose-800 border border-rose-200'}">
-                ${isActive ? 'نشط': 'معلق'}
-              </span>
+              ${statusBadge}
             </div>
 
             <!-- Credentials Box (Crystal Clear) -->
@@ -8384,8 +8404,9 @@
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-slate-500 font-medium text-[11px]">كلمة المرور:</span>
-                <span class="font-bold text-slate-800 font-mono select-all">${f.adminPass}</span>
+                <button onclick="resetFacilityPassword('${f.id}', '${(f.name || '').replace(/'/g, "\\'")}', '${f.adminUser || ''}', '${(f.phone || '')}')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold cursor-pointer">إعادة تعيين وعرضها مرة واحدة</button>
               </div>
+              ${trialRow}
               <div class="flex items-center justify-between pt-1 border-t border-slate-200/60">
                 <span class="text-slate-500 font-medium text-[11px]">الباقة السحابية:</span>
                 <span class="font-bold text-indigo-700 text-[11px]">${f.plan}</span>
@@ -8415,6 +8436,119 @@
         `;
       }).join('');
       lucide.createIcons();
+    }
+
+    let credPayload = null;
+
+    function showNotice(msg, isError) {
+      const el = document.getElementById('app-notice');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-[130] px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-lg ' + (isError ? 'bg-rose-600' : 'bg-emerald-600');
+      el.classList.remove('hidden');
+      clearTimeout(window.__noticeTimer);
+      window.__noticeTimer = setTimeout(() => el.classList.add('hidden'), 4500);
+    }
+
+    function openCredModal(payload) {
+      credPayload = payload;
+      document.getElementById('cred-modal-title').textContent = payload.title || 'بيانات الدخول';
+      document.getElementById('cred-modal-sub').textContent = payload.subtitle || '';
+      document.getElementById('cred-username').textContent = payload.username || '-';
+      document.getElementById('cred-password').textContent = payload.password || '-';
+      document.getElementById('cred-portal').href = payload.portal || '/login.html';
+      const waText = encodeURIComponent(`مرحباً كابتن ${payload.managerName || ''}، تم تفعيل حساب منشأتكم (${payload.facilityName || ''}) على منظومة Tatweer SAS.\n\nرابط الدخول: https://sas-dusky.vercel.app/login.html\nاسم المستخدم: ${payload.username}\nكلمة المرور: ${payload.password}`);
+      const wa = document.getElementById('cred-wa');
+      let phone = String(payload.phone || '').replace(/[^0-9]/g, '');
+      if (phone.startsWith('01')) phone = '2' + phone;
+      wa.href = phone ? `https://wa.me/${phone}?text=${waText}` : `https://wa.me/?text=${waText}`;
+      const modal = document.getElementById('cred-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeCredModal() {
+      const modal = document.getElementById('cred-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.getElementById('cred-password').textContent = '-';
+      document.getElementById('cred-username').textContent = '-';
+      document.getElementById('cred-copy-label').textContent = 'نسخ البيانات';
+      credPayload = null;
+    }
+
+    function copyCreds() {
+      if (!credPayload) return;
+      const text = `اسم المستخدم: ${credPayload.username}\nكلمة المرور: ${credPayload.password}\nرابط الدخول: https://sas-dusky.vercel.app/login.html`;
+      navigator.clipboard.writeText(text).then(() => {
+        document.getElementById('cred-copy-label').textContent = 'تم النسخ';
+        setTimeout(() => {
+          const l = document.getElementById('cred-copy-label');
+          if (l) l.textContent = 'نسخ البيانات';
+        }, 2000);
+      });
+    }
+
+    async function convertLeadToClient(leadId) {
+      if (!confirm('تحويل الطلب لعميل رسمي؟ هيتعمل صالة + حساب إدارة، وبيانات الدخول هتظهر مرة واحدة.')) return;
+      try {
+        const res = await fetch(`/api/admin/leads/${leadId}/convert`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success !== true) {
+          showNotice(data.message || ('فشل التحويل — HTTP ' + res.status), true);
+          return;
+        }
+        const creds = data.data.credentials;
+        const fac = data.data.facility;
+        openCredModal({
+          title: 'تم تحويل الطلب لعميل رسمي',
+          subtitle: `${fac.name} — ${fac.id}`,
+          facilityName: fac.name,
+          managerName: fac.managerName,
+          phone: fac.phone,
+          username: creds.username,
+          password: creds.password,
+          portal: creds.portal
+        });
+        showNotice('تم تفعيل الحساب وإنشاء الصالة');
+        loadLeads();
+        loadFacilities();
+        loadAdminStats && loadAdminStats();
+      } catch (e) {
+        showNotice('فشل الاتصال بالسيرفر', true);
+      }
+    }
+
+    async function resetFacilityPassword(facilityId, name, adminUser, phone) {
+      if (!confirm(`إعادة تعيين كلمة مرور إدارة (${name})؟ كلمة المرور القديمة هتبطل شغل.`)) return;
+      try {
+        const res = await fetch('/api/admin/facilities/rotate-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: facilityId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success !== true) {
+          showNotice(data.message || ('فشل إعادة التعيين — HTTP ' + res.status), true);
+          return;
+        }
+        openCredModal({
+          title: 'كلمة مرور جديدة',
+          subtitle: `${name} — ${facilityId}`,
+          facilityName: name,
+          managerName: '',
+          phone: phone,
+          username: data.adminUser || adminUser,
+          password: data.newPassword,
+          portal: '/login.html'
+        });
+        showNotice('تم تعيين كلمة مرور جديدة');
+        loadFacilities();
+      } catch (e) {
+        showNotice('فشل الاتصال بالسيرفر', true);
+      }
     }
 
     function filterFacilitiesList() {
@@ -9075,6 +9209,47 @@
       </form>
     </div>
   </div>
+  <!-- Credentials modal: shown once right after a conversion or a password reset -->
+  <div id="cred-modal" class="hidden fixed inset-0 z-[120] items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-black text-slate-900 text-base" id="cred-modal-title">بيانات الدخول</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5" id="cred-modal-sub"></p>
+        </div>
+        <button onclick="closeCredModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <span class="text-[11px] text-slate-500 font-bold">اسم المستخدم</span>
+          <span class="font-mono font-black text-blue-700 select-all text-sm" id="cred-username">-</span>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <span class="text-[11px] text-slate-500 font-bold">كلمة المرور</span>
+          <span class="font-mono font-black text-slate-900 select-all text-sm" id="cred-password">-</span>
+        </div>
+        <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-relaxed">
+          كلمة المرور تُعرض مرة واحدة بس ومش متخزنة كنص. انسخها أو ابعتاها للمنشأة الآن؛ لو ضاعت، استخدم «إعادة تعيين» من كارت الصالة.
+        </p>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="copyCreds()" class="py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span id="cred-copy-label">نسخ البيانات</span>
+          </button>
+          <a id="cred-wa" href="#" target="_blank" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span>إرسال واتساب</span>
+          </a>
+        </div>
+        <a id="cred-portal" href="/login.html" class="block text-center text-[11px] font-bold text-slate-500 hover:text-slate-800 pt-1">رابط تسجيل الدخول</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightweight notice -->
+  <div id="app-notice" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[130] px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-lg"></div>
 </body>
 
 </html>
