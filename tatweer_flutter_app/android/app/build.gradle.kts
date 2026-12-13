@@ -42,10 +42,28 @@ android {
             enableV2Signing = true
         }
         create("release") {
-            storeFile = file("tatweer-key.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            // The release key is never committed. CI decodes it from the
+            // ANDROID_KEYSTORE_BASE64 secret; a local build points at the file
+            // with ANDROID_KEYSTORE_PATH. Passwords come from the environment
+            // too, so nothing secret lives in this file.
+            val fromSecret: File? = System.getenv("ANDROID_KEYSTORE_BASE64")
+                ?.takeIf { it.isNotBlank() }
+                ?.let { encoded ->
+                    File(project.layout.buildDirectory.get().asFile, "release-keystore.jks").apply {
+                        parentFile.mkdirs()
+                        writeBytes(java.util.Base64.getDecoder().decode(encoded))
+                    }
+                }
+            val fromPath: File? = System.getenv("ANDROID_KEYSTORE_PATH")
+                ?.takeIf { it.isNotBlank() }
+                ?.let { file(it) }
+            val releaseKeystore = fromSecret ?: fromPath
+            if (releaseKeystore != null && releaseKeystore.exists()) {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "tatweer-release"
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
             enableV1Signing = true
             enableV2Signing = true
         }

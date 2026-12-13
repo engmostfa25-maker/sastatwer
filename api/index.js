@@ -169,11 +169,14 @@ export default async function handler(req, res) {
       versionCode: 9,
       minSupportedVersion: '1.0.0',
       isForceUpdate: false,
-      title: 'تحديث الكوتش الصوتي الذكي',
-      releaseNotes: 'إضافة الكوتش الصوتي الذكي (AI Voice Coach) بالمعمارية النظيفة BLoC مع الوعي اللحظي بالتمارين والـ InBody',
+      title: 'نسخة أخف بنفس المزايا',
+      releaseNotes: 'حجم التطبيق بقى 38.9 ميجا بدل 94.4 مع كل المزايا زي ما هي، والكوتش الصوتي الذكي شغال. النسخة دي لأجهزة أندرويد 64-بت (arm64).',
       downloadUrl: 'https://sas-dusky.vercel.app/downloads/TatweerGym-App.apk',
-      fileSizeMb: '94.4 MB',
-      updatedAt: '2026-11-20T00:00:00Z'
+      fileSizeMb: '38.9 MB',
+      fileBytes: 38886933,
+      architecture: 'arm64-v8a',
+      sha256: 'd91be8b4f559fb29aff13c40d2483cfdac1e3715c9774f9e9d2ec0bea9e67053',
+      updatedAt: '2026-12-13T06:12:00Z'
     });
   }
 
