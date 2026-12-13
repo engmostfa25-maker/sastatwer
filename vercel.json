@@ -1,8 +1,13 @@
 {
   "redirects": [
     {
+      "source": "/downloads/TatweerGym-App.apk",
+      "destination": "https://github.com/engmostfa25-maker/sastatwer/releases/download/android-latest/TatweerGym-App.apk",
+      "permanent": false
+    },
+    {
       "source": "/downloads/TatweerGym-Member.apk",
-      "destination": "/downloads/TatweerGym-App.apk",
+      "destination": "https://github.com/engmostfa25-maker/sastatwer/releases/download/android-latest/TatweerGym-App.apk",
       "permanent": false
     },
     {
