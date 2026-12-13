@@ -8247,8 +8247,10 @@
         const email = l.email || (l.contact?.includes('@') ? l.contact : '') || '';
         const cleanPhone = phone.replace(/[^0-9]/g, '');
         const waNumber = cleanPhone.startsWith('01') ? '2' + cleanPhone : cleanPhone;
-        const ownerGreeting = l.ownerName ? `كابتن ${l.ownerName}` : 'كابتن';
-        const waText = encodeURIComponent(`مرحباً ${ownerGreeting}، نرحب بك في منصة Tatweer SAS لإدارة (${l.gymName || 'صالتك الرياضية'}). يسعدنا تفعيل نسختك التجريبية وتحديد موعد العرض الحي.`);
+        const gymName = l.gymName || l.facilityName || 'صالة رياضية';
+        const ownerName = l.ownerName || l.contactName || '';
+        const ownerGreeting = ownerName ? `كابتن ${ownerName}` : 'كابتن';
+        const waText = encodeURIComponent(`مرحباً ${ownerGreeting}، نرحب بك في منصة Tatweer SAS لإدارة (${gymName}). يسعدنا تفعيل نسختك التجريبية وتحديد موعد العرض الحي.`);
         const waLink = waNumber ? `https://wa.me/${waNumber}?text=${waText}` : (l.waLink || '#');
 
         // Badge styling for business types
@@ -8265,8 +8267,8 @@
         return `
           <tr class="hover:bg-slate-50/80 transition-colors">
             <td class="p-4">
-              <div class="font-bold text-slate-900 text-sm">${l.gymName || 'صالة رياضية'}</div>
-              ${l.ownerName ? `<div class="text-xs text-slate-500 mt-0.5 flex items-center gap-1"><i data-lucide="user" class="w-3 h-3 text-slate-400"></i> المالك: <span class="font-semibold text-slate-700">${l.ownerName}</span></div>` : ''}
+              <div class="font-bold text-slate-900 text-sm">${gymName}</div>
+              ${ownerName ? `<div class="text-xs text-slate-500 mt-0.5 flex items-center gap-1"><i data-lucide="user" class="w-3 h-3 text-slate-400"></i> المالك: <span class="font-semibold text-slate-700">${ownerName}</span></div>` : ''}
               ${l.specialty ? `<div class="text-[11px] text-purple-600 mt-0.5">التخصص: ${l.specialty}</div>` : ''}
               ${l.sports ? `<div class="text-[11px] text-amber-700 mt-0.5">الرياضات: ${l.sports}</div>` : ''}
             </td>
