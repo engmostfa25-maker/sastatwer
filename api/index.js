@@ -74,6 +74,10 @@ import {
 import { dbConfigured } from './db.js';
 import { listOverdueDues, memberLedger, recordPayment, receiptByNumber, receiptByShareToken } from './repositories/ledger.js';
 import { getFacilityStats, getPlatformStats } from './repositories/stats.js';
+import {
+  listEmployees, addEmployee, updateEmployee, deleteEmployee,
+  listExercises, addExercise, updateExercise, deleteExercise
+} from './repositories/catalog.js';
 
 import { 
   setSecurityHeaders, 
@@ -965,6 +969,71 @@ export default async function handler(req, res) {
   // -------------------------------------------------------------
   // 4. MEMBERS CRUD (GET, POST, PUT, DELETE, TOGGLE-FREEZE, RENEW)
   // -------------------------------------------------------------
+  // -------------------------------------------------------------
+  // STAFF AND EXERCISE LIBRARY (Postgres)
+  // -------------------------------------------------------------
+  if (pathname === '/api/employees' || pathname.startsWith('/api/employees/')) {
+    if (!dbConfigured()) {
+      return res.status(503).json({ success: false, message: 'طاقم العمل يعمل على قاعدة البيانات فقط' });
+    }
+    const empCode = pathname.startsWith('/api/employees/') ? decodeURIComponent(pathname.split('/')[3] || '') : '';
+    const empFacility = scopedFacilityId || body.facilityId || searchParams.get('facilityId') || 'ALL';
+    try {
+      if (req.method === 'GET') {
+        const rows = await listEmployees(scopedFacilityId || searchParams.get('facilityId') || 'ALL');
+        return res.status(200).json({ success: true, count: rows.length, data: rows });
+      }
+      if (req.method === 'POST') {
+        const created = await addEmployee(empFacility, body);
+        return res.status(200).json({ success: true, message: `تمت إضافة الموظف (${created.name})`, data: created });
+      }
+      if (req.method === 'PUT') {
+        const updated = await updateEmployee(empCode || body.id, body);
+        if (!updated) return res.status(404).json({ success: false, message: 'الموظف غير موجود' });
+        return res.status(200).json({ success: true, message: 'تم تحديث بيانات الموظف', data: updated });
+      }
+      if (req.method === 'DELETE') {
+        const done = await deleteEmployee(empCode || body.id || searchParams.get('id'));
+        if (!done) return res.status(404).json({ success: false, message: 'الموظف غير موجود' });
+        return res.status(200).json({ success: true, message: 'تم حذف الموظف' });
+      }
+      return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    } catch (err) {
+      return res.status(400).json({ success: false, message: err.message || 'تعذر تنفيذ الطلب' });
+    }
+  }
+
+  if (pathname === '/api/exercises' || pathname.startsWith('/api/exercises/')) {
+    if (!dbConfigured()) {
+      return res.status(503).json({ success: false, message: 'مكتبة التمارين تعمل على قاعدة البيانات فقط' });
+    }
+    const exCode = pathname.startsWith('/api/exercises/') ? decodeURIComponent(pathname.split('/')[3] || '') : '';
+    const exFacility = scopedFacilityId || body.facilityId || searchParams.get('facilityId') || 'ALL';
+    try {
+      if (req.method === 'GET') {
+        const rows = await listExercises(scopedFacilityId || searchParams.get('facilityId') || 'ALL');
+        return res.status(200).json({ success: true, count: rows.length, data: rows });
+      }
+      if (req.method === 'POST') {
+        const created = await addExercise(exFacility, body);
+        return res.status(200).json({ success: true, message: `تمت إضافة التمرين (${created.name})`, data: created });
+      }
+      if (req.method === 'PUT') {
+        const updated = await updateExercise(exCode || body.id, body);
+        if (!updated) return res.status(404).json({ success: false, message: 'التمرين غير موجود' });
+        return res.status(200).json({ success: true, message: 'تم تحديث التمرين', data: updated });
+      }
+      if (req.method === 'DELETE') {
+        const done = await deleteExercise(exCode || body.id || searchParams.get('id'));
+        if (!done) return res.status(404).json({ success: false, message: 'التمرين غير موجود' });
+        return res.status(200).json({ success: true, message: 'تم حذف التمرين' });
+      }
+      return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    } catch (err) {
+      return res.status(400).json({ success: false, message: err.message || 'تعذر تنفيذ الطلب' });
+    }
+  }
+
   // -------------------------------------------------------------
   // DUES, PAYMENTS AND RECEIPTS (Postgres only)
   // -------------------------------------------------------------
