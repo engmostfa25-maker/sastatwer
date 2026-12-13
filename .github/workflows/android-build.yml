@@ -1,0 +1,193 @@
+name: Android APK (release)
+
+# Builds the Flutter app from source on a clean runner, signs it with the
+# Tatweer release keystore held in Actions secrets, checks the signature, and
+# publishes the APK. Nothing here depends on a developer machine.
+#
+# Pinned toolchain (keep these four in step with each other):
+#   Flutter 3.50.3 / Dart 3.14.3   this file, with the SDK archive SHA-256 below
+#   Android Gradle Plugin 9.3.1    tatweer_flutter_app/android/settings.gradle.kts
+#   Kotlin Gradle Plugin 2.4.20    tatweer_flutter_app/android/settings.gradle.kts
+#   Gradle 9.5.0                   tatweer_flutter_app/android/gradle/wrapper/gradle-wrapper.properties
+#   JDK 17, compileSdk 36, minSdk 24, NDK 28.2.13676358
+# Flutter 3.50.3 supports AGP 9.1.1+ (warns below 9.3.1), KGP 2.4.10+ (warns
+# below 2.4.20) and Gradle 9.3.1+ (warns below 9.5.0); these are the versions
+# Flutter 3.50.3 itself ships in its project template.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tatweer_flutter_app/**'
+      - '.github/workflows/android-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  FLUTTER_SHA256: '2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce'
+  EXPECTED_CERT_SHA256: '54E5B3F0038D3DA6DC86B18665395BE0E6DCEF475B8D7D86843249DEB8CCF09A'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tatweer_flutter_app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install the pinned Flutter SDK
+        working-directory: .
+        run: |
+          set -euo pipefail
+          url="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          curl -fsSL "$url" -o "$RUNNER_TEMP/flutter.tar.xz"
+          echo "${FLUTTER_SHA256}  $RUNNER_TEMP/flutter.tar.xz" | sha256sum -c -
+          tar -xf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Cache pub and Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-${{ runner.os }}-flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('tatweer_flutter_app/pubspec.lock', 'tatweer_flutter_app/android/**/*.gradle.kts', 'tatweer_flutter_app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            android-${{ runner.os }}-flutter-${{ env.FLUTTER_VERSION }}-
+
+      - name: Show the toolchain
+        run: |
+          set -euo pipefail
+          flutter --version
+          java -version
+          grep -E '^distributionUrl' android/gradle/wrapper/gradle-wrapper.properties
+          grep -E 'com\.android\.application|org\.jetbrains\.kotlin\.android' android/settings.gradle.kts
+          grep -E 'compileSdk|minSdk|targetSdk' android/app/build.gradle.kts
+
+      - name: Resolve dependencies
+        run: |
+          set -euo pipefail
+          flutter config --no-analytics
+          flutter pub get
+
+      - name: Prepare the release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          ks="$RUNNER_TEMP/tatweer-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ks"
+          test -s "$ks" || { echo "::error::keystore secret decoded to an empty file"; exit 1; }
+          fp=$(keytool -list -v -keystore "$ks" -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+               | grep -i 'SHA256:' | head -1 | sed 's/.*SHA256: *//' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          echo "keystore certificate SHA-256: $fp"
+          test "$fp" = "$EXPECTED_CERT_SHA256" || { echo "::error::this keystore is not the Tatweer release key"; exit 1; }
+          echo "ANDROID_KEYSTORE_PATH=$ks" >> "$GITHUB_ENV"
+
+      - name: Build the release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_KEYSTORE_PASSWORD:-}" || { echo "::error::ANDROID_KEYSTORE_PASSWORD secret is empty"; exit 1; }
+          flutter build apk --release --target-platform android-arm64
+
+      - name: Verify the APK
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          test -f "$apk" || { echo "::error::no APK at $apk"; exit 1; }
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          bt=$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $bt"
+
+          version_code=$("$bt/aapt2" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          version_name=$("$bt/aapt2" dump badging "$apk" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          package=$("$bt/aapt2" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+          echo "package=$package versionName=$version_name versionCode=$version_code"
+
+          echo "--- apksigner"
+          "$bt/apksigner" verify --verbose --print-certs "$apk"
+          signer_fp=$("$bt/apksigner" verify --print-certs "$apk" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          test "$signer_fp" = "$EXPECTED_CERT_SHA256" \
+            || { echo "::error::APK is signed with $signer_fp, expected $EXPECTED_CERT_SHA256"; exit 1; }
+
+          size=$(stat -c %s "$apk")
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          unzip -l "$apk" | grep -q 'lib/arm64-v8a/libflutter.so' || { echo "::error::APK has no arm64 Flutter engine"; exit 1; }
+          unzip -l "$apk" | grep -q 'classes.dex' || { echo "::error::APK has no classes.dex"; exit 1; }
+          size_mb=$(awk "BEGIN{printf \"%.1f\", $size/1048576}")
+
+          {
+            echo "## Android APK built and signed"
+            echo ""
+            echo "| field | value |"
+            echo "| --- | --- |"
+            echo "| package | \`$package\` |"
+            echo "| versionName | \`$version_name\` |"
+            echo "| versionCode | \`$version_code\` |"
+            echo "| signing certificate SHA-256 | \`$signer_fp\` |"
+            echo "| size | $size bytes ($size_mb MB) |"
+            echo "| sha256 | \`$sha\` |"
+            echo "| commit | \`${{ github.sha }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          {
+            echo "APK_VERSION_CODE=$version_code"
+            echo "APK_VERSION_NAME=$version_name"
+            echo "APK_SIGNER_SHA256=$signer_fp"
+            echo "APK_SIZE_BYTES=$size"
+            echo "APK_SHA256=$sha"
+          } >> "$GITHUB_ENV"
+
+      - name: Upload the APK as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tatweer-gym-apk-${{ github.run_number }}
+          path: tatweer_flutter_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish the APK to the android-latest release
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=android-latest
+          apk="tatweer_flutter_app/build/app/outputs/flutter-apk/app-release.apk"
+          cp "$apk" "$RUNNER_TEMP/TatweerGym-App.apk"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" \
+              --title "Android APK (latest build)" \
+              --notes "The newest signed APK built by CI. Asset TatweerGym-App.apk is replaced on every successful build." \
+              --latest=false
+          fi
+          gh release upload "$tag" "$RUNNER_TEMP/TatweerGym-App.apk" --clobber
+          echo "download: https://github.com/${{ github.repository }}/releases/download/$tag/TatweerGym-App.apk" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the decoded keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/tatweer-release.jks" "$RUNNER_TEMP/TatweerGym-App.apk"

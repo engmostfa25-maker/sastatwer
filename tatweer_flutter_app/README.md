@@ -14,6 +14,40 @@
 
 ---
 
+## 🧱 نسخ البناء المثبتة (Toolchain)
+
+البناء بيتم بنسخ ثابتة مكتوبة جوه الريبو، مش على إعدادات الماكينة:
+
+| المكوّن | النسخة | المكان |
+| --- | --- | --- |
+| Flutter / Dart | 3.50.3 / 3.14.3 | `.fvmrc` و `.github/workflows/android-build.yml` |
+| Android Gradle Plugin | 9.3.1 | `android/settings.gradle.kts` |
+| Kotlin Gradle Plugin | 2.4.20 | `android/settings.gradle.kts` |
+| Gradle | 9.5.0 | `android/gradle/wrapper/gradle-wrapper.properties` |
+| JDK | 17 | `android/app/build.gradle.kts` (source/target) |
+| compileSdk / minSdk / targetSdk | 36 / 24 / 36 | `android/app/build.gradle.kts` |
+| NDK | 28.2.13676358 | `flutter.ndkVersion` |
+
+دي نفس النسخ اللي قالب مشروع Flutter 3.50.3 بيطلعها، وهي المتوافقة مع بعضها.
+Flutter 3.50.3 بيدعم AGP من 9.1.1 وKotlin من 2.4.10 وGradle من 9.3.1.
+
+البناء والتوقيع بيحصلوا في GitHub Actions (`.github/workflows/android-build.yml`):
+كل push على `main` بيلمس مجلد التطبيق بيطلع APK موقّع، بيتحط كـ artifact على الـrun
+وكمان كـ asset على release اسمه `android-latest`.
+
+لو عايز تبني محليًا بنفس النسخ:
+
+```bash
+cd tatweer_flutter_app
+fvm install          # أو نزّل Flutter 3.50.3 يدويًا
+fvm use
+fvm flutter pub get
+fvm flutter build apk --release
+```
+
+التوقيع محتاج `ANDROID_KEYSTORE_PATH` و`ANDROID_KEYSTORE_PASSWORD`
+و`ANDROID_KEY_ALIAS` و`ANDROID_KEY_PASSWORD` في البيئة (شوف `keystore/README.md`).
+
 ## 🚀 كيفية تشغيل التطبيق محلياً:
 
 ```bash
