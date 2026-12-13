@@ -10,6 +10,7 @@ const mapDue = (r) => ({
   memberName: r.member_name || null,
   memberPhone: r.member_phone || null,
   facilityName: r.facility_name || null,
+  facilityCode: r.facility_code || null,
   kind: r.kind,
   description: r.description || '',
   amount: Number(r.amount || 0),
@@ -21,10 +22,16 @@ const mapDue = (r) => ({
 });
 
 export async function listOverdueDues(facilityCode) {
+  // The collecting screen needs the facility code, not just its name: a super
+  // admin collects for whichever facility the due belongs to.
   const rows = facilityCode && facilityCode !== 'ALL'
-    ? await sql(`select * from v_overdue_dues where facility_id = (select id from facilities where code = $1)
-                 order by days_late desc, due_date asc`, [facilityCode])
-    : await sql('select * from v_overdue_dues order by days_late desc, due_date asc');
+    ? await sql(`select v.*, f.code as facility_code from v_overdue_dues v
+                 join facilities f on f.id = v.facility_id
+                 where v.facility_id = (select id from facilities where code = $1)
+                 order by v.days_late desc, v.due_date asc`, [facilityCode])
+    : await sql(`select v.*, f.code as facility_code from v_overdue_dues v
+                 join facilities f on f.id = v.facility_id
+                 order by v.days_late desc, v.due_date asc`);
   return rows.map(mapDue);
 }
 

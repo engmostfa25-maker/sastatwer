@@ -1122,7 +1122,7 @@ export default async function handler(req, res) {
       const { 
         name, phone, username, password, plan, price, facilityId, facilityName, 
         weight, height, age, muscle, fat, water, bmr, bmi, visceralFat, inbody,
-        ptSessionsLeft, trainer 
+        ptSessionsLeft, trainer, startDate, endDate, daysLeft
       } = body;
       if (!name || (!phone && !username)) {
         return res.status(400).json({ success: false, message: 'يرجى إدخال اسم العضو ورقم الهاتف على الأقل.' });
@@ -1147,7 +1147,10 @@ export default async function handler(req, res) {
         visceralFat,
         inbody,
         ptSessionsLeft,
-        trainer
+        trainer,
+        startDate,
+        endDate,
+        daysLeft
       });
 
       // Add system notification for the registration
