@@ -573,10 +573,13 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, message: 'يرجى إدخال اسم المستخدم وكلمة المرور' });
     }
 
-    // A. SaaS Platform Super Admin Check (credentials from env, never hardcoded)
+    // A. SaaS Platform Super Admin Check (credentials from env, never hardcoded).
+    // This is the one platform-admin account: the username always means the
+    // platform admin, so a facility admin can never shadow it.
     const superUser = (process.env.SUPER_ADMIN_USERNAME || 'admin').toLowerCase();
     const superPass = process.env.SUPER_ADMIN_PASSWORD || '';
-    if (cleanId === superUser || cleanId === 'superadmin' || cleanId === 'master' || cleanId === 'super') {
+    const isPlatformName = cleanId === superUser || cleanId === 'superadmin' || cleanId === 'master' || cleanId === 'super';
+    if (isPlatformName) {
       if (!superPass) {
         return res.status(503).json({ success: false, message: 'حساب المشرف العام غير مفعّل بعد. يرجى ضبط SUPER_ADMIN_PASSWORD في إعدادات السيرفر.' });
       }
@@ -598,6 +601,28 @@ export default async function handler(req, res) {
 
     // B. Check Registered Gym Accounts (Tenant Admin Check)
     const matchedGym = await findFacilityByAdmin(cleanId, cleanPass);
+    if (matchedGym && matchedGym.adminRole === 'superadmin') {
+      return res.status(200).json({
+        success: true,
+        message: 'مرحباً بك في لوحة الإدارة العليا والتحكم المركزي (Tatweer Platform Admin)',
+        role: 'superadmin',
+        facilityId: 'ALL',
+        facilityName: 'الإدارة المركزية العامة للمنظومة',
+        facilityType: 'platform',
+        name: matchedGym.managerName || cleanId,
+        user: {
+          username: matchedGym.adminUser || cleanId,
+          name: matchedGym.managerName || cleanId,
+          role: 'superadmin',
+          facilityId: 'ALL',
+          facilityName: 'الإدارة المركزية العامة للمنظومة',
+          facilityType: 'platform',
+          phone: matchedGym.phone
+        },
+        token: issueSession({ role: 'superadmin', facilityId: 'ALL', sub: matchedGym.adminUser || cleanId }),
+        redirect: '/gym.html'
+      });
+    }
     if (matchedGym) {
       return res.status(200).json({
         success: true,
@@ -674,7 +699,9 @@ export default async function handler(req, res) {
       }
       return res.status(401).json({
         success: false,
-        message: 'بيانات الدخول غير صحيحة'
+        message: isPlatformName
+          ? 'كلمة مرور المشرف الإداري غير صحيحة، يرجى التأكد والمحاولة مرة أخرى.'
+          : 'بيانات الدخول غير صحيحة'
       });
     }
 

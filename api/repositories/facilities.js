@@ -19,11 +19,12 @@ const SELECT_FACILITY = `
          s.code     as admin_code,
          s.username as admin_user,
          s.password_hash as admin_hash,
+         s.role as admin_role,
          s.legacy_imported as admin_legacy
   from facilities f
   left join lateral (
     select * from staff_users su
-    where su.facility_id = f.id and su.role = 'facility_admin'
+    where su.facility_id = f.id and su.role in ('facility_admin', 'superadmin')
     order by su.created_at asc
     limit 1
   ) s on true
@@ -41,6 +42,7 @@ export function facilityToContract(row) {
     phone: row.phone || '',
     managerName: row.manager_name || '',
     adminUser: row.admin_user || '',
+    adminRole: row.admin_role || 'facility_admin',
     adminPass: row.admin_hash || undefined,
     plan: row.plan || '',
     status: row.status,
@@ -193,7 +195,7 @@ export async function rotateFacilityPassword(id) {
   const hash = await hashPassword(password);
   const rows = await sql(
     `update staff_users set password_hash = $1, password_rotated_at = now(), updated_at = now()
-     where facility_id = (select id from facilities where code = $2) and role = 'facility_admin'
+     where facility_id = (select id from facilities where code = $2) and role in ('facility_admin', 'superadmin')
      returning username`,
     [hash, String(id).trim()]
   );
