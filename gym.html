@@ -8793,11 +8793,15 @@
           showNotice(data.message || ('فشل التحصيل — HTTP ' + res.status), true);
           return;
         }
+        // Read the member before the modal clears the due it is working on.
+        const collectedFrom = collectingDue.memberName || '';
+        const collectedCode = collectingDue.memberCode || '';
         closeCollectModal();
         showReceipt({
           number: data.receipt.number,
           amount: data.receipt.amount,
-          memberName: collectingDue ? collectingDue.memberName : '',
+          memberName: collectedFrom,
+          memberCode: collectedCode,
           purpose,
           method,
           dueStatus: data.receipt.dueStatus
@@ -8812,7 +8816,9 @@
     function showReceipt(receipt) {
       lastReceipt = receipt;
       document.getElementById('receipt-number').textContent = receipt.number || '';
-      document.getElementById('receipt-member').textContent = receipt.memberName || '';
+      document.getElementById('receipt-member').textContent = receipt.memberName
+        ? `${receipt.memberName}${receipt.memberCode ? ' — ' + receipt.memberCode : ''}`
+        : (receipt.memberCode || '');
       document.getElementById('receipt-amount').textContent = Number(receipt.amount || 0).toLocaleString('en-US') + ' ج.م';
       document.getElementById('receipt-purpose').textContent = receipt.purpose || '';
       document.getElementById('receipt-method').textContent = receipt.method === 'cash' ? 'نقدي' : (receipt.method === 'visa' ? 'فيزا' : (receipt.method === 'wallet' ? 'محفظة' : receipt.method || ''));
