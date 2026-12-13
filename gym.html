@@ -5820,10 +5820,12 @@
 
         if (res && res.success) {
           const parts = [res.message || 'تم التجديد'];
-          if (res.periodStillOpen) parts.push('الفترة السابقة كانت لسه مفتوحة فاتمددت من غير استحقاق جديد');
+          if (res.periodStillOpen && parts[0].indexOf('مفتوحة') === -1) {
+            parts.push('الفترة السابقة كانت لسه مفتوحة فاتمددت من غير استحقاق جديد');
+          }
           if (res.dueCreated) parts.push('واتعمل استحقاق جديد للفترة الجديدة');
           if (res.openDue) parts.push(`فيه استحقاق مفتوح بالفعل بمتبقي ${Number(res.openDue.amount - res.openDue.paid).toLocaleString('en-US')} ج.م`);
-          showNotice(parts.join(' — '));
+          showNotice(parts.filter((v, i, a) => a.indexOf(v) === i).join(' — '));
           closeQuickRenewalModal();
           await loadMembers();
           await loadDashboard();
