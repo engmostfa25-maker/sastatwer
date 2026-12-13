@@ -849,6 +849,7 @@ export async function addLead(data) {
     sports: data.sports || '',
     specialty: data.specialty || '',
     trialDays: data.trialDays ?? null,
+    facilityId: data.facilityId || null,
     status: data.status || 'جديد',
     notes: data.notes || '',
     createdAt: new Date().toISOString()

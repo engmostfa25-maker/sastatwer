@@ -143,7 +143,7 @@ export default async function handler(req, res) {
     if (!session) {
       return res.status(401).json({ success: false, code: 'AUTH_REQUIRED', message: 'يرجى تسجيل الدخول أولاً' });
     }
-    const superOnly = pathname.startsWith('/api/admin/') || pathname === '/api/facilities' || pathname === '/api/facilities/toggle' || (pathname === '/api/leads' && req.method !== 'POST');
+    const superOnly = pathname.startsWith('/api/admin/') || pathname === '/api/facilities' || pathname === '/api/facilities/toggle';
     if (superOnly && !isSuper) {
       return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بتنفيذ هذا الإجراء' });
     }
@@ -1772,6 +1772,9 @@ export default async function handler(req, res) {
       });
     }
     if (req.method === 'DELETE') {
+      if (!isSuper) {
+        return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'حذف الطلبات متاح للمشرف العام فقط.' });
+      }
       const leadId = body.id || searchParams.get('id');
       await deleteLead(leadId);
       return res.status(200).json({
@@ -1779,9 +1782,22 @@ export default async function handler(req, res) {
         message: 'تم حذف الطلب بنجاح'
       });
     }
+    // Reading leads: the super admin sees the whole platform pipeline. A facility
+    // admin only sees the leads that belong to their own facility, so one gym's
+    // prospects never leak into another gym's console.
+    if (!isSuper && !isStaff) {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بعرض الطلبات.' });
+    }
+    const allLeads = getLeads();
+    if (isSuper) {
+      return res.status(200).json({ success: true, scope: 'platform', data: allLeads });
+    }
+    const own = allLeads.filter(l => l.facilityId && l.facilityId === session.facilityId);
     return res.status(200).json({
       success: true,
-      data: getLeads()
+      scope: 'facility',
+      message: 'بتشوف طلبات صالتك بس. طلبات الانضمام للمنظومة كلها بتظهر للمشرف العام.',
+      data: own
     });
   }
 

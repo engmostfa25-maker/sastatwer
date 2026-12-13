@@ -15,6 +15,8 @@ import '../login_screen.dart';
 import '../member/nearby_gyms_sheet.dart';
 String _genPassword() => 'FP${(DateTime.now().millisecondsSinceEpoch % 900000) + 100000}';
 
+String _genPassword() => 'FP${(DateTime.now().millisecondsSinceEpoch % 900000) + 100000}';
+
 class AdminDashboardScreen extends StatefulWidget {
   final UserModel user;
 
@@ -38,6 +40,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<dynamic> _trainersList = [];
   List<dynamic> _gymsList = [];
   List<dynamic> _leadsList = [];
+  String? _leadsError;
   List<dynamic> _ordersList = [];
   int _leadsCount = 0;
 
@@ -189,11 +192,34 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             setState(() {
               _leadsList = data['data'];
               _leadsCount = _leadsList.length;
+              _leadsError = null;
             });
           }
         }
+      } else {
+        // Never hide a refusal behind an empty list: show what the server said.
+        String message = 'تعذر تحميل طلبات الانضمام (كود ${res.statusCode}).';
+        try {
+          final body = jsonDecode(res.body);
+          if (body is Map && body['message'] != null) message = body['message'].toString();
+        } catch (_) {}
+        if (mounted) {
+          setState(() {
+            _leadsList = [];
+            _leadsCount = 0;
+            _leadsError = message;
+          });
+        }
       }
-    } catch (_) {}
+    } catch (err) {
+      if (mounted) {
+        setState(() {
+          _leadsList = [];
+          _leadsCount = 0;
+          _leadsError = 'تعذر الاتصال بالسيرفر لتحميل الطلبات.';
+        });
+      }
+    }
   }
 
   Future<void> _fetchOrders() async {
@@ -2948,6 +2974,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_leadsError != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFCA5A5)),
+            ),
+            child: Row(
+              children: [
+                const Icon(LucideIcons.alertTriangle, size: 16, color: Color(0xFFB91C1C)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _leadsError!,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C), height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
         // Two-way Sub-tabs (طلبات الاشتراك والـ CRM / طلبات المتجر مع GPS)
         Container(
           padding: const EdgeInsets.all(4),
