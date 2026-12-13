@@ -4,8 +4,8 @@
   "fileSizeMb": "33.2 MB",
   "fileBytes": 34840068,
   "architecture": "arm64-v8a",
-  "sha256": "7b51c7ae6c770073f0f7a7005345787076e8b40f8382dae8ea81552f3ac8229d",
+  "sha256": "c0def74cdf9ede2159384481c3e2263b8bf89b727537a2b0e8d0938155894449",
   "downloadUrl": "https://github.com/engmostfa25-maker/sastatwer/releases/download/android-latest/TatweerGym-App.apk",
-  "updatedAt": "2026-12-13T13:03:35Z",
-  "commit": "5df74ea"
+  "updatedAt": "2026-12-13T13:10:39Z",
+  "commit": "3acc78692ca60d27916863de493b4b965267d4c1"
 }
