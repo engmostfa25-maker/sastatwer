@@ -12,9 +12,8 @@ import '../../services/inbody_scanner_service.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../login_screen.dart';
-String _genPassword() => 'FP${(DateTime.now().millisecondsSinceEpoch % 900000) + 100000}';
-
 import '../member/nearby_gyms_sheet.dart';
+String _genPassword() => 'FP${(DateTime.now().millisecondsSinceEpoch % 900000) + 100000}';
 
 class AdminDashboardScreen extends StatefulWidget {
   final UserModel user;
