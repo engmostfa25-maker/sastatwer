@@ -5161,6 +5161,7 @@
       const retention = stats.retentionRate !== undefined ? stats.retentionRate : 0;
       const churn = stats.churnRate !== undefined ? stats.churnRate : 0;
       const capPct = stats.capacityPercent !== undefined ? stats.capacityPercent : Math.round((insideCount / (maxCap || 1)) * 100);
+      const isFacilityScope = stats.scope === 'facility';
 
       if (document.getElementById('dash-active-members')) {
         document.getElementById('dash-active-members').textContent = activeMembers + ' عضو';
@@ -5188,7 +5189,9 @@
       // Density Gauge Card
       if (document.getElementById('dash-live-gauge-count')) {
         document.getElementById('dash-live-gauge-count').textContent = insideCount;
-        document.getElementById('dash-live-gauge-sub').textContent = `مشترك متواجد حالياً من أصل ${maxCap}`;
+        document.getElementById('dash-live-gauge-sub').textContent = isFacilityScope
+          ? `مشترك دخل الصالة النهاردة — سعة ${maxCap}`
+          : `مشترك متواجد حالياً من أصل ${maxCap}`;
         document.getElementById('dash-live-gauge-pct').textContent = `${capPct}%`;
         document.getElementById('dash-live-gauge-bar').style.width = `${Math.min(100, capPct)}%`;
       }

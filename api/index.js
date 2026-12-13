@@ -68,6 +68,7 @@ import {
 
 import { dbConfigured } from './db.js';
 import { listOverdueDues, memberLedger, recordPayment, receiptByNumber } from './repositories/ledger.js';
+import { getFacilityStats } from './repositories/stats.js';
 
 import { 
   setSecurityHeaders, 
@@ -892,6 +893,18 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const updated = updateStats(body);
       return res.status(200).json({ success: true, stats: updated });
+    }
+    // A facility login gets its own counts. The global blob is the platform's,
+    // so it is only the base for settings-like keys (capacity, peak hours).
+    if (scopedFacilityId) {
+      const scoped = await getFacilityStats(scopedFacilityId);
+      if (scoped) {
+        return res.status(200).json({
+          success: true,
+          scope: 'facility',
+          stats: { ...getStats(), ...scoped }
+        });
+      }
     }
     return res.status(200).json({ success: true, stats: getStats() });
   }
