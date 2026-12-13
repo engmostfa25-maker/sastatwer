@@ -30,6 +30,18 @@ export const verifyMemberCredentials = route('members', membersPg, 'verifyMember
 export const addMember = route('members', membersPg, 'addMember');
 export const updateMember = route('members', membersPg, 'updateMember');
 export const deleteMember = route('members', membersPg, 'deleteMember');
+
+// Dues only exist in Postgres: the JSON store has no ledger, so a deployment
+// without the members backend simply opens no due.
+export async function createMembershipDue(memberCode, options) {
+  if (!backendEnabled('members')) return null;
+  return membersPg.createMembershipDue(memberCode, options);
+}
+
+export async function openDueForMember(memberCode) {
+  if (!backendEnabled('members')) return null;
+  return membersPg.openDueForMember(memberCode);
+}
 export const setMemberPasswordResetFlag = route('members', membersPg, 'setMemberPasswordResetFlag');
 export const addMemberInbody = route('members', membersPg, 'addMemberInbody');
 // The session epoch has to come from the same backend the member rows come from,
