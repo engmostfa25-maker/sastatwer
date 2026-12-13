@@ -28,10 +28,16 @@ const mapExercise = (r) => ({
   createdAt: isoDate(r.created_at)
 });
 
+// A staff row or an exercise belongs to one facility. A facility user is
+// already scoped to theirs; the superadmin has to say which one, and with a
+// single facility on the platform that is not a question worth asking.
 async function facilityIdFor(code) {
-  if (!code || code === 'ALL') return null;
-  const rows = await sql('select id from facilities where code = $1 limit 1', [code]);
-  return rows.length ? rows[0].id : null;
+  if (code && code !== 'ALL') {
+    const rows = await sql('select id from facilities where code = $1 limit 1', [code]);
+    return rows.length ? rows[0].id : null;
+  }
+  const all = await sql('select id from facilities order by created_at asc limit 2');
+  return all.length === 1 ? all[0].id : null;
 }
 
 function nextCode(prefix, existing) {
