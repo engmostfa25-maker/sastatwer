@@ -1,0 +1,37 @@
+name: camera-bridge-exe
+
+# Builds the Windows installer payload for the reception-camera bridge:
+# one self-contained camera-bridge.exe, no Node.js needed on the gym PC.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'bridge-*'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the exe
+        run: |
+          npx --yes @yao-pkg/pkg bridge/camera-bridge.mjs \
+            --targets node22-win-x64 \
+            --output camera-bridge.exe
+          ls -la camera-bridge.exe
+      - name: Package it with the installer
+        run: |
+          mkdir -p dist
+          cp camera-bridge.exe dist/
+          cp bridge/install-windows.ps1 dist/
+          cp bridge/bridge.config.example.json dist/
+          cd dist && zip -r ../tatweer-camera-bridge.zip . && cd ..
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tatweer-camera-bridge
+          path: |
+            camera-bridge.exe
+            tatweer-camera-bridge.zip
