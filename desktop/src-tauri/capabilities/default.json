@@ -1,7 +1,17 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The console needs SQLite for the offline queue, the updater, and a restart after an update.",
-  "windows": ["main"],
-  "permissions": ["core:default", "sql:default", "updater:default", "process:default"]
+  "description": "The console needs SQLite for the offline queue (load, execute, select, close), the updater, and a restart after an update.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "sql:allow-load",
+    "sql:allow-execute",
+    "sql:allow-select",
+    "sql:allow-close",
+    "updater:default",
+    "process:default"
+  ]
 }

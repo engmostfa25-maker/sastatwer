@@ -22,7 +22,9 @@ function Wait-ForLine([string]$pattern, [int]$seconds) {
       if ($t -match $pattern) { return $t }
     }
   }
-  return (if (Test-Path $log) { Get-Content $log -Raw } else { '' })
+  $last = ''
+  if (Test-Path $log) { $last = Get-Content $log -Raw }
+  return $last
 }
 
 Write-Host '--- first run: offline collection into SQLite ---'
@@ -32,7 +34,9 @@ Write-Host $text
 Stop-Process -Id $first.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 5
 if (Test-Path $db) { Copy-Item $db (Join-Path $PWD 'tatweer-after-first-run.db') }
-Write-Host ("database after the first run: exists={0} size={1}" -f (Test-Path $db), $(if (Test-Path $db) { (Get-Item $db).Length } else { 0 }))
+$dbSize = 0
+if (Test-Path $db) { $dbSize = (Get-Item $db).Length }
+Write-Host ("database after the first run: exists={0} size={1}" -f (Test-Path $db), $dbSize)
 
 Write-Host '--- second run: the queue has to come back from SQLite ---'
 $second = Start-Process $exe.FullName -PassThru
