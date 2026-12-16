@@ -40,16 +40,27 @@ Write-Host "installed version before the update: $before"
 
 $log = Join-Path $env:APPDATA 'com.tatweer.sas.desktop\desktop.log'
 Remove-Item $log -ErrorAction SilentlyContinue
-$app = Start-Process $exe.FullName -PassThru
 
-$deadline = (Get-Date).AddSeconds(240)
+# GitHub's 'latest release' redirect is cached for a few minutes, so the app can
+# still be handed the previous feed on its first check. Start it, and if it says
+# it is up to date, close it and try again: that is what a real machine does when
+# it is opened the next morning.
 $installedUpdate = $false
-while ((Get-Date) -lt $deadline) {
-  Start-Sleep -Seconds 5
-  if (Test-Path $log) {
-    $text = Get-Content $log -Raw
-    if ($text -match 'update installed, restarting') { $installedUpdate = $true; break }
+for ($attempt = 1; $attempt -le 4; $attempt++) {
+  Write-Host "attempt $attempt"
+  $app = Start-Process $exe.FullName -PassThru
+  $deadline = (Get-Date).AddSeconds(150)
+  while ((Get-Date) -lt $deadline) {
+    Start-Sleep -Seconds 5
+    if (Test-Path $log) {
+      $text = Get-Content $log -Raw
+      if ($text -match 'update installed, restarting') { $installedUpdate = $true; break }
+      if ($text -match 'update install failed') { break }
+    }
   }
+  if ($installedUpdate) { break }
+  Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 60
 }
 
 # give the restarted app time to write its own start line

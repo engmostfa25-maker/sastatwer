@@ -105,7 +105,7 @@ jobs:
       - name: Prove the app updates itself
         if: startsWith(github.ref, 'refs/tags/desktop-v')
         shell: pwsh
-        run: ./desktop/scripts/update-proof.ps1 -PreviousMsiUrl "https://github.com/engmostfa25-maker/sastatwer/releases/download/desktop-v1.0.11/Tatweer.SAS_1.0.11_x64_en-US.msi" -ExpectVersion "1.0.12"
+        run: ./desktop/scripts/update-proof.ps1 -PreviousMsiUrl "https://github.com/engmostfa25-maker/sastatwer/releases/download/desktop-v1.0.12/Tatweer.SAS_1.0.12_x64_en-US.msi" -ExpectVersion "1.0.13"
 
       - name: Keep the update evidence
         if: always() && startsWith(github.ref, 'refs/tags/desktop-v')
