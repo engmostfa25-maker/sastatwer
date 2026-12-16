@@ -1,7 +1,7 @@
 import { put, get as blobGet } from '@vercel/blob';
 import { hashOtp } from './security.js';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'crypto';
+import { randomBytes } from 'node:crypto';
 
 const BLOB_PATH = 'tatweer_data.json';
 // Transitional only: this public URL stops working once the object is stored private.
@@ -104,12 +104,9 @@ export async function persistState() {
       members: state.members,
       facilities: state.facilities,
       trainers: state.trainers,
-      leads: state.leads,
       orders: state.orders,
       products: state.products,
       notifications: state.notifications,
-      expenses: state.expenses || [],
-      cashShifts: state.cashShifts || [],
       classes: state.classes || [],
       classBookings: state.classBookings || [],
       otps: state.otps || {}
@@ -778,7 +775,10 @@ export async function registerAccount({ name, phone, username, password, role, f
   const cleanPhone = (phone || '').trim();
   const cleanName = (name || '').trim();
   const cleanUser = (username || cleanPhone || `user_${Date.now().toString().slice(-4)}`).toLowerCase().trim();
-  const cleanPass = (password || '123456').trim();
+  const cleanPass = (password || '').trim();
+  if (!cleanPass) {
+    return { success: false, code: 'PASSWORD_REQUIRED', message: 'كلمة المرور مطلوبة.' };
+  }
 
   if (role === 'admin' || role === 'gym') {
     const gymName = facilityName || `${cleanName} Gym`;
@@ -844,12 +844,22 @@ export function getLeads() {
   return state.leads || [];
 }
 
+function randomCode(len = 8) {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const bytes = randomBytes(len);
+  let out = '';
+  for (let i = 0; i < len; i++) out += alphabet[bytes[i] % alphabet.length];
+  return out;
+}
+
 export async function addLead(data) {
   if (!state.leads) state.leads = [];
   // The public signup form posts gymName/ownerName/contact; older callers used
   // facilityName/contactName. Accept both so nothing the owner typed is lost.
   const lead = {
-    id: data.id || `LEAD-${Date.now().toString().slice(-4)}`,
+    // A random code, not a clock slice: two trials that arrive in the same
+    // second must not share an id.
+    id: data.id || `LEAD-${randomCode(8)}`,
     facilityName: data.facilityName || data.gymName || data.name || 'منشأة رياضية جديدة',
     contactName: data.contactName || data.ownerName || data.name || 'عميل محتمل',
     phone: data.phone || data.contact || '',
@@ -1299,6 +1309,16 @@ export async function bookClass(data) {
   
   if (targetClass.bookedCount >= targetClass.capacity) {
     throw new Error('عذراً، اكتمل العدد الأقصى لمشتركي هذا الكلاس');
+  }
+
+  // One seat per member per class. Two taps on a slow connection used to book
+  // the same seat twice and count the member twice against the capacity.
+  const memberId = data.memberId || 'MEM-001';
+  const already = (state.classBookings || []).find(
+    (b) => b.classId === targetClass.id && b.memberId === memberId && b.status !== 'ملغي'
+  );
+  if (already) {
+    throw new Error('المقعد محجوز لك بالفعل في الكلاس ده');
   }
 
   const booking = {

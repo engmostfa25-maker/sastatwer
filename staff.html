@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<title>تطبيق الموظف — حضور ورواتب</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+  :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --brand:#0245ec; --ok:#059669; --bad:#e11d48; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif; background:#f8fafc; color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; background:var(--ink); color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; }
+  header .who { font-size:13px; font-weight:700; }
+  header .sub { font-size:11px; color:#94a3b8; margin-top:2px; }
+  .badge { font-size:11px; font-weight:800; padding:5px 10px; border-radius:999px; background:#1e293b; color:#cbd5e1; }
+  .badge.on { background:#065f46; color:#d1fae5; }
+  .badge.off { background:#7f1d1d; color:#fee2e2; }
+  main { padding:14px; display:grid; gap:14px; padding-bottom:90px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:18px; padding:14px; }
+  .card h2 { margin:0 0 4px; font-size:15px; }
+  .card p.hint { margin:0 0 12px; font-size:11px; color:var(--muted); line-height:1.6; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid #f1f5f9; }
+  .row:last-child { border-bottom:0; }
+  .name { font-size:13px; font-weight:800; }
+  .meta { font-size:11px; color:var(--muted); margin-top:2px; }
+  .btn { border:0; border-radius:12px; padding:9px 12px; font-size:12px; font-weight:800; cursor:pointer; }
+  .btn.in { background:var(--ok); color:#fff; }
+  .btn.out { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .btn.ghost { background:#f1f5f9; color:var(--ink); }
+  .btn:disabled { opacity:.5; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .kpi { background:#f8fafc; border:1px solid var(--line); border-radius:14px; padding:10px; }
+  .kpi span { display:block; font-size:10px; color:var(--muted); font-weight:700; }
+  .kpi b { font-size:15px; }
+  .pill { font-size:10px; font-weight:800; padding:3px 8px; border-radius:999px; background:#f1f5f9; color:#334155; }
+  .pill.ok { background:#d1fae5; color:#065f46; }
+  .pill.warn { background:#fef3c7; color:#92400e; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  footer .queue { font-size:11px; font-weight:800; color:var(--muted); }
+  .notice { position:fixed; top:70px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; font-size:12px; font-weight:700; padding:9px 14px; border-radius:12px; max-width:92vw; text-align:center; opacity:0; transition:opacity .2s; z-index:20; pointer-events:none; }
+  .notice.show { opacity:1; }
+  .notice.bad { background:var(--bad); }
+  .login { max-width:420px; margin:8vh auto; }
+  .login input { width:100%; padding:12px; border-radius:12px; border:1px solid var(--line); font-size:14px; margin-bottom:8px; font-family:inherit; }
+  .err { color:var(--bad); font-size:12px; font-weight:800; margin:6px 0; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="who" id="who">تطبيق الموظف</div>
+    <div class="sub" id="who-sub">حضور وانصراف ومسير رواتب</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <span class="badge" id="net-badge">…</span>
+    <button class="btn ghost" onclick="logout()" style="padding:6px 10px;font-size:11px">خروج</button>
+  </div>
+</header>
+
+<div class="notice" id="notice"></div>
+
+<main id="app" class="hidden">
+  <section class="card">
+    <h2>وردية الدرج</h2>
+    <p class="hint">مسح الحضور بيتسجل على الوردية المفتوحة وقتها. لو مفيش وردية مفتوحة، المسح بيتسجل من غير وردية ويبان في كشف الحضور.</p>
+    <div class="row" style="border:0;padding:0">
+      <div>
+        <div class="name" id="shift-name">جارٍ التحميل…</div>
+        <div class="meta" id="shift-meta"></div>
+      </div>
+      <span class="pill" id="shift-pill">—</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>حضور اليوم</h2>
+    <p class="hint">كل مسح بيتحفظ على الجهاز الأول، ولو مفيش نت بيطلع لوحده أول ما النت يرجع.</p>
+    <div id="attendance-list"></div>
+  </section>
+
+  <section class="card">
+    <h2>مسير الرواتب</h2>
+    <p class="hint" id="payroll-hint">الخصومات من الحضور الفعلي. أي خصم مش معروف سعره مكتوب «غير متاح» بدل رقم مخترع.</p>
+    <div id="payroll-list"></div>
+  </section>
+</main>
+
+<div class="login hidden" id="login-box">
+  <div class="card">
+    <h2>دخول الموظف</h2>
+    <p class="hint">نفس بيانات دخول السيستم.</p>
+    <input id="login-user" placeholder="اسم المستخدم أو رقم الهاتف" autocomplete="username">
+    <input id="login-pass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+    <p class="err hidden" id="login-err"></p>
+    <button class="btn in" style="width:100%" onclick="doLogin()">دخول</button>
+  </div>
+</div>
+
+<footer>
+  <span class="queue" id="queue-label">الطابور: 0</span>
+  <button class="btn out" onclick="syncNow()">مزامنة الآن</button>
+</footer>
+
+<script src="/outbox.js"></script>
+<script>
+const API = '';
+const CACHE_EMPLOYEES = 'sas.staff.employees';
+const CACHE_ATTENDANCE = 'sas.staff.attendance';
+const CACHE_PAYROLL = 'sas.staff.payroll';
+const CACHE_SHIFT = 'sas.staff.shift';
+
+function token() { try { return localStorage.getItem('tatweer_token') || ''; } catch (e) { return ''; } }
+function session() { try { return JSON.parse(localStorage.getItem('fp_session') || '{}'); } catch (e) { return {}; } }
+function cairoDay() {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+  catch (e) { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
+}
+function cairoTime(iso) {
+  if (!iso) return '—';
+  try { return new Date(iso).toLocaleTimeString('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }); }
+  catch (e) { return '—'; }
+}
+function read(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || 'null') || fallback; } catch (e) { return fallback; } }
+function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+
+function notice(message, bad) {
+  const el = document.getElementById('notice');
+  el.textContent = message;
+  el.className = 'notice show' + (bad ? ' bad' : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = 'notice'; }, 3200);
+}
+
+async function api(path, options) {
+  const opts = Object.assign({}, options || {});
+  opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  const t = token();
+  if (t) opts.headers['Authorization'] = 'Bearer ' + t;
+  const s = session();
+  if (s.facilityId) opts.headers['x-facility-id'] = s.facilityId;
+  const res = await fetch(API + path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    const err = new Error(data.message || ('HTTP ' + res.status));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function setNetBadge() {
+  const el = document.getElementById('net-badge');
+  const online = navigator.onLine;
+  el.textContent = online ? 'متصل' : 'بدون نت';
+  el.className = 'badge ' + (online ? 'on' : 'off');
+  const q = window.Outbox ? Outbox.pending() : 0;
+  document.getElementById('queue-label').textContent = 'الطابور: ' + q;
+}
+window.addEventListener('online', () => { setNetBadge(); syncNow(); });
+window.addEventListener('offline', setNetBadge);
+// the queue drains on its own timer too, so the counter follows the queue itself
+if (window.Outbox && Outbox.onChange) Outbox.onChange(() => setNetBadge());
+
+async function doLogin() {
+  const identifier = document.getElementById('login-user').value.trim();
+  const password = document.getElementById('login-pass').value;
+  const err = document.getElementById('login-err');
+  err.classList.add('hidden');
+  try {
+    const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) });
+    const t = data.token || (data.data && data.data.token);
+    if (!t) throw new Error('تعذر تسجيل الدخول');
+    localStorage.setItem('tatweer_token', t);
+    const user = data.user || data.data || {};
+    localStorage.setItem('fp_session', JSON.stringify({ name: user.name || identifier, facilityId: user.facilityId || data.facilityId || '', role: user.role || '' }));
+    boot();
+  } catch (e) {
+    err.textContent = e.message || 'تعذر تسجيل الدخول';
+    err.classList.remove('hidden');
+  }
+}
+
+function logout() {
+  localStorage.removeItem('tatweer_token');
+  localStorage.removeItem('fp_session');
+  location.reload();
+}
+
+async function loadShift() {
+  try {
+    const res = await api('/api/cash-shifts');
+    const open = (res.data || []).find((s) => s.status === 'مفتوحة') || null;
+    write(CACHE_SHIFT, open);
+    renderShift(open);
+  } catch (e) {
+    renderShift(read(CACHE_SHIFT, null), true);
+  }
+}
+
+function renderShift(shift, fromCache) {
+  const name = document.getElementById('shift-name');
+  const meta = document.getElementById('shift-meta');
+  const pill = document.getElementById('shift-pill');
+  if (shift) {
+    name.textContent = 'وردية مفتوحة: ' + shift.id;
+    meta.textContent = 'افتتاحي ' + Number(shift.openingBalance || 0).toLocaleString('en-US') + ' ج.م' + (shift.cashierName ? ' · ' + shift.cashierName : '');
+    pill.textContent = 'مفتوحة';
+    pill.className = 'pill ok';
+  } else {
+    name.textContent = 'مفيش وردية مفتوحة';
+    meta.textContent = fromCache ? 'بيانات محفوظة على الجهاز' : 'افتح وردية من السيستم عشان المسح يتسجل عليها';
+    pill.textContent = 'مقفولة';
+    pill.className = 'pill';
+  }
+}
+
+async function loadAttendance() {
+  const day = cairoDay();
+  try {
+    const [att, emps] = await Promise.all([api('/api/attendance?day=' + day), api('/api/employees')]);
+    write(CACHE_ATTENDANCE, att.data || []);
+    write(CACHE_EMPLOYEES, emps.data || emps.employees || []);
+    renderAttendance(att.data || [], emps.data || emps.employees || [], false);
+  } catch (e) {
+    renderAttendance(read(CACHE_ATTENDANCE, []), read(CACHE_EMPLOYEES, []), true);
+  }
+}
+
+function renderAttendance(rows, employees, fromCache) {
+  const box = document.getElementById('attendance-list');
+  if (!employees.length) {
+    box.innerHTML = '<p class="meta">مفيش موظفين محفوظين على الجهاز. افتح الصفحة مرة والنت شغال.</p>';
+    return;
+  }
+  box.innerHTML = employees.map((emp) => {
+    const code = emp.id || emp.code;
+    const row = rows.find((a) => a.employeeId === code) || {};
+    const late = (row.lateMinutes === null || row.lateMinutes === undefined) ? 'غير متاح' : row.lateMinutes + ' د';
+    return `
+      <div class="row">
+        <div>
+          <div class="name">${emp.name || ''}</div>
+          <div class="meta">حضور ${cairoTime(row.checkIn)} · انصراف ${cairoTime(row.checkOut)} · تأخير ${late}</div>
+          <div class="meta">وردية ${row.shiftCode || '—'}</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn in" onclick="punch('${code}','in')">حضور</button>
+          <button class="btn out" onclick="punch('${code}','out')">انصراف</button>
+        </div>
+      </div>`;
+  }).join('') + (fromCache ? '<p class="meta" style="margin-top:8px">معروض من نسخة الجهاز — آخر مزامنة مش متاحة دلوقتي.</p>' : '');
+}
+
+function punch(employeeCode, action) {
+  const s = session();
+  const payload = {
+    employeeId: employeeCode,
+    action: action,
+    facilityId: s.facilityId || '',
+    at: new Date().toISOString()
+  };
+  const label = (action === 'in' ? 'حضور ' : 'انصراف ') + employeeCode;
+  Outbox.push({ scope: 'attendance', path: '/api/attendance', label: label, payload: payload });
+  notice(label + ' — اتحفظ على الجهاز');
+  setNetBadge();
+  if (navigator.onLine) syncNow();
+  // reflect the punch locally right away, so the screen matches what was pressed
+  const rows = read(CACHE_ATTENDANCE, []);
+  const idx = rows.findIndex((r) => r.employeeId === employeeCode);
+  const stamp = new Date().toISOString();
+  if (idx >= 0) {
+    if (action === 'in' && !rows[idx].checkIn) rows[idx].checkIn = stamp;
+    if (action === 'out') rows[idx].checkOut = stamp;
+  } else {
+    rows.push({ employeeId: employeeCode, checkIn: action === 'in' ? stamp : null, checkOut: action === 'out' ? stamp : null, lateMinutes: null, shiftCode: null });
+  }
+  write(CACHE_ATTENDANCE, rows);
+  renderAttendance(rows, read(CACHE_EMPLOYEES, []), !navigator.onLine);
+}
+
+async function loadPayroll() {
+  try {
+    const runs = await api('/api/payroll/runs');
+    const list = runs.data || [];
+    if (!list.length) { write(CACHE_PAYROLL, null); renderPayroll(null, false); return; }
+    const full = await api('/api/payroll/runs/' + list[0].id);
+    write(CACHE_PAYROLL, full.run);
+    renderPayroll(full.run, false);
+  } catch (e) {
+    renderPayroll(read(CACHE_PAYROLL, null), true);
+  }
+}
+
+function renderPayroll(run, fromCache) {
+  const box = document.getElementById('payroll-list');
+  if (!run) { box.innerHTML = '<p class="meta">مفيش مسير رواتب لسه.</p>'; return; }
+  const label = { draft: 'مسودة', approved: 'معتمد', paid: 'مدفوع' };
+  box.innerHTML = `
+    <div class="row" style="border-bottom:0">
+      <div>
+        <div class="name">مسير ${run.month}</div>
+        <div class="meta">${label[run.status] || run.status} · ${run.code || ''}</div>
+      </div>
+      <div class="kpi" style="min-width:120px">
+        <span>صافي المسير</span>
+        <b>${Number(run.totalNet || 0).toLocaleString('en-US')} ج.م</b>
+      </div>
+    </div>
+    ${(run.lines || []).map((l) => `
+      <div class="row">
+        <div>
+          <div class="name">${l.employeeName}</div>
+          <div class="meta">أساسي ${l.baseSalary} · حضور ${l.daysPresent} · غياب ${l.absenceUnknown ? 'غير متاح' : l.absenceDays} · تأخير ${l.lateMinutes} د</div>
+          <div class="meta">خصم ${l.deduction}${l.absenceUnknown ? ' (سعر الغياب غير متاح)' : ''}</div>
+        </div>
+        <b style="font-size:13px">${Number(l.net).toLocaleString('en-US')} ج.م</b>
+      </div>`).join('')}
+    ${fromCache ? '<p class="meta" style="margin-top:8px">معروض من نسخة الجهاز.</p>' : ''}`;
+}
+
+async function syncNow() {
+  if (!navigator.onLine) { setNetBadge(); return; }
+  try {
+    await Outbox.flush();
+  } catch (e) {}
+  setNetBadge();
+  await loadAttendance();
+  await loadShift();
+  await loadPayroll();
+}
+
+function boot() {
+  if (!token()) {
+    document.getElementById('login-box').classList.remove('hidden');
+    document.getElementById('app').classList.add('hidden');
+    return;
+  }
+  document.getElementById('login-box').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  const s = session();
+  document.getElementById('who').textContent = s.name || 'تطبيق الموظف';
+  document.getElementById('who-sub').textContent = 'حضور وانصراف ومسير رواتب';
+  setNetBadge();
+  // show what the device already has, then refresh if the network answers
+  renderAttendance(read(CACHE_ATTENDANCE, []), read(CACHE_EMPLOYEES, []), !navigator.onLine);
+  renderPayroll(read(CACHE_PAYROLL, null), true);
+  renderShift(read(CACHE_SHIFT, null), true);
+  syncNow();
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+boot();
+</script>
+</body>
+</html>

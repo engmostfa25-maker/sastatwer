@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Tatweer SAS - شاشة المدرب</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    html, body { font-family: 'Cairo', sans-serif; background: #f5f6fa; }
+    body { -webkit-tap-highlight-color: transparent; }
+    .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .tab-item.active { color: #0245ec; }
+    .chip { border-radius: 999px; white-space: nowrap; }
+    .chip.active { background: #0245ec; color: #fff; border-color: #0245ec; }
+    .hairline > * + * { border-top: 1px solid #eef0f5; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+  </style>
+</head>
+
+<body class="text-slate-800">
+
+  <script>
+    (function () {
+      try {
+        const s = JSON.parse(localStorage.getItem('fp_session') || '{}');
+        const t = (s && s.token) || localStorage.getItem('tatweer_token') || '';
+        if (!t) { window.location.replace('/login.html'); return; }
+        if (s.role === 'member') { window.location.replace('/member-gym.html'); return; }
+        if (s.role && s.role !== 'coach') { window.location.replace('/gym.html'); return; }
+      } catch (e) { }
+    })();
+  </script>
+
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+    <div class="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#0245ec] to-[#7952ff] text-white">
+          <i data-lucide="whistle" class="h-4.5 w-4.5" style="width:18px;height:18px"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="truncate text-[13px] font-black text-slate-900" id="hdr-name">—</span>
+            <span class="rounded-md border border-slate-300 bg-[#c9f900] px-1.5 py-0.5 text-[9px] font-black text-slate-950">مدرب</span>
+          </div>
+          <div class="flex items-center gap-1 text-[10px] font-bold text-slate-500">
+            <i data-lucide="map-pin" class="h-3 w-3 text-slate-400"></i>
+            <span class="truncate" id="hdr-facility">—</span>
+          </div>
+        </div>
+      </div>
+      <button onclick="logout()" class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-600 active:bg-slate-50">
+        <i data-lucide="log-out" class="h-3.5 w-3.5"></i>
+        <span>خروج</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="safe-bottom mx-auto max-w-3xl px-4 pt-4">
+
+    <!-- his day in four numbers, each one from his own rows -->
+    <section class="grid grid-cols-2 gap-2.5">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-slate-500">عملائي</span>
+          <i data-lucide="users" class="h-3.5 w-3.5 text-[#0245ec]"></i>
+        </div>
+        <div class="num mt-1 text-[26px] font-black leading-none text-slate-900" id="kpi-clients">—</div>
+        <div class="mt-1 text-[10px] font-bold text-slate-400" id="kpi-clients-sub">—</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-slate-500">حصصي</span>
+          <i data-lucide="calendar-days" class="h-3.5 w-3.5 text-emerald-600"></i>
+        </div>
+        <div class="num mt-1 text-[26px] font-black leading-none text-slate-900" id="kpi-classes">—</div>
+        <div class="mt-1 text-[10px] font-bold text-slate-400">من جدول الحصص المسندة ليك</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-slate-500">حضور النهاردة</span>
+          <i data-lucide="scan-line" class="h-3.5 w-3.5 text-amber-600"></i>
+        </div>
+        <div class="num mt-1 text-[26px] font-black leading-none text-slate-900" id="kpi-today">—</div>
+        <div class="mt-1 text-[10px] font-bold text-slate-400">من سجل بوابات الصالة</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-slate-500">ملاحظاتي</span>
+          <i data-lucide="notebook-pen" class="h-3.5 w-3.5 text-purple-600"></i>
+        </div>
+        <div class="num mt-1 text-[26px] font-black leading-none text-slate-900" id="kpi-notes">—</div>
+        <div class="mt-1 text-[10px] font-bold text-slate-400">خطط وملاحظات كتبتها بنفسك</div>
+      </div>
+    </section>
+
+    <!-- ============ 1. عملائي ============ -->
+    <section id="panel-clients" class="mt-5">
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="text-[15px] font-black text-slate-900">عملائي</h1>
+        <span class="text-[10px] font-bold text-slate-400" id="clients-basis">—</span>
+      </div>
+
+      <div id="clients-index">
+      <div class="mt-2.5 flex items-center gap-2">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"></i>
+          <input id="client-search" oninput="renderClients()" placeholder="ابحث باسم اللاعب"
+            class="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-[12px] font-bold text-slate-800 placeholder-slate-400 focus:border-[#0245ec] focus:outline-none">
+        </div>
+      </div>
+
+      <div class="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1">
+        <button onclick="setClientFilter('all')" id="cf-all" class="chip active border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">الكل <span class="opacity-70" id="cfc-all">0</span></button>
+        <button onclick="setClientFilter('active')" id="cf-active" class="chip border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">نشط <span class="opacity-70" id="cfc-active">0</span></button>
+        <button onclick="setClientFilter('expired')" id="cf-expired" class="chip border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">منتهي <span class="opacity-70" id="cfc-expired">0</span></button>
+        <button onclick="setClientFilter('frozen')" id="cf-frozen" class="chip border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">مجمد <span class="opacity-70" id="cfc-frozen">0</span></button>
+      </div>
+
+      <div id="clients-list" class="mt-2 overflow-hidden rounded-2xl border border-slate-200/80 bg-white hairline"></div>
+      </div>
+      <div id="client-detail" class="mt-3 hidden"></div>
+    </section>
+
+    <!-- ============ 2. جدولي ============ -->
+    <section id="panel-schedule" class="mt-5 hidden">
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="text-[15px] font-black text-slate-900">جدولي</h1>
+        <span class="text-[10px] font-bold text-slate-400">الحصص المسندة لك من إدارة الصالة</span>
+      </div>
+      <div class="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1">
+        <button onclick="setScheduleFilter('all')" id="sf-all" class="chip active border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">الكل</button>
+        <button onclick="setScheduleFilter('open')" id="sf-open" class="chip border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">فيها أماكن</button>
+        <button onclick="setScheduleFilter('full')" id="sf-full" class="chip border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">مكتملة</button>
+      </div>
+      <div id="schedule-list" class="mt-2 overflow-hidden rounded-2xl border border-slate-200/80 bg-white hairline"></div>
+    </section>
+
+    <!-- ============ 3. الحضور والجلسات ============ -->
+    <section id="panel-attendance" class="mt-5 hidden">
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="text-[15px] font-black text-slate-900">الحضور والجلسات</h1>
+        <span class="text-[10px] font-bold text-slate-400" id="att-date">—</span>
+      </div>
+      <div class="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1">
+        <button onclick="setAttFilter('all')" id="af-all" class="chip active border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">كل اللي حضروا</button>
+        <button onclick="setAttFilter('mine')" id="af-mine" class="chip border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">باقة تدريب خاص</button>
+      </div>
+
+      <div id="att-checkins-wrap">
+        <p class="mt-2.5 text-[10px] font-bold text-slate-400">من سجل بوابات الصالة، مش تسجيل يدوي.</p>
+        <div id="today-list" class="mt-1.5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white hairline"></div>
+      </div>
+
+      <div id="att-sessions-wrap" class="hidden">
+        <p class="mt-2.5 text-[10px] font-bold text-slate-400">تسجيل الجلسة بيخصم واحدة من باقة اللاعب، و«تراجع» بيرجّعها.</p>
+        <div id="sessions-list" class="mt-1.5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white hairline"></div>
+      </div>
+    </section>
+
+    <!-- ============ 4. الخطط والملاحظات ============ -->
+    <section id="panel-notes" class="mt-5 hidden">
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="text-[15px] font-black text-slate-900">الخطط والملاحظات</h1>
+        <span class="text-[10px] font-bold text-slate-400">اللي كتبتها بنفسك</span>
+      </div>
+
+      <div class="mt-2.5 rounded-2xl border border-slate-200/80 bg-white p-3">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="note-member" class="col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[12px] font-bold text-slate-800"></select>
+          <select id="note-kind" class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[12px] font-bold text-slate-800">
+            <option value="plan">خطة تمرين</option>
+            <option value="note">ملاحظة</option>
+            <option value="progress">تقدم</option>
+          </select>
+          <button onclick="saveNote()" class="flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2.5 text-[12px] font-black text-white">
+            <i data-lucide="save" class="h-3.5 w-3.5"></i><span>حفظ</span>
+          </button>
+        </div>
+        <textarea id="note-body" rows="2" placeholder="اكتب الخطة أو الملاحظة هنا"
+          class="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[12px] font-bold text-slate-800 placeholder-slate-400 focus:border-[#0245ec] focus:outline-none"></textarea>
+        <p id="note-msg" class="mt-1.5 text-[11px] font-bold"></p>
+      </div>
+
+      <div class="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
+        <button onclick="setNoteFilter('all')" id="nf-all" class="chip active border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">الكل</button>
+        <button onclick="setNoteFilter('plan')" id="nf-plan" class="chip border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">خطط</button>
+        <button onclick="setNoteFilter('note')" id="nf-note" class="chip border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">ملاحظات</button>
+        <button onclick="setNoteFilter('progress')" id="nf-progress" class="chip border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600">تقدم</button>
+      </div>
+      <div id="notes-list" class="mt-2 space-y-2"></div>
+    </section>
+
+  </main>
+
+  <!-- native bottom bar -->
+  <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md">
+    <div class="mx-auto flex max-w-3xl items-stretch justify-around px-2">
+      <button onclick="showTab('clients')" id="tab-clients" class="tab-item flex flex-1 flex-col items-center gap-0.5 py-2.5 text-slate-400">
+        <i data-lucide="users" class="h-5 w-5"></i>
+        <span class="text-[10px] font-black">عملائي</span>
+      </button>
+      <button onclick="showTab('schedule')" id="tab-schedule" class="tab-item flex flex-1 flex-col items-center gap-0.5 py-2.5 text-slate-400">
+        <i data-lucide="calendar-days" class="h-5 w-5"></i>
+        <span class="text-[10px] font-black">جدولي</span>
+      </button>
+      <button onclick="showTab('attendance')" id="tab-attendance" class="tab-item flex flex-1 flex-col items-center gap-0.5 py-2.5 text-slate-400">
+        <i data-lucide="scan-line" class="h-5 w-5"></i>
+        <span class="text-[10px] font-black">الحضور</span>
+      </button>
+      <button onclick="showTab('notes')" id="tab-notes" class="tab-item flex flex-1 flex-col items-center gap-0.5 py-2.5 text-slate-400">
+        <i data-lucide="notebook-pen" class="h-5 w-5"></i>
+        <span class="text-[10px] font-black">الخطط</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const session = (() => { try { return JSON.parse(localStorage.getItem('fp_session') || '{}'); } catch (e) { return {}; } })();
+    const TOKEN = session.token || localStorage.getItem('tatweer_token') || '';
+    const el = (id) => document.getElementById(id);
+    const esc = (v) => String(v === null || v === undefined ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const money = (n) => Number(n || 0).toLocaleString('en-US') + ' ج.م';
+    const val = (n) => (n === null || n === undefined || n === '') ? 'غير متاح' : n;
+
+    let coach = null, clients = [], today = { checkins: [] }, notes = [], schedule = [];
+    let clientFilter = 'all', scheduleFilter = 'all', attFilter = 'all', noteFilter = 'all';
+    let currentTab = 'clients';
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN, ...(options.headers || {}) }
+      });
+      if (res.status === 401) { localStorage.removeItem('fp_session'); window.location.replace('/login.html'); return null; }
+      return await res.json().catch(() => null);
+    }
+
+    function logout() {
+      localStorage.removeItem('fp_session');
+      localStorage.removeItem('tatweer_token');
+      window.location.replace('/login.html');
+    }
+
+    function icons() { if (window.lucide) lucide.createIcons(); }
+
+    function showTab(name) {
+      currentTab = name;
+      ['clients', 'schedule', 'attendance', 'notes'].forEach((t) => {
+        el('panel-' + t).classList.toggle('hidden', t !== name);
+        el('tab-' + t).classList.toggle('active', t === name);
+      });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (name === 'schedule') loadSchedule();
+      if (name === 'attendance') loadToday();
+      if (name === 'notes') loadNotes();
+      icons();
+    }
+
+    function statusPill(status) {
+      const map = {
+        active: ['نشط', 'bg-emerald-50 text-emerald-700 border border-emerald-200'],
+        expired: ['منتهي', 'bg-rose-50 text-rose-700 border border-rose-200'],
+        frozen: ['مجمد', 'bg-amber-50 text-amber-700 border border-amber-200']
+      };
+      const v = map[status] || [status || 'غير محدد', 'bg-slate-100 text-slate-600 border border-slate-200'];
+      return `<span class="rounded-full px-2 py-0.5 text-[10px] font-black ${v[1]}">${esc(v[0])}</span>`;
+    }
+
+    // ---------- clients ----------
+    function setClientFilter(f) {
+      clientFilter = f;
+      ['all', 'active', 'expired', 'frozen'].forEach((k) => el('cf-' + k).classList.toggle('active', k === f));
+      renderClients();
+    }
+
+    function renderClients() {
+      const q = (el('client-search').value || '').trim();
+      const counts = { all: clients.length, active: 0, expired: 0, frozen: 0 };
+      clients.forEach((c) => { if (counts[c.status] !== undefined) counts[c.status] += 1; });
+      ['all', 'active', 'expired', 'frozen'].forEach((k) => { el('cfc-' + k).textContent = counts[k]; });
+
+      el('clients-basis').textContent = clients.length ? counts.active + ' نشط من ' + clients.length : 'غير متاح';
+
+      if (!clients.length) {
+        el('clients-list').innerHTML = `<div class="px-4 py-10 text-center">
+          <i data-lucide="user-x" class="mx-auto mb-2 h-7 w-7 text-slate-300"></i>
+          <p class="text-[12px] font-black text-slate-600">مفيش عملاء مسندين لك لحد الآن</p>
+          <p class="mt-1 text-[11px] font-bold text-slate-400">إدارة الصالة هي اللي بتسند اللاعب للمدرب من شاشة الأعضاء.</p></div>`;
+        icons(); return;
+      }
+
+      const list = clients.filter((c) => (clientFilter === 'all' || c.status === clientFilter)
+        && (!q || String(c.name || '').includes(q)));
+
+      if (!list.length) {
+        el('clients-list').innerHTML = `<p class="px-4 py-8 text-center text-[11px] font-bold text-slate-400">مفيش لاعب مطابق للفلتر ده.</p>`;
+        return;
+      }
+
+      el('clients-list').innerHTML = list.map((c) => `
+        <button onclick="openClient('${esc(c.code)}')" class="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-right active:bg-slate-50">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="truncate text-[12.5px] font-black text-slate-900">${esc(c.name)}</span>
+              ${statusPill(c.status)}
+            </div>
+            <div class="mt-0.5 text-[10.5px] font-bold text-slate-500">
+              ${esc(c.plan || 'بدون باقة')}${Number(c.daysLeft) > 0 ? ' · باقي ' + c.daysLeft + ' يوم' : ''}${c.package ? ' · باقي ' + c.package.remaining + ' جلسة' : ''}
+            </div>
+          </div>
+          <i data-lucide="chevron-left" class="h-4 w-4 shrink-0 text-slate-300"></i>
+        </button>`).join('');
+      icons();
+    }
+
+    async function openClient(code) {
+      const res = await api('/api/coach/clients/' + encodeURIComponent(code));
+      const box = el('client-detail');
+      el('clients-index').classList.add('hidden');
+      box.classList.remove('hidden');
+      if (!res || !res.success) {
+        box.innerHTML = `<div class="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-[11px] font-bold text-rose-700">${esc((res && res.message) || 'تعذر تحميل بيانات اللاعب')}</div>`;
+        return;
+      }
+      const c = res.client;
+      const row = (a, b, c2) => `<div class="flex items-center justify-between gap-2 px-3.5 py-2 text-[11px]">
+          <span class="font-bold text-slate-500">${a}</span>
+          <span class="font-black text-slate-800">${b}</span>
+          <span class="max-w-[42%] truncate text-slate-400">${c2 || ''}</span></div>`;
+      const weights = c.weights.length ? c.weights.map((w) => row(esc(w.on || ''), w.weight + ' كجم' + (w.height ? ' · ' + w.height + ' سم' : ''), esc(w.note || ''))).join('')
+        : '<p class="px-3.5 py-3 text-[11px] font-bold text-slate-400">مفيش أوزان مسجلة.</p>';
+      const inbody = c.inbody.length ? c.inbody.map((i) => row(esc(i.on || ''), i.weight + ' كجم', 'دهون ' + (i.fat === null ? 'غير متاح' : i.fat + '%') + ' · عضل ' + (i.muscle === null ? 'غير متاح' : i.muscle + ' كجم'))).join('')
+        : '<p class="px-3.5 py-3 text-[11px] font-bold text-slate-400">مفيش قياسات InBody.</p>';
+      const cn = c.notes.length ? c.notes.map((n) => `<div class="px-3.5 py-2.5">
+            <div class="flex items-center justify-between">
+              <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-black text-slate-600">${n.kind === 'plan' ? 'خطة' : n.kind === 'progress' ? 'تقدم' : 'ملاحظة'}</span>
+              <span class="text-[10px] font-bold text-slate-400">${esc(String(n.at || '').slice(0, 10))}</span>
+            </div>
+            <p class="mt-1 whitespace-pre-line text-[11.5px] font-bold text-slate-700">${esc(n.body)}</p></div>`).join('')
+        : '<p class="px-3.5 py-3 text-[11px] font-bold text-slate-400">مفيش ملاحظات لسه.</p>';
+
+      box.innerHTML = `
+        <div class="rounded-2xl border border-slate-200/80 bg-white">
+          <button onclick="backToClients()" class="flex w-full items-center gap-1.5 border-b border-slate-100 px-3.5 py-2.5 text-[11px] font-black text-[#0245ec] active:bg-slate-50">
+            <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i><span>رجوع لعملائي</span>
+          </button>
+          <div class="flex items-start justify-between gap-3 border-b border-slate-100 p-3.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-[13px] font-black text-slate-900">${esc(c.name)}</h2>
+                ${statusPill(c.status)}
+              </div>
+              <p class="mt-1 text-[10.5px] font-bold text-slate-500">${esc(c.plan || 'بدون باقة')} · ${money(c.price)} · باقي ${val(c.daysLeft)} يوم · ينتهي ${esc(c.endDate || 'غير متاح')}</p>
+            </div>
+            <button onclick="backToClients()" class="rounded-lg p-1.5 text-slate-400 active:bg-slate-100">
+              <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+          </div>
+          <div class="hairline">
+            <div class="px-3.5 pt-2.5 text-[11px] font-black text-slate-700">تقدم الوزن</div>${weights}
+            <div class="px-3.5 pt-2.5 text-[11px] font-black text-slate-700">قياسات InBody</div>${inbody}
+            <div class="px-3.5 pt-2.5 text-[11px] font-black text-slate-700">ملاحظاتي على اللاعب</div>${cn}
+          </div>
+          <div class="grid grid-cols-2 gap-2 border-t border-slate-100 p-3">
+            <select id="detail-note-kind" class="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold">
+              <option value="plan">خطة تمرين</option>
+              <option value="note">ملاحظة</option>
+              <option value="progress">تقدم</option>
+            </select>
+            <button onclick="saveDetailNote('${esc(c.code)}')" class="rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-black text-white">حفظ ملاحظة</button>
+            <input id="detail-note-body" placeholder="اكتب هنا" class="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-[11px] font-bold">
+          </div>
+          <p id="detail-note-msg" class="px-3.5 pb-3 text-[11px] font-bold"></p>
+        </div>`;
+      icons();
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function backToClients() {
+      el('client-detail').classList.add('hidden');
+      el('client-detail').innerHTML = '';
+      el('clients-index').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    async function saveDetailNote(code) {
+      const body = el('detail-note-body').value;
+      const kind = el('detail-note-kind').value;
+      const msg = el('detail-note-msg');
+      const res = await api('/api/coach/notes', { method: 'POST', body: JSON.stringify({ memberCode: code, kind, body }) });
+      if (res && res.success) {
+        msg.className = 'px-3.5 pb-3 text-[11px] font-bold text-emerald-700';
+        msg.textContent = 'اتحفظت';
+        await openClient(code); await loadMe();
+      } else {
+        msg.className = 'px-3.5 pb-3 text-[11px] font-bold text-rose-600';
+        msg.textContent = (res && res.message) || 'تعذر الحفظ';
+      }
+    }
+
+    // ---------- schedule ----------
+    function setScheduleFilter(f) {
+      scheduleFilter = f;
+      ['all', 'open', 'full'].forEach((k) => el('sf-' + k).classList.toggle('active', k === f));
+      renderSchedule();
+    }
+
+    function renderSchedule() {
+      if (!schedule.length) {
+        el('schedule-list').innerHTML = `<div class="px-4 py-10 text-center">
+          <i data-lucide="calendar-x" class="mx-auto mb-2 h-7 w-7 text-slate-300"></i>
+          <p class="text-[12px] font-black text-slate-600">مفيش حصص مسندة لك</p>
+          <p class="mt-1 text-[11px] font-bold text-slate-400">إدارة الصالة هي اللي بتسند الحصة للمدرب من شاشة الحصص.</p></div>`;
+        icons(); return;
+      }
+      const list = schedule.filter((c) => scheduleFilter === 'all'
+        || (scheduleFilter === 'open' && Number(c.booked) < Number(c.capacity))
+        || (scheduleFilter === 'full' && Number(c.booked) >= Number(c.capacity)));
+      if (!list.length) {
+        el('schedule-list').innerHTML = `<p class="px-4 py-8 text-center text-[11px] font-bold text-slate-400">مفيش حصة مطابقة للفلتر ده.</p>`;
+        return;
+      }
+      el('schedule-list').innerHTML = list.map((c) => `
+        <div class="flex items-center justify-between gap-3 px-3.5 py-3">
+          <div class="min-w-0">
+            <div class="text-[12.5px] font-black text-slate-900">${esc(c.title)}</div>
+            <div class="mt-0.5 text-[10.5px] font-bold text-slate-500">${esc(c.days || 'بدون أيام محددة')} · ${esc(c.time || 'بدون وقت')} · ${esc(c.location || 'بدون مكان')}</div>
+          </div>
+          <div class="text-left">
+            <div class="num text-[13px] font-black text-slate-900">${c.booked} / ${c.capacity}</div>
+            <div class="text-[9.5px] font-bold text-slate-400">محجوز من السعة</div>
+          </div>
+        </div>`).join('');
+      icons();
+    }
+
+    async function loadSchedule() {
+      const res = await api('/api/coach/schedule');
+      schedule = (res && res.data) || [];
+      renderSchedule();
+    }
+
+    // ---------- attendance ----------
+    function setAttFilter(f) {
+      attFilter = f;
+      ['all', 'mine'].forEach((k) => el('af-' + k).classList.toggle('active', k === f));
+      el('att-checkins-wrap').classList.toggle('hidden', f !== 'all');
+      el('att-sessions-wrap').classList.toggle('hidden', f !== 'mine');
+      icons();
+    }
+
+    async function loadToday() {
+      const res = await api('/api/coach/today');
+      if (res && res.success) today = res;
+      const rows = today.checkins || [];
+      el('att-date').textContent = new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+      el('today-list').innerHTML = rows.length ? rows.map((c) => `
+        <div class="flex items-center justify-between gap-3 px-3.5 py-3">
+          <div class="min-w-0">
+            <div class="text-[12.5px] font-black text-slate-900">${esc(c.name)}</div>
+            <div class="mt-0.5 text-[10.5px] font-bold text-slate-500">${esc(c.gate || '')} · ${esc(String(c.at || '').slice(11, 16))}</div>
+          </div>
+          <span class="rounded-full px-2 py-0.5 text-[10px] font-black ${c.status === 'ok' || c.status === 'allowed' ? 'border border-emerald-200 bg-emerald-50 text-emerald-700' : 'border border-slate-200 bg-slate-100 text-slate-600'}">${esc(c.status === 'allowed' || c.status === 'ok' ? 'مسموح' : c.status === 'denied' ? 'مرفوض' : (c.status || 'مسجل'))}</span>
+        </div>`).join('')
+        : `<p class="px-4 py-8 text-center text-[11px] font-bold text-slate-400">مفيش حضور لعملائك النهاردة لحد الآن.</p>`;
+      renderSessions();
+      icons();
+    }
+
+    function renderSessions() {
+      const withPackage = clients.filter((c) => c.package);
+      el('sessions-list').innerHTML = withPackage.length ? withPackage.map((c) => `
+        <div class="flex items-center justify-between gap-3 px-3.5 py-3">
+          <div class="min-w-0">
+            <div class="truncate text-[12.5px] font-black text-slate-900">${esc(c.name)}</div>
+            <div class="mt-0.5 text-[10.5px] font-bold text-slate-500">${c.package.used} مستخدمة من ${c.package.total} · باقي ${c.package.remaining}</div>
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button onclick="useSession('${esc(c.code)}', 1)" class="rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-black text-white">تسجيل جلسة</button>
+            <button onclick="useSession('${esc(c.code)}', -1)" class="rounded-xl border border-slate-200 px-3 py-2 text-[11px] font-black text-slate-600">تراجع</button>
+          </div>
+        </div>`).join('')
+        : `<p class="px-4 py-8 text-center text-[11px] font-bold text-slate-400">مفيش باقات تدريب خاص لعملائك، فمفيش جلسات تتخصم.</p>`;
+    }
+
+    async function useSession(code, delta) {
+      const res = await api('/api/coach/sessions', { method: 'POST', body: JSON.stringify({ memberCode: code, delta }) });
+      if (res && res.success) {
+        const c = clients.find((x) => x.code === res.memberCode);
+        if (c && c.package) { c.package.used = res.used; c.package.remaining = res.remaining; }
+        renderSessions();
+      } else {
+        alert((res && res.message) || 'تعذر تسجيل الجلسة');
+      }
+    }
+
+    // ---------- notes ----------
+    function setNoteFilter(f) {
+      noteFilter = f;
+      ['all', 'plan', 'note', 'progress'].forEach((k) => el('nf-' + k).classList.toggle('active', k === f));
+      renderNotes();
+    }
+
+    function renderNotes() {
+      const list = notes.filter((n) => noteFilter === 'all' || n.kind === noteFilter);
+      el('notes-list').innerHTML = list.length ? list.map((n) => `
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] font-black text-slate-800">${esc(n.memberName)}</span>
+            <span class="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-600">${n.kind === 'plan' ? 'خطة' : n.kind === 'progress' ? 'تقدم' : 'ملاحظة'}</span>
+          </div>
+          <p class="mt-1 whitespace-pre-line text-[11.5px] font-bold text-slate-700">${esc(n.body)}</p>
+          <p class="mt-1 text-[10px] font-bold text-slate-400">${esc(String(n.at || '').slice(0, 10))}</p>
+        </div>`).join('')
+        : `<p class="rounded-2xl border border-slate-200/80 bg-white px-4 py-8 text-center text-[11px] font-bold text-slate-400">مفيش ملاحظات في الفلتر ده.</p>`;
+    }
+
+    async function loadNotes() {
+      const res = await api('/api/coach/notes');
+      notes = (res && res.data) || [];
+      el('note-member').innerHTML = clients.map((c) => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join('')
+        || '<option value="">مفيش عملاء</option>';
+      renderNotes();
+      icons();
+    }
+
+    async function saveNote() {
+      const memberCode = el('note-member').value;
+      const kind = el('note-kind').value;
+      const body = el('note-body').value;
+      const msg = el('note-msg');
+      if (!memberCode) { msg.className = 'mt-1.5 text-[11px] font-bold text-rose-600'; msg.textContent = 'مفيش عميل تختاره'; return; }
+      const res = await api('/api/coach/notes', { method: 'POST', body: JSON.stringify({ memberCode, kind, body }) });
+      if (res && res.success) {
+        el('note-body').value = '';
+        msg.className = 'mt-1.5 text-[11px] font-bold text-emerald-700';
+        msg.textContent = 'اتحفظت';
+        await loadNotes(); await loadMe();
+      } else {
+        msg.className = 'mt-1.5 text-[11px] font-bold text-rose-600';
+        msg.textContent = (res && res.message) || 'تعذر الحفظ';
+      }
+    }
+
+    // ---------- boot ----------
+    async function loadMe() {
+      const me = await api('/api/coach/me');
+      if (!me || !me.success) return;
+      coach = me.coach;
+      el('hdr-name').textContent = coach.name || 'غير متاح';
+      el('hdr-facility').textContent = coach.facilityName || 'غير متاح';
+      el('kpi-clients').textContent = val(coach.clients);
+      el('kpi-clients-sub').textContent = coach.clients === null || coach.clients === undefined
+        ? 'غير متاح' : coach.activeClients + ' نشط من ' + coach.clients;
+      el('kpi-classes').textContent = val(coach.classes);
+      el('kpi-notes').textContent = val(coach.notes);
+
+      const cls = await api('/api/coach/clients');
+      clients = (cls && cls.data) || [];
+      renderClients();
+
+      const t = await api('/api/coach/today');
+      today = (t && t.success) ? t : { checkins: [] };
+      el('kpi-today').textContent = today.checkins ? today.checkins.length : 'غير متاح';
+
+      icons();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      showTab('clients');
+      loadMe();
+    });
+  </script>
+</body>
+
+</html>

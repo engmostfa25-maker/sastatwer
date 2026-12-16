@@ -16,6 +16,12 @@ import { legacyVerifyFacilityAdmin } from './legacy-auth.js';
 
 const SELECT_FACILITY = `
   select f.*,
+         -- The owner's console counts members from the members table. The
+         -- facilities row keeps a cached counter that nothing updates, which is
+         -- why the platform total read zero while the gyms had members.
+         (select count(*) from members m
+           where m.facility_id = f.id and m.status = 'active') as live_active_members,
+         (select count(*) from members m where m.facility_id = f.id) as live_total_members,
          s.code     as admin_code,
          s.username as admin_user,
          s.password_hash as admin_hash,
@@ -29,6 +35,32 @@ const SELECT_FACILITY = `
     limit 1
   ) s on true
 `;
+
+// ---------------------------------------------------------------------------
+// What kind of business the account is
+// ---------------------------------------------------------------------------
+// A gym and an academy are two different products, not two permissions. The
+// type is chosen at signup (the lead's business type) and decides which screens
+// the account has; the academy routes refuse a gym outright.
+export const FACILITY_TYPES = ['gym', 'academy', 'coach'];
+
+// The signup form speaks its own words ('pt', 'martial_arts'); the column keeps
+// one closed set of values so every screen can compare against it.
+export function normalizeFacilityType(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  if (['academy', 'martial_arts', 'martial-arts', 'martialarts', 'sports_academy'].includes(raw)) return 'academy';
+  if (['coach', 'pt', 'trainer', 'personal_trainer', 'personal-trainer'].includes(raw)) return 'coach';
+  return 'gym';
+}
+
+// The type of one facility, by code. Null means no such facility.
+export async function facilityTypeOf(code) {
+  const clean = String(code || '').trim();
+  if (!clean) return null;
+  const rows = await sql('select type from facilities where code = $1', [clean]);
+  if (!rows.length) return null;
+  return normalizeFacilityType(rows[0].type);
+}
 
 // Days left on the trial window. 0 means no trial or an expired one.
 function trialDaysLeft(endsAt) {
@@ -53,8 +85,10 @@ export function facilityToContract(row) {
     adminRole: row.admin_role || 'facility_admin',
     adminPass: row.admin_hash || undefined,
     plan: row.plan || '',
+    type: normalizeFacilityType(row.type),
     status: row.status,
-    activeMembersCount: Number(row.active_members_count || 0),
+    activeMembersCount: Number(row.live_active_members ?? row.active_members_count ?? 0),
+    totalMembersCount: Number(row.live_total_members ?? 0),
     monthlyFee: Number(row.monthly_fee || 0),
     lat: row.lat === null ? null : Number(row.lat),
     lng: row.lng === null ? null : Number(row.lng),
@@ -69,6 +103,25 @@ export function facilityToContract(row) {
     trialDaysLeft: left,
     isTrial: left > 0
   };
+}
+
+function coordOrNull(value, limit) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && Math.abs(n) <= limit ? n : null;
+}
+
+// Moves a gym's pin. The owner can correct any branch at any time.
+export async function setFacilityLocation(code, lat, lng) {
+  const cleanLat = coordOrNull(lat, 90);
+  const cleanLng = coordOrNull(lng, 180);
+  if (cleanLat === null || cleanLng === null) throw new Error('إحداثيات غير صحيحة');
+  const rows = await sql(
+    'update facilities set lat = $2, lng = $3, updated_at = now() where code = $1 returning code, name, lat, lng',
+    [String(code || '').trim(), cleanLat, cleanLng]
+  );
+  if (!rows.length) throw new Error('الصالة غير موجودة');
+  return { code: rows[0].code, name: rows[0].name, lat: Number(rows[0].lat), lng: Number(rows[0].lng) };
 }
 
 export async function getFacilities() {
@@ -92,8 +145,13 @@ function nextFacilityCode(rows) {
 }
 
 export async function addFacility(fac = {}) {
-  const existing = await sql('select code from facilities');
-  const code = fac.id || nextFacilityCode(existing);
+  // A sequence hands out facility codes atomically, so fifty activations at the
+  // same moment cannot all pick the same next number.
+  let code = fac.id;
+  if (!code) {
+    const seq = await sql("select 'FAC-' || lpad(nextval('facility_code_seq')::text, 2, '0') as code");
+    code = seq[0].code;
+  }
   const adminUser = String(fac.adminUser || fac.username || fac.phone || `gym_${Date.now().toString().slice(-4)}`)
     .toLowerCase().trim();
   const adminPass = String(fac.adminPass || fac.password || '123456').trim();
@@ -102,14 +160,20 @@ export async function addFacility(fac = {}) {
   const trialDays = Number(fac.trialDays);
   const trialEndsAt = trialDays > 0 ? new Date(Date.now() + trialDays * 86400000) : null;
 
-  const inserted = await sql(
-    `insert into facilities (code, name, city, address, phone, manager_name, logo_url, plan, status,
-                             monthly_fee, lat, lng, amenities, offers, working_hours, rating, reviews_count,
-                             trial_ends_at)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,'active',$9,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16,$17)
-     returning id, code`,
+  // Two activations at the same moment can pick the same next code. Retry with
+  // the next one instead of failing the whole conversion.
+  let inserted = null;
+  let usedCode = code;
+  for (let attempt = 0; attempt < 8 && !inserted; attempt++) {
+    try {
+      inserted = await sql(
+        `insert into facilities (code, name, city, address, phone, manager_name, logo_url, plan, status,
+                                 monthly_fee, lat, lng, amenities, offers, working_hours, rating, reviews_count,
+                                 trial_ends_at, type)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,'active',$9,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16,$17,$18)
+         returning id, code`,
     [
-      code,
+      usedCode,
       fac.name || 'صالة رياضية جديدة',
       fac.city || 'القاهرة',
       fac.address || fac.city || 'القاهرة',
@@ -118,26 +182,39 @@ export async function addFacility(fac = {}) {
       fac.logo || '/logo.png',
       fac.plan || 'باقة المحترفين (Pro)',
       Number(fac.monthlyFee) || 2000,
-      Number(fac.lat || fac.latitude || 30.0444),
-      Number(fac.lng || fac.longitude || 31.2357),
+      // A gym with no location is stored with no location. Guessing Cairo put
+      // every new branch on the same point on the map.
+      coordOrNull(fac.lat ?? fac.latitude, 90),
+      coordOrNull(fac.lng ?? fac.longitude, 180),
       JSON.stringify(fac.amenities || ['أجهزة حديثة', 'مدربين معتمدين', 'واي فاي']),
       JSON.stringify(fac.offers || 'خصم 20% للاشتراك السنوي لأعضاء المنظومة'),
       JSON.stringify(fac.workingHours || '6:00 ص - 12:00 م'),
       Number(fac.rating || 4.9),
       Number(fac.reviewsCount || 45),
-      trialEndsAt
+      trialEndsAt,
+      // A gym and an academy get different screens, so the type has to be on the
+      // row from the first moment, not filled in later.
+      normalizeFacilityType(fac.type || fac.businessType || fac.facilityType)
     ]
   );
+    } catch (err) {
+      if (!/duplicate key|unique/i.test(String(err && err.message || ''))) throw err;
+      const taken = await sql('select code from facilities');
+      usedCode = nextFacilityCode(taken);
+    }
+  }
+  if (!inserted) throw new Error('تعذر توليد كود صالة جديد، حاول تاني');
+  const finalCode = inserted[0].code;
   const facilityId = inserted[0].id;
 
   await sql(
     `insert into staff_users (code, facility_id, name, username, password_hash, role, phone, status)
      values ($1,$2,$3,$4,$5,'facility_admin',$6,'active')`,
-    [`STF-${code.replace(/^FAC-/, '')}`, facilityId, fac.managerName || fac.name || 'مدير الصالة',
+    [`STF-${finalCode.replace(/^FAC-/, '')}`, facilityId, fac.managerName || fac.name || 'مدير الصالة',
      adminUser, adminHash, fac.phone || null]
   );
 
-  return getFacilityById(code);
+  return getFacilityById(finalCode);
 }
 
 // Rename/re-detail a facility. The convert flow creates the row from whatever
@@ -207,6 +284,22 @@ export async function deleteFacility(id) {
 // Returns the facility when the password matches, otherwise null, exactly like
 // the JSON store. A facility whose admin hash is still missing (imported from
 // the API, password never set) never matches.
+// Whether an admin username exists at all, without checking the password.
+// The login route uses it so a wrong password is never reported as an unknown
+// username, which would let anyone probe which admin names exist.
+export async function adminUsernameExists(username) {
+  const u = String(username || '').toLowerCase().trim();
+  if (!u) return false;
+  const rows = await sql(
+    `select 1 from staff_users s
+     join facilities f on f.id = s.facility_id
+     where lower(s.username) = $1 or f.phone = $1 or lower(f.code) = $1
+     limit 1`,
+    [u]
+  );
+  return rows.length > 0;
+}
+
 export async function findFacilityByAdmin(username, password) {
   const u = String(username || '').toLowerCase().trim();
   const p = String(password || '').trim();
@@ -271,23 +364,37 @@ function distanceKm(lat1, lon1, lat2, lon2) {
   return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
 }
 
+// A point is either a real pair of numbers or nothing at all. A gym with no
+// pin is never placed at a default city: on a map that reads as a branch that
+// is somewhere it is not.
+function pointOrNull(lat, lng) {
+  if (lat === null || lat === undefined || lat === '' || lng === null || lng === undefined || lng === '') return null;
+  const la = Number(lat); const ln = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return null;
+  if (Math.abs(la) > 90 || Math.abs(ln) > 180) return null;
+  return { lat: la, lng: ln };
+}
+
 export async function getNearbyGyms(userLat, userLng) {
-  const uLat = Number(userLat) || 30.0444;
-  const uLng = Number(userLng) || 31.2357;
+  const userPoint = pointOrNull(userLat, userLng);
   const rows = await sql(`${SELECT_FACILITY} order by f.created_at asc`);
   return rows
     .map(facilityToContract)
     .map((gym) => {
-      const gLat = Number(gym.lat ?? 30.0444);
-      const gLng = Number(gym.lng ?? 31.2357);
-      const dist = distanceKm(uLat, uLng, gLat, gLng);
+      const gymPoint = pointOrNull(gym.lat, gym.lng);
+      const gLat = gymPoint ? gymPoint.lat : null;
+      const gLng = gymPoint ? gymPoint.lng : null;
+      // No user location, or no gym pin: no distance. Never a distance from
+      // an assumed position.
+      const dist = userPoint && gymPoint ? distanceKm(userPoint.lat, userPoint.lng, gLat, gLng) : null;
       return {
         id: gym.id,
         name: gym.name,
         city: gym.city || '',
         address: gym.address || '',
         phone: gym.phone || '',
-        type: 'gym',
+        // The directory says what the place actually is, not what it was assumed to be.
+        type: gym.type || 'gym',
         plan: gym.plan || '',
         status: gym.status || 'active',
         activeMembersCount: Number(gym.activeMembersCount || 0),
@@ -301,9 +408,130 @@ export async function getNearbyGyms(userLat, userLng) {
         reviewsCount: Number(gym.reviewsCount || 45),
         workingHours: gym.workingHours || '6:00 ص - 12:00 م',
         distanceKm: dist,
-        distanceText: dist < 1 ? `${Math.round(dist * 1000)} متر` : `${dist} كم`,
-        googleMapsUrl: `https://www.google.com/maps/dir/?api=1&destination=${gLat},${gLng}`
+        distanceText: dist === null ? null : (dist < 1 ? `${Math.round(dist * 1000)} متر` : `${dist} كم`),
+        googleMapsUrl: gymPoint ? `https://www.google.com/maps/dir/?api=1&destination=${gLat},${gLng}` : null
       };
     })
-    .sort((a, b) => a.distanceKm - b.distanceKm);
+    .sort((a, b) => {
+      if (a.distanceKm === null && b.distanceKm === null) return 0;
+      if (a.distanceKm === null) return 1;
+      if (b.distanceKm === null) return -1;
+      return a.distanceKm - b.distanceKm;
+    });
+}
+
+// The facility's own letterhead, for printed documents: a receipt with no
+// address and phone is not a document a customer can use.
+export async function getFacilityProfile(code) {
+  const rows = await sql(
+    `select code, name, address, city, phone, manager_name, type from facilities where code = $1`,
+    [code]
+  );
+  if (!rows.length) return null;
+  const f = rows[0];
+  return {
+    code: f.code,
+    name: f.name,
+    type: normalizeFacilityType(f.type),
+    address: f.address || '',
+    city: f.city || '',
+    phone: f.phone || '',
+    managerName: f.manager_name || ''
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Read-only overview of one facility, for the platform owner.
+// ---------------------------------------------------------------------------
+// Impersonation ("دخول كمحضر") hands over a working session with every write
+// control in it. The owner asked to look without entering the gym's account, so
+// this returns numbers and lists from the same tables and exposes no route that
+// changes anything: there is nothing to click that writes.
+export async function facilityOverview(code) {
+  const fac = await getFacilityById(code);
+  if (!fac) return null;
+  const rows = await sql('select id from facilities where code = $1', [String(code)]);
+  if (!rows.length) return null;
+  const id = rows[0].id;
+
+  const stats = (await sql(
+    `select
+       (select count(*) from members where facility_id = $1) as total_members,
+       (select count(*) from members where facility_id = $1 and status = 'active') as active_members,
+       (select count(*) from members where facility_id = $1 and status = 'expired') as expired_members,
+       (select count(*) from members where facility_id = $1 and status = 'frozen') as frozen_members,
+       (select coalesce(sum(amount), 0) from receipts where facility_id = $1 and voided_at is null
+         and issued_at >= local_start('day', (select coalesce(f2.timezone, 'Africa/Cairo') from facilities f2 where f2.id = $1))) as today_receipts,
+       (select coalesce(sum(total_amount), 0) from orders where facility_id = $1
+         and status is distinct from 'cancelled' and placed_at >= local_start('day', (select coalesce(f2.timezone, 'Africa/Cairo') from facilities f2 where f2.id = $1))) as today_orders,
+       (select coalesce(sum(amount), 0) from receipts where facility_id = $1 and voided_at is null
+         and issued_at >= local_start('month', (select coalesce(f2.timezone, 'Africa/Cairo') from facilities f2 where f2.id = $1))) as month_receipts,
+       (select coalesce(sum(total_amount), 0) from orders where facility_id = $1
+         and status is distinct from 'cancelled' and placed_at >= local_start('month', (select coalesce(f2.timezone, 'Africa/Cairo') from facilities f2 where f2.id = $1))) as month_orders,
+       (select count(*) from checkins where facility_id = $1 and occurred_at >= local_start('day', (select coalesce(f2.timezone, 'Africa/Cairo') from facilities f2 where f2.id = $1))) as today_checkins,
+       (select count(*) from checkins where facility_id = $1 and occurred_at >= local_start('week', (select coalesce(f2.timezone, 'Africa/Cairo') from facilities f2 where f2.id = $1))) as week_checkins,
+       (select count(*) from employees where facility_id = $1) as employees,
+       (select count(*) from classes where facility_id = $1) as classes,
+       (select count(*) from member_dues where facility_id = $1 and status in ('unpaid','partial') and due_date < local_today((select coalesce(f2.timezone, 'Africa/Cairo') from facilities f2 where f2.id = $1))) as overdue_dues,
+       (select coalesce(sum(amount - amount_paid), 0) from member_dues where facility_id = $1
+         and status in ('unpaid','partial') and due_date < local_today((select coalesce(f2.timezone, 'Africa/Cairo') from facilities f2 where f2.id = $1))) as overdue_amount`,
+    [id]
+  ))[0] || {};
+
+  const members = await sql(
+    `select code, name, phone, plan, price, status, start_date, end_date, days_left
+       from members where facility_id = $1 order by created_at desc limit 20`, [id]);
+  const receipts = await sql(
+    `select r.number, r.year, r.amount, r.method, r.purpose, r.issued_at, m.name as member_name
+       from receipts r left join members m on m.id = r.member_id
+      where r.facility_id = $1 and r.voided_at is null
+      order by r.issued_at desc limit 10`, [id]);
+  const orders = await sql(
+    `select code, total_amount, status, placed_at, customer_name from orders
+      where facility_id = $1 order by placed_at desc limit 10`, [id]);
+  const checkins = await sql(
+    `select member_name, status, occurred_at from checkins
+      where facility_id = $1 order by occurred_at desc limit 10`, [id]);
+  const employees = await sql(
+    `select code, name, role, salary, status from employees where facility_id = $1 order by code`, [id]);
+  const plans = await sql(
+    `select name, price, duration_days, active from plans where facility_id = $1 order by price`, [id]);
+
+  return {
+    facility: {
+      code: fac.id, name: fac.name, city: fac.city, phone: fac.phone, plan: fac.plan,
+      status: fac.status, monthlyFee: fac.monthlyFee, trialEndsAt: fac.trialEndsAt || null,
+      adminUser: fac.adminUser, managerName: fac.managerName
+    },
+    stats: {
+      totalMembers: Number(stats.total_members || 0),
+      activeMembers: Number(stats.active_members || 0),
+      expiredMembers: Number(stats.expired_members || 0),
+      frozenMembers: Number(stats.frozen_members || 0),
+      todayRevenue: Number(stats.today_receipts || 0) + Number(stats.today_orders || 0),
+      monthRevenue: Number(stats.month_receipts || 0) + Number(stats.month_orders || 0),
+      todayCheckins: Number(stats.today_checkins || 0),
+      weekCheckins: Number(stats.week_checkins || 0),
+      employees: Number(stats.employees || 0),
+      classes: Number(stats.classes || 0),
+      overdueDues: Number(stats.overdue_dues || 0),
+      overdueAmount: Number(stats.overdue_amount || 0)
+    },
+    members: members.map((m) => ({
+      code: m.code, name: m.name, phone: m.phone, plan: m.plan, price: Number(m.price || 0),
+      status: m.status, startDate: isoDate(m.start_date), endDate: isoDate(m.end_date),
+      daysLeft: Number(m.days_left || 0)
+    })),
+    receipts: receipts.map((r) => ({
+      number: `${r.year}-${String(r.number).padStart(6, '0')}`, amount: Number(r.amount || 0),
+      method: r.method, purpose: r.purpose, issuedAt: r.issued_at, memberName: r.member_name || ''
+    })),
+    orders: orders.map((o) => ({
+      code: o.code, amount: Number(o.total_amount || 0), status: o.status,
+      placedAt: o.placed_at, customer: o.customer_name || ''
+    })),
+    checkins: checkins.map((c) => ({ name: c.member_name, status: c.status, at: c.occurred_at })),
+    employees: employees.map((e) => ({ code: e.code, name: e.name, role: e.role, salary: Number(e.salary || 0), status: e.status })),
+    plans: plans.map((p) => ({ name: p.name, price: Number(p.price || 0), days: Number(p.duration_days || 0), active: p.active }))
+  };
 }

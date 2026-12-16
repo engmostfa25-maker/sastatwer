@@ -87,9 +87,16 @@ export function memberToContract(row) {
   };
 }
 
+// A date on a Cairo calendar, not a UTC instant. A date-only column comes back
+// from the driver as local midnight, so slicing its ISO string (which is UTC)
+// moved the day back by one for anything east of Greenwich: a rent voucher for
+// 1 December read as 30 November.
 export function isoDate(value) {
   if (!value) return null;
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }

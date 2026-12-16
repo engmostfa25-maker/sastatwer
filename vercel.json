@@ -26,6 +26,21 @@
       "permanent": false
     },
     {
+      "source": "/academy.html",
+      "destination": "/gym.html?tab=academy",
+      "permanent": false
+    },
+    {
+      "source": "/academy",
+      "destination": "/gym.html?tab=academy",
+      "permanent": false
+    },
+    {
+      "source": "/coach",
+      "destination": "/coach.html",
+      "permanent": false
+    },
+    {
       "source": "/admin",
       "destination": "/gym.html",
       "permanent": false
@@ -52,5 +67,11 @@
     "api/index.js": {
       "includeFiles": "api/app-version.json"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/renewal-reminders",
+      "schedule": "0 6 * * *"
+    }
+  ]
 }
