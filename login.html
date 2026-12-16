@@ -918,13 +918,8 @@
           document.getElementById('forgot-step-2').classList.remove('hidden');
           
           document.getElementById('step2-info-text').textContent = data.message;
-          const badgeBox = document.getElementById('step2-otp-badge');
-          if (data.otpPreview) badgeBox.innerHTML = `
-            <span class="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-800 font-mono font-black text-xs">كود الرمز: ${data.otpPreview}</span>
-            ${data.waLink ? `<a href="${data.waLink}" target="_blank" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] inline-flex items-center gap-1"><i data-lucide="message-circle" class="w-3 h-3"></i> فتح واتساب</a>` : ''}
-          `;
-          
-          if (data.otpPreview) document.getElementById('forgot-otp-input').value = data.otpPreview;
+          // The code never comes back in the response: the desk issues the
+          // temporary password, so there is nothing to print or prefill here.
           lucide.createIcons();
         } else {
           fb.className = 'p-3 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200';
