@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 45" width="140" height="45">
+  <rect width="140" height="45" rx="8" fill="#ffffff"/>
+  <g transform="translate(14, 8)">
+    <!-- Paymob Icon -->
+    <circle cx="14" cy="14" r="13" fill="#0052FF"/>
+    <circle cx="10" cy="10" r="4.5" fill="#ffffff"/>
+    <path d="M10 14.5h6a4.5 4.5 0 0 1 0 9h-6v-9z" fill="#ffffff"/>
+    <!-- Paymob text -->
+    <text x="34" y="20" font-family="sans-serif" font-weight="800" font-size="18" fill="#0B1B3D" letter-spacing="-0.5">paymob</text>
+  </g>
+</svg>

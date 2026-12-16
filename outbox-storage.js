@@ -32,6 +32,18 @@
     return db;
   }
 
+  /* A failing SQLite write must not disappear: it would leave the queue in the
+   * web view only, which is the thing this file exists to prevent. */
+  function fail(message) {
+    try {
+      if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
+        window.__TAURI__.core.invoke('app_log', { message: 'sqlite-error ' + message });
+      } else {
+        console.error('sqlite-error ' + message);
+      }
+    } catch (e) {}
+  }
+
   var Store = {
     backend: function () { return tauriSql() ? 'sqlite' : 'localStorage'; },
 
@@ -49,18 +61,18 @@
       if (tauriSql()) {
         open().then(function (d) {
           return d.execute(
-            'insert into ' + TABLE + ' (k, v, updated_at) values ($1, $2, $3) ' +
+            'insert into ' + TABLE + ' (k, v, updated_at) values (?, ?, ?) ' +
             'on conflict(k) do update set v = excluded.v, updated_at = excluded.updated_at',
             [key, value, new Date().toISOString()]
           );
-        }).catch(function () {});
+        }).catch(function (e) { fail('write ' + (e && e.message)); });
       }
     },
 
     remove: function (key) {
       try { localStorage.removeItem(key); } catch (e) {}
       if (tauriSql()) {
-        open().then(function (d) { return d.execute('delete from ' + TABLE + ' where k = $1', [key]); }).catch(function () {});
+        open().then(function (d) { return d.execute('delete from ' + TABLE + ' where k = $1', [key]); }).catch(function (e) { fail('write ' + (e && e.message)); });
       }
     },
 

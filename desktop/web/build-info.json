@@ -1,0 +1,22 @@
+{
+  "builtAt": "2026-12-14T11:40:08.516Z",
+  "files": [
+    "login.html",
+    "gym.html",
+    "member-gym.html",
+    "receipt.html",
+    "index.html",
+    "style.css",
+    "script.js",
+    "outbox.js",
+    "outbox-storage.js",
+    "escpos.js",
+    "qrcode.min.js",
+    "favicon.png",
+    "icon-192.png",
+    "icon-512.png",
+    "apple-touch-icon.png"
+  ],
+  "missing": [],
+  "bytes": 1179090
+}

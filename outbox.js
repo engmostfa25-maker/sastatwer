@@ -14,6 +14,30 @@
  *   Outbox.onChange((state) => render(state));
  */
 (function () {
+
+  /* Storage: the web view's localStorage in a browser, SQLite in the Windows
+   * app. OutboxStore (outbox-storage.js) keeps localStorage as the synchronous
+   * cache and mirrors every write into SQLite, so nothing below has to care
+   * which one is under it. */
+  function storeGet(key) {
+    try {
+      if (window.OutboxStore) return window.OutboxStore.get(key);
+      return localStorage.getItem(key);
+    } catch (e) { return null; }
+  }
+  function storeSet(key, value) {
+    try {
+      if (window.OutboxStore) { window.OutboxStore.set(key, value); return; }
+      localStorage.setItem(key, value);
+    } catch (e) {}
+  }
+  function storeRemove(key) {
+    try {
+      if (window.OutboxStore) { window.OutboxStore.remove(key); return; }
+      localStorage.removeItem(key);
+    } catch (e) {}
+  }
+
   var STORE_KEY = 'sas.outbox.v1';
   var DEVICE_KEY = 'sas.deviceId.v1';
   var FLUSH_MS = 20000;
@@ -23,14 +47,14 @@
 
   function read() {
     try {
-      var raw = localStorage.getItem(STORE_KEY);
+      var raw = storeGet(STORE_KEY);
       var arr = raw ? JSON.parse(raw) : [];
       return Array.isArray(arr) ? arr : [];
     } catch (e) { return []; }
   }
 
   function write(ops) {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(ops)); } catch (e) {}
+    storeSet(STORE_KEY, JSON.stringify(ops));
     emit();
   }
 
@@ -45,10 +69,10 @@
 
   function deviceId() {
     var id = null;
-    try { id = localStorage.getItem(DEVICE_KEY); } catch (e) {}
+    id = storeGet(DEVICE_KEY);
     if (!id) {
       id = 'dev-' + uuid();
-      try { localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+      storeSet(DEVICE_KEY, id);
     }
     return id;
   }
@@ -188,12 +212,12 @@
   var PROD = 'sas.mirror.products.v1';
 
   function readAll() {
-    try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; }
+    try { return JSON.parse(storeGet(KEY) || '{}') || {}; } catch (e) { return {}; }
   }
   function readMeta() {
-    try { return JSON.parse(localStorage.getItem(META) || '{}') || {}; } catch (e) { return {}; }
+    try { return JSON.parse(storeGet(META) || '{}') || {}; } catch (e) { return {}; }
   }
-  function writeMeta(m) { try { localStorage.setItem(META, JSON.stringify(m)); } catch (e) {} }
+  function writeMeta(m) { storeSet(META, JSON.stringify(m)); }
 
   function pull(facilityCode) {
     var meta = readMeta();
@@ -205,9 +229,9 @@
         if (!data || data.success !== true) throw new Error((data && data.message) || 'pull failed');
         var all = readAll();
         (data.members || []).forEach(function (m) { all[m.code] = m; });
-        try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) {}
+        storeSet(KEY, JSON.stringify(all));
         if (data.products) {
-          try { localStorage.setItem(PROD, JSON.stringify(data.products)); } catch (e) {}
+          storeSet(PROD, JSON.stringify(data.products));
         }
         writeMeta({ since: data.serverTime, lastSyncAt: new Date().toISOString(), lastError: null, count: Object.keys(all).length });
         return data;
@@ -234,12 +258,12 @@
   function markCheckedIn(code, allowed) {
     var at = new Date().toISOString();
     var rec = { day: localDay(), at: at, allowed: allowed !== false };
-    try { localStorage.setItem('sas.checkin.' + code, JSON.stringify(rec)); } catch (e) {}
+    storeSet('sas.checkin.' + code, JSON.stringify(rec));
     return rec;
   }
   function lastScan(code) {
     try {
-      var raw = localStorage.getItem('sas.checkin.' + code);
+      var raw = storeGet('sas.checkin.' + code);
       if (!raw) return null;
       var rec = JSON.parse(raw);
       if (typeof rec === 'string') rec = { day: rec, at: null, allowed: true };
@@ -268,7 +292,7 @@
   }
 
   function products() {
-    try { return JSON.parse(localStorage.getItem(PROD) || '[]') || []; } catch (e) { return []; }
+    try { return JSON.parse(storeGet(PROD) || '[]') || []; } catch (e) { return []; }
   }
 
   window.Mirror = {

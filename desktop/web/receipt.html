@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head><script src="/desktop-shim.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>إيصال استلام | Tatweer SAS</title>
+  <style>
+    :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --green:#047857; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #f1f5f9; color: var(--ink);
+      font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", Arial, sans-serif;
+      padding: 24px;
+    }
+    .card {
+      width: 100%; max-width: 420px; background: #fff; border: 1px solid var(--line);
+      border-radius: 24px; box-shadow: 0 20px 40px rgba(15,23,42,.08); overflow: hidden;
+    }
+    .head { padding: 20px 24px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 800; font-size: 18px; }
+    .head .sub { font-size: 11px; color: var(--muted); }
+    .body { padding: 24px; text-align: center; }
+    .label { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .number { font-family: "Courier New", monospace; font-size: 32px; font-weight: 800; letter-spacing: 1px; margin: 6px 0 14px; }
+    .divider { border-top: 1px dashed var(--line); margin: 14px 0; }
+    .member { font-size: 15px; font-weight: 700; }
+    .amount { font-family: "Courier New", monospace; font-size: 26px; font-weight: 800; color: var(--green); margin: 10px 0 4px; }
+    .purpose { font-size: 13px; color: #334155; }
+    .rows { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+    .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 4px 0; }
+    .row b { color: #1e293b; font-weight: 700; }
+    .foot { padding: 12px 24px 18px; text-align: center; font-size: 10px; color: #94a3b8; }
+    .actions { display: flex; gap: 8px; padding: 0 24px 24px; }
+    button, a.btn {
+      flex: 1; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line);
+      background: #fff; color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer;
+      text-align: center; text-decoration: none; font-family: inherit;
+    }
+    button.primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .state { text-align: center; color: var(--muted); font-size: 14px; padding: 40px 24px; }
+    .voided { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 700; margin-top: 12px; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .card { box-shadow: none; border: none; max-width: 100%; }
+      .actions { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="state" id="state">جارِ تحميل الإيصال…</div>
+  </div>
+  <script>
+    const money = (n) => Number(n || 0).toLocaleString('en-US');
+    const methods = { cash: 'نقدي', visa: 'فيزا', wallet: 'محفظة إلكترونية' };
+
+    function render(receipt) {
+      const card = document.getElementById('card');
+      const date = receipt.issuedAt ? new Date(receipt.issuedAt).toLocaleString('ar-EG') : '';
+      card.innerHTML = `
+        <div class="head">
+          <div>
+            <div class="brand">Tatweer SAS</div>
+            <div class="sub">${receipt.facilityName || ''}</div>
+          </div>
+          <div class="sub">إيصال استلام نقدية</div>
+        </div>
+        <div class="body">
+          <div class="label">رقم الإيصال</div>
+          <div class="number">${receipt.number}</div>
+          <div class="divider"></div>
+          <div class="member">${receipt.memberName || ''}</div>
+          <div class="amount">${money(receipt.amount)} ج.م</div>
+          <div class="purpose">${receipt.purpose || ''}</div>
+          ${receipt.voidedAt ? `<div class="voided">تم إلغاء هذا الإيصال${receipt.voidReason ? ': ' + receipt.voidReason : ''}</div>` : ''}
+          <div class="rows">
+            <div class="row"><span>طريقة الدفع</span><b>${methods[receipt.method] || receipt.method || ''}</b></div>
+            <div class="row"><span>كود العضو</span><b>${receipt.memberCode || ''}</b></div>
+            <div class="row"><span>التاريخ</span><b>${date}</b></div>
+            ${receipt.facilityPhone ? `<div class="row"><span>هاتف الصالة</span><b>${receipt.facilityPhone}</b></div>` : ''}
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" onclick="window.print()">طباعة الإيصال</button>
+        </div>
+        <div class="foot">إيصال إلكتروني صادر من منظومة Tatweer SAS</div>
+      `;
+    }
+
+    function fail(message) {
+      document.getElementById('card').innerHTML = `<div class="state">${message}</div>`;
+    }
+
+    (async () => {
+      const token = new URLSearchParams(location.search).get('t') || '';
+      if (!token) { fail('اللينك ناقص رقم الإيصال.'); return; }
+      try {
+        const res = await fetch('/api/public/receipt/' + encodeURIComponent(token));
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success !== true) { fail(data.message || 'الإيصال غير موجود أو اللينك غير صحيح.'); return; }
+        render(data.receipt);
+      } catch (e) {
+        fail('تعذر تحميل الإيصال. جرّب تفتح اللينك تاني.');
+      }
+    })();
+  </script>
+</body>
+</html>

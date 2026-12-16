@@ -1,0 +1,345 @@
+
+/* -------------------------------------------------------------
+   Strict Native App Zoom Lock & Touch Optimization
+   ------------------------------------------------------------- */
+html, body {
+  touch-action: pan-x pan-y !important;
+  -webkit-touch-action: pan-x pan-y !important;
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+}
+
+/* Prevent auto-zooming on input focus in iOS Safari */
+@media screen and (max-width: 768px) {
+  input[type="text"],
+  input[type="password"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* ========================================================
+   Tatweer SAS - Modern Daylight UI (Pure Light Mode)
+   Comprehensive Mobile & Tablet Responsive Architecture
+   ======================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+  --font-ar: 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-en: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* 1. Global Viewport & Horizontal Overflow Prevention */
+html {
+  font-family: var(--font-ar);
+  scroll-behavior: smooth;
+  background-color: #fbfbfe;
+  color: #0f172a;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: hidden;
+  max-width: 100%;
+  width: 100%;
+}
+
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+  width: 100%;
+  min-height: 100vh;
+  position: relative;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* 2. Arabic Typography Balance: Zero Letter Spacing & Generous Line Heights to Prevent Overlap */
+html[dir="rtl"] {
+  font-family: var(--font-ar);
+}
+
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] h3,
+html[dir="rtl"] h4,
+html[dir="rtl"] h5,
+html[dir="rtl"] h6,
+html[dir="rtl"] p,
+html[dir="rtl"] a,
+html[dir="rtl"] span,
+html[dir="rtl"] button,
+html[dir="rtl"] input,
+html[dir="rtl"] label {
+  letter-spacing: 0 !important;
+}
+
+html[dir="rtl"] h1 {
+  line-height: 1.45 !important;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+html[dir="rtl"] h2 {
+  line-height: 1.45 !important;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+html[dir="rtl"] h3 {
+  line-height: 1.5 !important;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+html[dir="rtl"] h4,
+html[dir="rtl"] h5,
+html[dir="rtl"] h6 {
+  line-height: 1.55 !important;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+html[dir="rtl"] p {
+  line-height: 1.8 !important;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+html[dir="ltr"] {
+  font-family: var(--font-en);
+}
+
+/* 3. Touch Target Ergonomics for Mobile & Tablet */
+button:not(.segmented-btn),
+a.btn,
+input[type="button"],
+input[type="submit"] {
+  min-height: 44px;
+}
+
+/* 4. Range Input Touch Optimization */
+input[type="range"] {
+  touch-action: pan-x;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #0245ec;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(2, 69, 236, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease-in-out;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover,
+input[type="range"]::-webkit-slider-thumb:active {
+  transform: scale(1.2);
+}
+
+/* 5. Custom Scrollbar for Desktop */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* 6. Responsive Container Safety */
+.responsive-container {
+  width: 100%;
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+@media (min-width: 640px) {
+  .responsive-container {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .responsive-container {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+/* ========================================================
+   7. DEEP MOBILE RESPONSIVE ENGINE (max-width: 768px)
+   Eliminates all text overlapping, fixes container proportions,
+   and ensures flawless reading on 360px - 430px screens
+   ======================================================== */
+@media (max-width: 768px) {
+  /* Prevent any element or background blob from expanding body */
+  body, html, main, section {
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+
+  /* Safe container horizontal padding */
+  .max-w-7xl, .max-w-5xl, .max-w-4xl, .max-w-3xl, .max-w-2xl {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Fluid Headings to Guarantee Zero Overlap */
+  h1 {
+    font-size: clamp(1.5rem, 5.8vw, 2.25rem) !important;
+    line-height: 1.45 !important;
+    margin-bottom: 1rem !important;
+  }
+
+  h2 {
+    font-size: clamp(1.25rem, 4.8vw, 1.85rem) !important;
+    line-height: 1.45 !important;
+    margin-bottom: 0.75rem !important;
+  }
+
+  h3 {
+    font-size: clamp(1.05rem, 3.8vw, 1.35rem) !important;
+    line-height: 1.5 !important;
+  }
+
+  p {
+    font-size: 0.88rem !important;
+    line-height: 1.8 !important;
+  }
+
+  /* Reduce oversized desktop card paddings on phone */
+  .p-8 {
+    padding: 1.25rem !important;
+    border-radius: 1.25rem !important;
+  }
+
+  .p-6 {
+    padding: 1rem !important;
+    border-radius: 1rem !important;
+  }
+
+  /* Stack dual buttons full-width for effortless mobile tapping */
+  .flex-col.sm\:flex-row {
+    flex-direction: column !important;
+    width: 100% !important;
+  }
+
+  .flex-col.sm\:flex-row > a,
+  .flex-col.sm\:flex-row > button {
+    width: 100% !important;
+    text-align: center !important;
+  }
+
+  /* Mobile App Store Badges on phone */
+  #mobile-apps .group.relative {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  /* Chart simulation bars: prevent time labels from colliding */
+  .chart-time-label,
+  .h-40 span.font-mono,
+  .h-44 span.font-mono {
+    font-size: 9px !important;
+    letter-spacing: -0.3px !important;
+    white-space: nowrap !important;
+  }
+
+  /* Pricing Cards: neutralize desktop scale & lift transforms */
+  .transform.lg\:-translate-y-2 {
+    transform: none !important;
+  }
+
+  /* Pricing Badge: Perfect Horizontal Centering in RTL & LTR */
+  .plan-badge-center {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+  }
+
+  /* Ambient Glow Blobs: Restrict dimensions on mobile */
+  .fixed.inset-0.pointer-events-none > div {
+    max-width: 90vw !important;
+    max-height: 90vw !important;
+    opacity: 0.6 !important;
+  }
+
+  /* Header adjustments for 360-390px screens */
+  header .gap-3 {
+    gap: 0.5rem !important;
+  }
+
+  /* FAQ Accordion headers on phone */
+  .faq-question {
+    padding: 1rem 1.25rem !important;
+    font-size: 0.85rem !important;
+    line-height: 1.5 !important;
+  }
+
+  .faq-answer {
+    padding: 0 1.25rem 1.25rem 1.25rem !important;
+    font-size: 0.82rem !important;
+    line-height: 1.75 !important;
+  }
+}
+
+/* ========================================================
+   8. COMPACT MOBILE SCREENS (max-width: 380px)
+   iPhone SE, Galaxy A-series, small viewports
+   ======================================================== */
+@media (max-width: 380px) {
+  h1 {
+    font-size: 1.4rem !important;
+    line-height: 1.4 !important;
+  }
+
+  h2 {
+    font-size: 1.15rem !important;
+    line-height: 1.4 !important;
+  }
+
+  p {
+    font-size: 0.82rem !important;
+    line-height: 1.7 !important;
+  }
+
+  .text-xs {
+    font-size: 0.72rem !important;
+  }
+
+  /* Hide verbose text inside login button on extra small screens */
+  #main-header a[href="/login.html"] span {
+    display: none !important;
+  }
+
+  #main-header a[href="/login.html"] {
+    padding: 0.4rem 0.6rem !important;
+  }
+}

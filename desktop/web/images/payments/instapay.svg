@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 45" width="140" height="45">
+  <rect width="140" height="45" rx="8" fill="#ffffff"/>
+  <g transform="translate(12, 7)">
+    <!-- InstaPay rounded box -->
+    <rect x="0" y="0" width="30" height="30" rx="8" fill="#4A154B"/>
+    <!-- Lightning & Arrow iP -->
+    <path d="M12 7l-4 8h5l-2 8 8-11h-5l3-5h-5z" fill="#FF6B00"/>
+    <!-- InstaPay Typography -->
+    <text x="36" y="20" font-family="sans-serif" font-weight="800" font-size="16" fill="#330033" letter-spacing="-0.3">insta<tspan fill="#FF6B00">Pay</tspan></text>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+{
+  "name": "tatweer-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tatweer SAS cashier program for Windows: the same console, same API, with a local SQLite database that keeps working with no internet.",
+  "type": "module",
+  "scripts": {
+    "web": "node scripts/build-web.js",
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "node --experimental-sqlite tests/offline-sqlite.test.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.1"
+  }
+}
