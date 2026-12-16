@@ -108,6 +108,7 @@ fn check_updates(app: tauri::AppHandle) {
         match updater.check().await {
             Ok(Some(update)) => {
                 log_line(&app, &format!("update available version={}", update.version));
+                log_line(&app, &format!("installing update version={}", update.version));
                 match update.download_and_install(|_, _| {}, || {}).await {
                     Ok(_) => {
                         log_line(&app, "update installed, restarting");
