@@ -7,6 +7,24 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+# The app checks for updates the second it starts, and GitHub's 'latest release'
+# can still be the previous one for a minute after a release is created. Wait
+# for the feed to name the new version before installing anything.
+$feed = 'https://github.com/engmostfa25-maker/sastatwer/releases/latest/download/latest.json'
+$deadline = (Get-Date).AddSeconds(240)
+$feedVersion = ''
+while ((Get-Date) -lt $deadline) {
+  try {
+    $json = Invoke-RestMethod -Uri $feed -Headers @{ 'Cache-Control' = 'no-cache' } -UseBasicParsing
+    $feedVersion = $json.version
+    if ($feedVersion -eq $ExpectVersion) { break }
+  } catch { }
+  Write-Host "feed still says '$feedVersion', waiting for $ExpectVersion"
+  Start-Sleep -Seconds 15
+}
+Write-Host "update feed version: $feedVersion"
+if ($feedVersion -ne $ExpectVersion) { throw "the update feed never offered $ExpectVersion (last: $feedVersion)" }
+
 $msi = Join-Path $PWD 'previous.msi'
 Write-Host "downloading the previous build: $PreviousMsiUrl"
 Invoke-WebRequest -Uri $PreviousMsiUrl -OutFile $msi -UseBasicParsing
