@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "The console needs SQLite for the offline queue (load, execute, select, close), the updater, and a restart after an update.",
   "windows": [
-    "main"
+    "main",
+    "selftest"
   ],
   "permissions": [
     "core:default",
