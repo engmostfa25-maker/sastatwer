@@ -39,6 +39,8 @@ if (Test-Path $db) { $dbSize = (Get-Item $db).Length }
 Write-Host ("database after the first run: exists={0} size={1}" -f (Test-Path $db), $dbSize)
 
 Write-Host '--- second run: the queue has to come back from SQLite ---'
+Remove-Item $log -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 2
 $second = Start-Process $exe.FullName -ArgumentList '--selftest-verify' -PassThru
 $text2 = Wait-ForLine 'verify-done|verify-failed' 120
 Write-Host $text2
