@@ -210,6 +210,11 @@
     <div id="mobile-menu" class="hidden lg:hidden px-5 pt-4 pb-6 bg-white/95 border-b border-slate-200 backdrop-blur-2xl shadow-xl transition-all">
       <div class="flex flex-col gap-2.5 max-w-md mx-auto">
         <a href="#features" class="mobile-nav-link text-slate-700 hover:text-[#0245ec] py-1.5 px-3 rounded-lg hover:bg-slate-50 font-semibold text-sm transition-colors" data-i18n="navFeatures">وحدات النظام</a>
+
+        <a href="#whats-new" class="mobile-nav-link text-slate-700 hover:text-[#0245ec] py-1.5 px-3 rounded-lg hover:bg-slate-50 font-semibold text-sm transition-colors flex items-center gap-2">
+          <i data-lucide="clipboard-list" class="w-4 h-4 text-[#0245ec]"></i>
+          <span data-i18n="nwNavLabel">ميزات بتوفّر وقتك</span>
+        </a>
         
         <!-- Explicit Payment Gateway Mobile Nav Link with Mini Logos -->
         <a href="#payment-gateway" class="mobile-nav-link text-blue-900 bg-blue-50/80 border border-blue-200/80 hover:bg-blue-100 py-2 px-3 rounded-xl font-bold text-sm transition-all flex items-center justify-between">
@@ -620,6 +625,202 @@
             </p>
           </div>
 
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- ======================================================== -->
+    <!-- WHAT'S NEW: WHAT THE OWNER NO LONGER DOES BY HAND -->
+    <!-- ======================================================== -->
+    <section id="whats-new" class="relative py-16 sm:py-24 bg-[#fcfcff] border-y border-slate-200 overflow-hidden">
+      <div class="pointer-events-none absolute -top-28 left-1/3 h-72 w-72 rounded-full bg-[#0245ec]/10 blur-[110px]"></div>
+      <div class="pointer-events-none absolute bottom-0 right-4 h-64 w-64 rounded-full bg-[#b69fff]/20 blur-[100px]"></div>
+
+      <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0245ec]/10 text-[#0245ec] text-xs font-bold uppercase tracking-wider mb-4">
+            <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+            <span data-i18n="nwBadge">اللي كان بيتعمل بإيدك</span>
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mb-4 text-balance" data-i18n="nwTitle">
+            سيبك من الشيتات والدفاتر… شغلك في مكان واحد
+          </h2>
+          <p class="text-slate-600 text-base sm:text-lg" data-i18n="nwSubtitle">
+            الحضور كان في شيت، والحجز في الواتساب، والشيفتات في دفتر، والتجديد بمكالمة. كل ده بقى بيتعمل من مكان واحد، وتشوف كل فرع من موبايلك.
+          </p>
+        </div>
+
+        <!-- Two headline features -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 mb-5 sm:mb-6">
+
+          <!-- Academy -->
+          <article class="group relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-white to-[#b69fff]/10 p-7 sm:p-9 hover:border-[#b69fff] hover:shadow-2xl hover:shadow-[#b69fff]/20 transition-all duration-300">
+            <div class="pointer-events-none absolute -left-10 -bottom-12 h-36 w-36 rounded-full bg-[#b69fff]/25 blur-2xl group-hover:bg-[#b69fff]/35 transition-colors duration-500"></div>
+            <div class="pointer-events-none absolute -left-2 bottom-2 h-16 w-16 rounded-full bg-[#b69fff]/20 blur-xl"></div>
+            <div class="relative">
+              <div class="mb-5">
+                <div class="w-14 h-14 rounded-2xl bg-[#b69fff] text-white flex items-center justify-center shadow-lg shadow-[#b69fff]/40">
+                  <i data-lucide="medal" class="w-7 h-7"></i>
+                </div>
+              </div>
+              <h3 class="text-xl sm:text-2xl font-black text-slate-900 mb-2.5" data-i18n="nwAcademyTitle">أكاديمية — أحزمة واختبارات وأوزان</h3>
+              <p class="text-slate-600 text-sm leading-relaxed mb-5" data-i18n="nwAcademyDesc">
+                بدل دفاتر الأحزمة وشيتات الوزن، كل لاعب عنده سجله: في أنهي حزام، واختباره إمتى، ووزنه بيتحرك إزاي، والبطولات اللي بيشارك فيها.
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                  <i data-lucide="check" class="w-3.5 h-3.5 text-[#b69fff]"></i><span data-i18n="nwAcademyChip1">أحزمة وترقيات</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                  <i data-lucide="check" class="w-3.5 h-3.5 text-[#b69fff]"></i><span data-i18n="nwAcademyChip2">اختبارات</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                  <i data-lucide="check" class="w-3.5 h-3.5 text-[#b69fff]"></i><span data-i18n="nwAcademyChip3">متابعة وزن</span>
+                </span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Cameras -->
+          <article class="group relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-white to-[#0245ec]/10 p-7 sm:p-9 hover:border-[#0245ec] hover:shadow-2xl hover:shadow-[#0245ec]/20 transition-all duration-300">
+            <div class="pointer-events-none absolute -left-10 -bottom-12 h-36 w-36 rounded-full bg-[#0245ec]/20 blur-2xl group-hover:bg-[#0245ec]/30 transition-colors duration-500"></div>
+            <div class="pointer-events-none absolute -left-2 bottom-2 h-16 w-16 rounded-full bg-[#0245ec]/15 blur-xl"></div>
+            <div class="relative">
+              <div class="mb-5">
+                <div class="w-14 h-14 rounded-2xl bg-[#0245ec] text-white flex items-center justify-center shadow-lg shadow-[#0245ec]/35">
+                  <i data-lucide="cctv" class="w-7 h-7"></i>
+                </div>
+              </div>
+              <h3 class="text-xl sm:text-2xl font-black text-slate-900 mb-2.5" data-i18n="nwCamsTitle">كاميرات — تبص على فرعك من موبايلك</h3>
+              <p class="text-slate-600 text-sm leading-relaxed mb-5" data-i18n="nwCamsDesc">
+                بدل برنامج لكل فرع وتنقّل بينهم، الكاميرات في نفس الشاشة اللي بتتابع منها شغلك. عايز تطمن على الصالة؟ تبص من موبايلك في ثانية.
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                  <i data-lucide="check" class="w-3.5 h-3.5 text-[#0245ec]"></i><span data-i18n="nwCamsChip1">بث مباشر</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                  <i data-lucide="check" class="w-3.5 h-3.5 text-[#0245ec]"></i><span data-i18n="nwCamsChip2">كل الفروع مع بعض</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                  <i data-lucide="check" class="w-3.5 h-3.5 text-[#0245ec]"></i><span data-i18n="nwCamsChip3">من الموبايل</span>
+                </span>
+              </div>
+            </div>
+          </article>
+
+        </div>
+
+        <!-- Eight compact features -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+
+          <!-- Classes & booking -->
+          <article class="p-5 sm:p-6 rounded-3xl border border-slate-200 bg-white hover:border-[#fdbc58] hover:shadow-xl hover:shadow-[#fdbc58]/10 transition-all duration-300 group">
+            <div class="w-11 h-11 rounded-xl bg-[#fdbc58] text-white flex items-center justify-center mb-4 shadow-md shadow-[#fdbc58]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="calendar-check" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2" data-i18n="nwBookTitle">حصص وحجز</h3>
+            <p class="text-[13px] text-slate-600 leading-relaxed" data-i18n="nwBookDesc">
+              بدل كل حجز يعدي على واتساب ومكالمات، العضو يشوف الجدول ويحجز مكانه قبل ما يجي. الاستقبال يفضى شوية، ومفيش لخبطة على الباب.
+            </p>
+          </article>
+
+          <!-- Shifts -->
+          <article class="p-5 sm:p-6 rounded-3xl border border-slate-200 bg-white hover:border-[#fa84e8] hover:shadow-xl hover:shadow-[#fa84e8]/10 transition-all duration-300 group">
+            <div class="w-11 h-11 rounded-xl bg-[#fa84e8] text-white flex items-center justify-center mb-4 shadow-md shadow-[#fa84e8]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="clock" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2" data-i18n="nwShiftsTitle">شيفتات</h3>
+            <p class="text-[13px] text-slate-600 leading-relaxed" data-i18n="nwShiftsDesc">
+              بدل دفتر الشيفتات والملاحظات، تعرف مين شغّال دلوقتي وفي أنهي وردية من موبايلك، من غير ما تكلم حد.
+            </p>
+          </article>
+
+          <!-- Tournaments -->
+          <article class="p-5 sm:p-6 rounded-3xl border border-slate-200 bg-white hover:border-[#c9f900] hover:shadow-xl hover:shadow-[#c9f900]/10 transition-all duration-300 group">
+            <div class="w-11 h-11 rounded-xl bg-[#c9f900] text-slate-950 flex items-center justify-center mb-4 shadow-md shadow-[#c9f900]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="trophy" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2" data-i18n="nwTourTitle">بطولات</h3>
+            <p class="text-[13px] text-slate-600 leading-relaxed" data-i18n="nwTourDesc">
+              بتعمل بطولة؟ سجّل الفرق، وطلّع الجدول والنتايج والترتيب من غير شيت إكسل ولا جمع أرقام بإيدك.
+            </p>
+          </article>
+
+          <!-- Roles & permissions -->
+          <article class="p-5 sm:p-6 rounded-3xl border border-slate-200 bg-white hover:border-[#0245ec] hover:shadow-xl hover:shadow-[#0245ec]/10 transition-all duration-300 group">
+            <div class="w-11 h-11 rounded-xl bg-[#0245ec] text-white flex items-center justify-center mb-4 shadow-md shadow-[#0245ec]/25 group-hover:scale-110 transition-transform">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2" data-i18n="nwRolesTitle">صلاحيات وأدوار</h3>
+            <p class="text-[13px] text-slate-600 leading-relaxed" data-i18n="nwRolesDesc">
+              كل واحد يشوف اللي يخصه بس، وانت اللي بتحدد مين يوصل لإيه. ولو حصلت حاجة، تعرف مين عملها وامتى.
+            </p>
+          </article>
+
+          <!-- Video exercise library -->
+          <article class="p-5 sm:p-6 rounded-3xl border border-slate-200 bg-white hover:border-[#a6ccff] hover:shadow-xl hover:shadow-[#a6ccff]/10 transition-all duration-300 group">
+            <div class="w-11 h-11 rounded-xl bg-[#a6ccff] text-slate-900 flex items-center justify-center mb-4 shadow-md shadow-[#a6ccff]/40 group-hover:scale-110 transition-transform">
+              <i data-lucide="circle-play" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2" data-i18n="nwExTitle">مكتبة تمارين بالفيديو</h3>
+            <p class="text-[13px] text-slate-600 leading-relaxed" data-i18n="nwExDesc">
+              بدل ما كل عضو يسأل الكابتن عن كل تمرين، يشوف فيديو الشرح من موبايله ويعمله صح لوحده.
+            </p>
+          </article>
+
+          <!-- Member inbox -->
+          <article class="p-5 sm:p-6 rounded-3xl border border-slate-200 bg-white hover:border-[#557877] hover:shadow-xl hover:shadow-[#557877]/10 transition-all duration-300 group">
+            <div class="w-11 h-11 rounded-xl bg-[#557877] text-white flex items-center justify-center mb-4 shadow-md shadow-[#557877]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="inbox" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2" data-i18n="nwInboxTitle">صندوق رسايل العضو</h3>
+            <p class="text-[13px] text-slate-600 leading-relaxed" data-i18n="nwInboxDesc">
+              بدل ما التذكيرات ورسايل العضو تتوه في الواتساب، العضو يلاقي كل حاجة في مكان واحد على موبايله.
+            </p>
+          </article>
+
+          <!-- Nearest branch -->
+          <article class="p-5 sm:p-6 rounded-3xl border border-slate-200 bg-white hover:border-[#b69fff] hover:shadow-xl hover:shadow-[#b69fff]/10 transition-all duration-300 group">
+            <div class="w-11 h-11 rounded-xl bg-[#b69fff] text-white flex items-center justify-center mb-4 shadow-md shadow-[#b69fff]/30 group-hover:scale-110 transition-transform">
+              <i data-lucide="map-pin" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2" data-i18n="nwBranchTitle">أقرب فرع</h3>
+            <p class="text-[13px] text-slate-600 leading-relaxed" data-i18n="nwBranchDesc">
+              بدل ما تسأله انت فين، العضو يشوف أقرب فرع ليه على الخريطة ويختار اللي يناسبه.
+            </p>
+          </article>
+
+          <!-- Unfreeze -->
+          <article class="p-5 sm:p-6 rounded-3xl border border-slate-200 bg-white hover:border-[#ccb1a6] hover:shadow-xl hover:shadow-[#ccb1a6]/20 transition-all duration-300 group">
+            <div class="w-11 h-11 rounded-xl bg-[#ccb1a6] text-white flex items-center justify-center mb-4 shadow-md shadow-[#ccb1a6]/40 group-hover:scale-110 transition-transform">
+              <i data-lucide="snowflake" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2" data-i18n="nwFreezeTitle">فك تجميد الاشتراك</h3>
+            <p class="text-[13px] text-slate-600 leading-relaxed" data-i18n="nwFreezeDesc">
+              بدل ما العضو يستنى موافقة على فك التجميد، يطلبه من موبايله، وانت توافق بضغطة والاشتراك يرجع يعدّ.
+            </p>
+          </article>
+
+        </div>
+
+        <!-- Closing strip -->
+        <div class="mt-8 sm:mt-10 rounded-3xl border border-slate-200 bg-white px-6 py-6 sm:px-8 sm:py-7 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-xs">
+          <div class="flex items-start sm:items-center gap-3.5 text-center sm:text-right">
+            <span class="hidden sm:flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <i data-lucide="sparkles" class="w-5 h-5"></i>
+            </span>
+            <p class="text-sm font-bold text-slate-800 leading-relaxed" data-i18n="nwStripText">
+              من غير تنزيل ولا إعداد — كل ده شغّال عندك من أول يوم.
+            </p>
+          </div>
+          <a href="#pricing" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0245ec] text-white text-sm font-bold shadow-md shadow-[#0245ec]/25 hover:bg-[#0034b8] hover:scale-[1.02] active:scale-[0.98] transition-all">
+            <span data-i18n="nwStripCta">شوف الباقات</span>
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </a>
         </div>
 
       </div>
