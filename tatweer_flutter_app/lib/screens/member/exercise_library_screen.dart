@@ -282,7 +282,7 @@ class _SearchField extends StatelessWidget {
   }
 }
 
-class _ChipRow extends StatelessWidget {
+class _ChipRow extends StatefulWidget {
   final String label;
   final List<String> values;
   final String selected;
@@ -296,8 +296,44 @@ class _ChipRow extends StatelessWidget {
   });
 
   @override
+  State<_ChipRow> createState() => _ChipRowState();
+}
+
+class _ChipRowState extends State<_ChipRow> {
+  final ScrollController _controller = ScrollController();
+  bool _atStart = true;
+  bool _atEnd = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_updateEdges);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateEdges());
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_updateEdges);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _updateEdges() {
+    if (!_controller.hasClients) return;
+    final position = _controller.position;
+    final atStart = position.pixels <= position.minScrollExtent + 0.5;
+    final atEnd = position.pixels >= position.maxScrollExtent - 0.5;
+    if (atStart != _atStart || atEnd != _atEnd) {
+      setState(() {
+        _atStart = atStart;
+        _atEnd = atEnd;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final all = <String>[ExerciseLibrary.allLabel, ...values];
+    final all = <String>[ExerciseLibrary.allLabel, ...widget.values];
     return SizedBox(
       height: 38,
       child: Row(
@@ -307,7 +343,7 @@ class _ChipRow extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: 16),
               child: Text(
-                label,
+                widget.label,
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w900,
@@ -320,23 +356,24 @@ class _ChipRow extends StatelessWidget {
             child: Stack(
               children: [
                 ListView.separated(
+                  controller: _controller,
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsetsDirectional.only(end: 20),
                   itemCount: all.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 6),
                   itemBuilder: (context, index) {
                     final value = all[index];
-                    final isSelected = value == selected;
                     return _FilterChip(
                       label: value,
-                      selected: isSelected,
-                      onTap: () => onSelected(value),
+                      selected: value == widget.selected,
+                      onTap: () => widget.onSelected(value),
                     );
                   },
                 ),
-                // The row scrolls; the fades say so instead of cutting a chip in half.
-                const _RowFade(edge: _RowFadeEdge.start),
-                const _RowFade(edge: _RowFadeEdge.end),
+                // Only where content continues: a fade on the edge that has more
+                // chips, so nothing is ever cut in half at the row edge.
+                if (!_atStart) const _RowFade(edge: _RowFadeEdge.start),
+                if (!_atEnd) const _RowFade(edge: _RowFadeEdge.end),
               ],
             ),
           ),
@@ -345,7 +382,6 @@ class _ChipRow extends StatelessWidget {
     );
   }
 }
-
 
 enum _RowFadeEdge { start, end }
 
