@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:tatweer_flutter_app/models/exercise.dart';
 import 'package:tatweer_flutter_app/screens/member/exercise_library_screen.dart';
 import 'package:tatweer_flutter_app/theme/app_theme.dart';
@@ -28,9 +27,26 @@ Future<void> _loadArabicFont() async {
   await loader.load();
 }
 
+/// The app's theme asks Google Fonts for Cairo at runtime, which a test cannot
+/// do. The renders use the same palette and the same family, loaded from disk.
 ThemeData _theme() {
-  final base = AppTheme.lightTheme;
-  return base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'Cairo'));
+  return ThemeData(
+    useMaterial3: true,
+    scaffoldBackgroundColor: AppTheme.background,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppTheme.primary,
+      primary: AppTheme.primary,
+      secondary: AppTheme.accentLime,
+      surface: Colors.white,
+    ),
+    fontFamily: 'Cairo',
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: true,
+      iconTheme: IconThemeData(color: AppTheme.textPrimary),
+    ),
+  );
 }
 
 Widget _wrap(Widget child) {
@@ -61,12 +77,7 @@ Future<void> _sizeSurface(WidgetTester tester) async {
 }
 
 void main() {
-  setUpAll(() async {
-    // The app asks Google Fonts for Cairo at runtime; in a test there is no
-    // network, so the family is loaded from disk instead of fetched.
-    GoogleFonts.config.allowRuntimeFetching = false;
-    await _loadArabicFont();
-  });
+  setUpAll(_loadArabicFont);
 
   testWidgets('exercise library: the full grid', (tester) async {
     await _sizeSurface(tester);
