@@ -62,6 +62,13 @@ pub fn run() {
                     app_dir(&handle)
                 ),
             );
+            /* --selftest: open the console with the flag the shim looks for, so
+             * a Windows runner can drive the storage proof by itself. */
+            if std::env::args().any(|a| a == "--selftest") {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.eval("location.replace('/gym.html?selftest=1')");
+                }
+            }
             check_updates(handle);
             Ok(())
         })

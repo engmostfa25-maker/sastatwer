@@ -53,6 +53,21 @@ jobs:
         shell: pwsh
         run: ./desktop/scripts/smoke-test.ps1
 
+      - name: Prove an offline payment lands in the app's own database
+        shell: pwsh
+        run: ./desktop/scripts/selftest-offline-payment.ps1
+
+      - name: Keep the offline proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-proof
+          path: |
+            selftest-desktop-log.txt
+            tatweer-after-first-run.db
+            tatweer-after-restart.db
+          if-no-files-found: warn
+
       - name: Collect the installers
         shell: pwsh
         run: |
