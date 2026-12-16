@@ -1,0 +1,649 @@
+{
+ "source": "https://github.com/namnq/workout-free-videos",
+ "tag": "v2.0.0",
+ "license": "CC0-1.0",
+ "licenseNote": "المكتبة كلها تحت CC0 1.0 — استخدام تجاري مسموح من غير كريديت. النسخة مسجلة بالـtag.",
+ "generatedFor": "Tatweer SAS — member app exercise library",
+ "count": 30,
+ "bundledCount": 8,
+ "bundledBytes": 3797976,
+ "totalBytes": 15396383,
+ "items": [
+  {
+   "slug": "dumbbell-bench-press",
+   "name": "بنش برس بالدمبل",
+   "nameEn": "Dumbbell Bench Press",
+   "muscle": "صدر",
+   "muscleKey": "chest",
+   "equipment": [
+    "دمبل",
+    "بنش"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "اضغط من منتصف الصدر والرسغ فوق الكوع على طول",
+    "خلي لوحي الكتف مضمومين وملزوقين في البنش",
+    "انزل بالدمبل في ثانيتين، واطلع من غير ما تنطط"
+   ],
+   "video": "/media/exercises/dumbbell-bench-press.mp4",
+   "bundled": true,
+   "bytes": 535961,
+   "sha256": "4a672966883d6720d51e95463ea0d2ea3f21aa4446ce3577dfd51e223f176dc9",
+   "durationSec": 7.5
+  },
+  {
+   "slug": "incline-bench-press",
+   "name": "بنش مائل بالبار",
+   "nameEn": "Incline Bench Press",
+   "muscle": "صدر",
+   "muscleKey": "chest",
+   "equipment": [
+    "بار",
+    "بنش"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "خلي ميل البنش بين ٣٠ و٤٥ درجة",
+    "البار يلمس أعلى الصدر",
+    "اطلع بالبار لفوق ولفوق شوية للخلف"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/incline-bench-press.mp4",
+   "bundled": false,
+   "bytes": 491230,
+   "sha256": "862c4522582458244eaf207eb931fbd5e4f237f41f9f4842be80e11b667d85b4",
+   "durationSec": 8
+  },
+  {
+   "slug": "chest-dip",
+   "name": "غطس للصدر على المتوازي",
+   "nameEn": "Chest Dip",
+   "muscle": "صدر",
+   "muscleKey": "chest",
+   "equipment": [
+    "متوازي"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "ميّل جسمك للأمام شوية",
+    "انزل لحد ما الكتف يبقى تحت الكوع بشوية",
+    "اطلع من غير ما تقفل الكوع بقوة"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/chest-dip.mp4",
+   "bundled": false,
+   "bytes": 503569,
+   "sha256": "0996d992fec2fd8cb5ca48155a78118d72bc0dbec3cdd59a60a531faf5f303fd",
+   "durationSec": 7.7
+  },
+  {
+   "slug": "military-press",
+   "name": "برس كتف بالبار",
+   "nameEn": "Overhead Press",
+   "muscle": "كتف",
+   "muscleKey": "shoulders",
+   "equipment": [
+    "بار"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "شد البطن واضغط الجلوتس قبل كل تكرار",
+    "اضغط في خط مستقيم من عند الوش لفوق",
+    "اختم والبايسبس جنب ودانك"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/military-press.mp4",
+   "bundled": false,
+   "bytes": 570359,
+   "sha256": "58ea0205a5fa98cd3d5ecb9dc5f1d8ec198a7b5336b505918a0ae4f7df3d1320",
+   "durationSec": 8
+  },
+  {
+   "slug": "dumbbell-lateral-raise",
+   "name": "رف جانبي بالدمبل",
+   "nameEn": "Dumbbell Lateral Raise",
+   "muscle": "كتف",
+   "muscleKey": "shoulders",
+   "equipment": [
+    "دمبل"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "لف الكوع شوية وثبته",
+    "ارفع لحد مستوى الكتف وخلي الكوع هو اللي يقود",
+    "انزل بالراحة من غير أي مرجحة"
+   ],
+   "video": "/media/exercises/dumbbell-lateral-raise.mp4",
+   "bundled": true,
+   "bytes": 317798,
+   "sha256": "a9add5a9e8d0aaa4b5667bc11e3422c802a3a35942011de18cfd04b37d1f3e18",
+   "durationSec": 6.8
+  },
+  {
+   "slug": "close-grip-bench-press",
+   "name": "بنش قبضة ضيقة",
+   "nameEn": "Close-Grip Bench Press",
+   "muscle": "ترايسبس",
+   "muscleKey": "triceps",
+   "equipment": [
+    "بار",
+    "بنش"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "خلي المسافة بين إيديك بعرض الكتف",
+    "حافظ على الكوع ملزوق في الجسم",
+    "البار يلمس أسفل الصدر، واطلع لحد ما تفرد"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/close-grip-bench-press.mp4",
+   "bundled": false,
+   "bytes": 544845,
+   "sha256": "8fd6eebecac7baf42150feb653f76e74aa1b638a6eec74b991dac77a2a237217",
+   "durationSec": 8
+  },
+  {
+   "slug": "ez-bar-skullcrusher",
+   "name": "سكل كراشر بالبار المتعرج",
+   "nameEn": "EZ Bar Skullcrusher",
+   "muscle": "ترايسبس",
+   "muscleKey": "triceps",
+   "equipment": [
+    "بار متعرج",
+    "بنش"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "خلي العضد (الذراع العلوي) عمودي",
+    "انزل بالبار ناحية الجبهة",
+    "حرّك من الكوع بس"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/ez-bar-skullcrusher.mp4",
+   "bundled": false,
+   "bytes": 580309,
+   "sha256": "b921addf1f8e8417f7b62b4c8c47ca45b13edaaa34269429a7407902bb888ad1",
+   "durationSec": 7
+  },
+  {
+   "slug": "standing-barbell-curl",
+   "name": "بايسبس بالبار واقف",
+   "nameEn": "Standing Barbell Curl",
+   "muscle": "بايسبس",
+   "muscleKey": "biceps",
+   "equipment": [
+    "بار"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "الكوع ملزوق في جنبك ومش بيتحرك",
+    "اطلع من غير ما تميل لورا",
+    "انزل لآخر مدى لحد ما تفرد الدراع"
+   ],
+   "video": "/media/exercises/standing-barbell-curl.mp4",
+   "bundled": true,
+   "bytes": 410834,
+   "sha256": "f4b18a0452de7b5fc10fe7fc8dd73ccda67204bd0bab788aef3bfcafe5f2b182",
+   "durationSec": 8
+  },
+  {
+   "slug": "incline-dumbbell-curl",
+   "name": "بايسبس بالدمبل على بنش مائل",
+   "nameEn": "Incline Dumbbell Curl",
+   "muscle": "بايسبس",
+   "muscleKey": "biceps",
+   "equipment": [
+    "دمبل",
+    "بنش"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "سيب الدراع يتدلى لورا الجسم على طول",
+    "اطلع والكوع ثابت في مكانه",
+    "اضغط في الأعلى وانزل بالراحة"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/incline-dumbbell-curl.mp4",
+   "bundled": false,
+   "bytes": 568802,
+   "sha256": "515edca026978f7305e566403a578d19a203712fe2ac4e6c8fde4a9b8ef07e22",
+   "durationSec": 8
+  },
+  {
+   "slug": "barbell-shrug",
+   "name": "شراغ بالبار (ترابيس)",
+   "nameEn": "Barbell Shrug",
+   "muscle": "ترابيس",
+   "muscleKey": "traps",
+   "equipment": [
+    "بار"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "قف مستقييم والدراع مفرود",
+    "ارفع كتفك ناحية ودنك",
+    "استنى ثانية في الأعلى من غير لف الكتف"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/barbell-shrug.mp4",
+   "bundled": false,
+   "bytes": 361259,
+   "sha256": "af3f75530fcbc75d97529a03b2bfeff3729abfb9046752f1a712d848997e046f",
+   "durationSec": 6.3
+  },
+  {
+   "slug": "bent-over-row",
+   "name": "سحب بار منحني",
+   "nameEn": "Barbell Bent-Over Row",
+   "muscle": "ظهر علوي",
+   "muscleKey": "upperBack",
+   "equipment": [
+    "بار"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "اتني من الوسط لـ٤٥ درجة وضهرك مستقيم",
+    "اسحب البار لحد السرة",
+    "انزل من غير ما تفقد وضع الانحناء"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/bent-over-row.mp4",
+   "bundled": false,
+   "bytes": 531910,
+   "sha256": "bc4a8c75c6a3896f7206dcc12b9c31059f3a5c697d135a6b917bdd78636a0157",
+   "durationSec": 8
+  },
+  {
+   "slug": "lat-pull-down",
+   "name": "سحب علوي (لات بول داون)",
+   "nameEn": "Lat Pulldown",
+   "muscle": "لاتس",
+   "muscleKey": "lats",
+   "equipment": [
+    "كابل"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "امسك أوسع من عرض الكتف بشوية",
+    "اسحب البار لحد أعلى الصدر",
+    "اطلع بالبار لفوق بالتحكم لآخر مدى"
+   ],
+   "video": "/media/exercises/lat-pull-down.mp4",
+   "bundled": true,
+   "bytes": 488608,
+   "sha256": "6e036970d11a21751ff82f0f510210aadd735fed2028dfd048d75ae19d35942f",
+   "durationSec": 8
+  },
+  {
+   "slug": "wide-grip-pull-up",
+   "name": "عقلة قبضة واسعة",
+   "nameEn": "Wide-Grip Pull-Up",
+   "muscle": "لاتس",
+   "muscleKey": "lats",
+   "equipment": [
+    "عقلة"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "ابدأ من تعليق كامل والدراع مفرود",
+    "اسحب صدرك ناحية البار",
+    "انزل لآخر مدى في كل تكرار"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/wide-grip-pull-up.mp4",
+   "bundled": false,
+   "bytes": 419675,
+   "sha256": "36cd4dd2c16527e1fc191e5f771a72dd28e4c4e66f8ad29b4af003c2f6ff4e93",
+   "durationSec": 5.8
+  },
+  {
+   "slug": "seated-cable-row",
+   "name": "سحب أرضي بالكابل",
+   "nameEn": "Seated Cable Row",
+   "muscle": "ظهر علوي",
+   "muscleKey": "upperBack",
+   "equipment": [
+    "كابل"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "اقعد مستقيم وركبك متنية شوية",
+    "اسحب المقبض لحد الضلوع السفلية",
+    "سيب لوح الكتف تمتد لقدام في الرجوع"
+   ],
+   "video": "/media/exercises/seated-cable-row.mp4",
+   "bundled": true,
+   "bytes": 432526,
+   "sha256": "855c11d0f0d9ed68ee342208832d94c93e40f9ed9f799fcc86812cef38ad28ef",
+   "durationSec": 7.3
+  },
+  {
+   "slug": "barbell-back-squat",
+   "name": "سكوات خلفي بالبار",
+   "nameEn": "Barbell Back Squat",
+   "muscle": "أمامية الفخذ",
+   "muscleKey": "quads",
+   "equipment": [
+    "بار"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "شد البطن قبل ما تنزل",
+    "الركبة تمشي في نفس خط الصوابع",
+    "اطلع بالضغط على القدم كلها"
+   ],
+   "video": "/media/exercises/barbell-back-squat.mp4",
+   "bundled": true,
+   "bytes": 589793,
+   "sha256": "efeb07ad150adda0c4fb9c54ef8935d6ba72b20cbb9eb44fe83048b0725163f6",
+   "durationSec": 8
+  },
+  {
+   "slug": "leg-press",
+   "name": "دفع أرجل (ليج برس)",
+   "nameEn": "Leg Press",
+   "muscle": "أمامية الفخذ",
+   "muscleKey": "quads",
+   "equipment": [
+    "جهاز"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "القدم بعرض الكتف في منتصف المنصة",
+    "انزل لحد ما الركبة توصل ٩٠ درجة تقريباً",
+    "مش تقفل الركبة في الآخر"
+   ],
+   "video": "/media/exercises/leg-press.mp4",
+   "bundled": true,
+   "bytes": 667366,
+   "sha256": "8c176158b027eef44a33513b04cf83559605ce1b5237b48eeaf1fb9d03fcca76",
+   "durationSec": 8
+  },
+  {
+   "slug": "machine-hack-squat",
+   "name": "هاك سكوات",
+   "nameEn": "Hack Squat",
+   "muscle": "أمامية الفخذ",
+   "muscleKey": "quads",
+   "equipment": [
+    "جهاز"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "ضهرك ملزوق في المسند على طول",
+    "انزل لتحت بالتحكم",
+    "اطلع بالضغط على منتصف القدم"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/machine-hack-squat.mp4",
+   "bundled": false,
+   "bytes": 750603,
+   "sha256": "2ffcdc5d4cbf60039907ac528d9d1c20dc10c0752febaadb76fd7a72cc87b984",
+   "durationSec": 8
+  },
+  {
+   "slug": "stiff-leg-deadlift",
+   "name": "ديدليفت روماني",
+   "nameEn": "Stiff-Leg Deadlift",
+   "muscle": "خلفية الفخذ",
+   "muscleKey": "hamstrings",
+   "equipment": [
+    "بار"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "ركبة متنية شوية والبار قريب من رجلك",
+    "اتني من الوسط لحد ما تحس بشد قوي في خلفية الفخذ",
+    "ارجع بدفع الحوض لقدام"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/stiff-leg-deadlift.mp4",
+   "bundled": false,
+   "bytes": 421810,
+   "sha256": "0eb070d20b01b5c6c53744ae0934c7d2f69f2fbc6303cf7a8b7d42fa05cfcc03",
+   "durationSec": 8
+  },
+  {
+   "slug": "seated-leg-curl",
+   "name": "ثني أرجل جالس",
+   "nameEn": "Seated Leg Curl",
+   "muscle": "خلفية الفخذ",
+   "muscleKey": "hamstrings",
+   "equipment": [
+    "جهاز"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "خلي الركبة على نفس محور الجهاز",
+    "اسحب الوسادة تحت الكرسي",
+    "ارجع بالراحة وخلي العضلة مشدودة"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/seated-leg-curl.mp4",
+   "bundled": false,
+   "bytes": 530075,
+   "sha256": "f88603a2d40de9d742dccdccd88e44a7abb7d2504aa6dabb8b0c4098b829f2b0",
+   "durationSec": 6.8
+  },
+  {
+   "slug": "barbell-hip-thrust",
+   "name": "دفع حوض بالبار",
+   "nameEn": "Barbell Hip Thrust",
+   "muscle": "جلوتس",
+   "muscleKey": "glutes",
+   "equipment": [
+    "بار",
+    "بنش"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "أعلى ضهرك على حرف البنش والبار على الحوض",
+    "ادفع من كعبك لحد ما تفرد الحوض بالكامل",
+    "ذقنك مدفون والضلوع لتحت في الأعلى"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/barbell-hip-thrust.mp4",
+   "bundled": false,
+   "bytes": 479580,
+   "sha256": "5a398e255028ed9b9344872d33cc23b0df577665b03ae6590c808cc7f8510e44",
+   "durationSec": 7
+  },
+  {
+   "slug": "standing-machine-calf-raise",
+   "name": "سمانة واقف على الجهاز",
+   "nameEn": "Standing Calf Raise",
+   "muscle": "سمانة",
+   "muscleKey": "calves",
+   "equipment": [
+    "جهاز"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "مقدمة القدم على حرف المنصة",
+    "اطلع لأعلى نقطة ممكنة",
+    "انزل لحد ما تحس بتمدد كامل"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/standing-machine-calf-raise.mp4",
+   "bundled": false,
+   "bytes": 457605,
+   "sha256": "722bcb2ff5d63b6a295d950bdd8b9013d961c289611946f1c207106deefc9844",
+   "durationSec": 8
+  },
+  {
+   "slug": "seated-calf-raise",
+   "name": "سمانة جالس",
+   "nameEn": "Seated Calf Raise",
+   "muscle": "سمانة",
+   "muscleKey": "calves",
+   "equipment": [
+    "جهاز"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "الوسادة فوق الركبة بالظبط",
+    "اضغط من فوق الصباع الكبير",
+    "استنى شوية في وضع التمدد"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/seated-calf-raise.mp4",
+   "bundled": false,
+   "bytes": 557530,
+   "sha256": "85c92922dd116ca5011688c9862b4bedad61095535dec1dd22dcd262a17682cd",
+   "durationSec": 5.5
+  },
+  {
+   "slug": "nordic-hamstring-curl",
+   "name": "نورديك لخلفية الفخذ",
+   "nameEn": "Nordic Hamstring Curl",
+   "muscle": "خلفية الفخذ",
+   "muscleKey": "hamstrings",
+   "equipment": [
+    "وزن الجسم"
+   ],
+   "level": "متقدم",
+   "cues": [
+    "اركع وخلي كعبك مثبت",
+    "نزّل جسمك لقدام بأقصى بطء تقدر عليه",
+    "استقبل نفسك بإيديك وارجع لورا"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/nordic-hamstring-curl.mp4",
+   "bundled": false,
+   "bytes": 625988,
+   "sha256": "ebe48b779a3e0d6d05ae6da4c0e169141ad6ac0d8f79b07378d9165082df044a",
+   "durationSec": 8
+  },
+  {
+   "slug": "sit-up",
+   "name": "بطن (سيت أب)",
+   "nameEn": "Sit-Up",
+   "muscle": "بطن",
+   "muscleKey": "abs",
+   "equipment": [
+    "وزن الجسم"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "ثبّت رجلك والركبة متنية",
+    "اطلع فقرة فقرة",
+    "انزل بالراحة لحد الأرض"
+   ],
+   "video": "/media/exercises/sit-up.mp4",
+   "bundled": true,
+   "bytes": 355090,
+   "sha256": "c627ecaf66037b3b7865dfa611c9d4f1db576758e625bb235bd537f5281bf314",
+   "durationSec": 5
+  },
+  {
+   "slug": "lying-floor-leg-raise",
+   "name": "رفع أرجل مستلقي",
+   "nameEn": "Lying Leg Raise",
+   "muscle": "بطن",
+   "muscleKey": "abs",
+   "equipment": [
+    "وزن الجسم"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "اضغط أسفل ضهرك في الأرض",
+    "ارفع رجلك مفرودة لحد ما تبقى عمودية",
+    "انزل لحد ما تقرب من الأرض بشوية"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/lying-floor-leg-raise.mp4",
+   "bundled": false,
+   "bytes": 593734,
+   "sha256": "00d60f108cf9e28b55ca1871c777d78359f6bfb070ca604ee8074a2028f36716",
+   "durationSec": 8
+  },
+  {
+   "slug": "weighted-crunch",
+   "name": "كرانش بثقل",
+   "nameEn": "Weighted Plate Crunch",
+   "muscle": "بطن",
+   "muscleKey": "abs",
+   "equipment": [
+    "طارة وزن"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "امسك الطارة على صدرك",
+    "قرب ضلوعك من حوضك",
+    "ازفر بقوة في الأعلى"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/weighted-crunch.mp4",
+   "bundled": false,
+   "bytes": 515602,
+   "sha256": "94ca8aa1346a66ec4477be3dd6f4d276b82fd6d27460029a36c36af0bc75eef5",
+   "durationSec": 8
+  },
+  {
+   "slug": "tall-kneeling-cable-chop",
+   "name": "قطع الكابل من أعلى (أوبليك)",
+   "nameEn": "Kneeling Cable Chop",
+   "muscle": "أوبليك",
+   "muscleKey": "obliques",
+   "equipment": [
+    "كابل"
+   ],
+   "level": "متوسط",
+   "cues": [
+    "ابدأ من ناحية عالية",
+    "اقطع لتحت بالعرض على جسمك",
+    "خلي الحوض في اتجاه قدام وميتلفش"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/tall-kneeling-cable-chop.mp4",
+   "bundled": false,
+   "bytes": 536918,
+   "sha256": "f832c70f2dec70a83672e084b6871caafc8394fe7f6d61a86b0954c14dade629",
+   "durationSec": 8
+  },
+  {
+   "slug": "superman",
+   "name": "سوبرمان (أسفل الظهر)",
+   "nameEn": "Superman",
+   "muscle": "أسفل الظهر",
+   "muscleKey": "lowerBack",
+   "equipment": [
+    "وزن الجسم"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "نام على بطنك ودراعك مفرود لقدام",
+    "ارفع دراعك ورجلك مع بعض",
+    "استنى ثانيتين في الأعلى"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/superman.mp4",
+   "bundled": false,
+   "bytes": 507965,
+   "sha256": "3338ecce8e2991629c79fc7d4315dfd94c679ee18531614c8de716b7466f97bd",
+   "durationSec": 8
+  },
+  {
+   "slug": "it-band-foam-rolling",
+   "name": "تدليك الشريط الحرقفي بالرول",
+   "nameEn": "IT Band Foam Rolling",
+   "muscle": "الشريط الحرقفي",
+   "muscleKey": "itBand",
+   "equipment": [
+    "رول فوم"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "نام على جنبك والرول تحت فخذك",
+    "اتمرجح من الحوض لحد فوق الركبة",
+    "استنى على النقط المشدودة نفس واحد"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/it-band-foam-rolling.mp4",
+   "bundled": false,
+   "bytes": 547525,
+   "sha256": "232f2ee8fe2032a1ed025396dadeefc7c4e38da3a13788c535b7a875f78fb991",
+   "durationSec": 8
+  },
+  {
+   "slug": "deep-squat-prying",
+   "name": "فتح الحوض في السكوات العميق",
+   "nameEn": "Deep Squat Pry",
+   "muscle": "داخل الفخذ",
+   "muscleKey": "adductors",
+   "equipment": [
+    "وزن الجسم"
+   ],
+   "level": "مبتدئ",
+   "cues": [
+    "انزل في سكوات عميق وكعبك على الأرض",
+    "ادفع ركبك لبرة بالكوع",
+    "اتنقل يمين وشمال بالراحة"
+   ],
+   "video": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/deep-squat-prying.mp4",
+   "bundled": false,
+   "bytes": 501514,
+   "sha256": "0fab2ae96ce1b097d64afc1533ffb62c5dbb0eaa9b1e5f0010d92c0ddbe59bf5",
+   "durationSec": 8
+  }
+ ]
+}
