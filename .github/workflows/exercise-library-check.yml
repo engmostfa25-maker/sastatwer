@@ -1,0 +1,68 @@
+name: Exercise library checks (screens)
+
+# Runs the library's model tests and renders the real screens to PNGs, so the
+# review sees the member screen as the app draws it, not a mockup.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tatweer_flutter_app/lib/models/exercise.dart'
+      - 'tatweer_flutter_app/lib/services/exercise_library_service.dart'
+      - 'tatweer_flutter_app/lib/screens/member/exercise_library_screen.dart'
+      - 'tatweer_flutter_app/lib/screens/member/tabs/workouts_tab.dart'
+      - 'tatweer_flutter_app/test/**'
+      - '.github/workflows/exercise-library-check.yml'
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  FLUTTER_SHA256: '2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tatweer_flutter_app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned Flutter SDK
+        working-directory: .
+        run: |
+          set -euo pipefail
+          url="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          curl -fsSL "$url" -o "$RUNNER_TEMP/flutter.tar.xz"
+          echo "${FLUTTER_SHA256}  $RUNNER_TEMP/flutter.tar.xz" | sha256sum -c -
+          tar -xf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Resolve dependencies
+        run: |
+          set -euo pipefail
+          flutter config --no-analytics
+          flutter --version
+          flutter pub get
+
+      - name: Cairo font, so the Arabic renders instead of test boxes
+        run: |
+          set -euo pipefail
+          mkdir -p test/fonts
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf" \
+            -o test/fonts/Cairo-Variable.ttf
+          ls -l test/fonts
+
+      - name: Model, filter and data-contract tests
+        run: flutter test test/exercise_library_test.dart
+
+      - name: Render the screens
+        run: flutter test --update-goldens test/golden/exercise_library_golden_test.dart
+
+      - name: Upload the renders
+        uses: actions/upload-artifact@v4
+        with:
+          name: exercise-library-screens
+          path: tatweer_flutter_app/test/golden/goldens/*.png
+          if-no-files-found: error
+          retention-days: 30

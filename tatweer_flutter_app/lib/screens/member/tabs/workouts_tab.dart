@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../theme/app_theme.dart';
 import '../../../services/local_cache_service.dart';
+import '../exercise_library_screen.dart';
 
 class WorkoutsTab extends StatefulWidget {
   final VoidCallback? onRequestInbody;
@@ -472,6 +473,69 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
                   ),
                 ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // 2b. EXERCISE LIBRARY: the same 30 exercises the member page shows,
+          // each with its video and cues. Videos stream on demand.
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ExerciseLibraryScreen()),
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppTheme.primary, AppTheme.primaryDark],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.primary.withValues(alpha: 0.25),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(LucideIcons.dumbbell, color: Colors.white, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'مكتبة التمارين',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Colors.white),
+                        ),
+                        SizedBox(height: 3),
+                        Text(
+                          '٣٠ تمرين بالفيديو والخطوات — يشتغل من غير نت بعد أول مشاهدة',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 14),
+                ],
+              ),
             ),
           ),
 
