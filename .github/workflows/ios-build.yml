@@ -9,7 +9,7 @@ name: iOS build (unsigned check)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, store-readiness]
     paths:
       - 'tatweer_flutter_app/ios/**'
       - 'tatweer_flutter_app/lib/**'
