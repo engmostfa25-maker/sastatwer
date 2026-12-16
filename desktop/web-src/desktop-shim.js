@@ -136,7 +136,7 @@
         if (ok) window.Outbox.flush();
       }
     });
-  }).catch(function (e) { log('shim-error ' + (e && e.message)); });
+  }).catch(function (e) { log('shim-error ' + (typeof e === 'string' ? e : (e && e.message) || JSON.stringify(e))); });
 
   setInterval(function () { probe().then(setNet); }, 20000);
   });

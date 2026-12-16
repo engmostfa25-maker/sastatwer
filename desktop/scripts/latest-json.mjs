@@ -22,7 +22,10 @@ if (!sigName) {
 
 const repo = process.env.GITHUB_REPOSITORY || 'engmostfa25-maker/sastatwer';
 const tag = process.env.GITHUB_REF_NAME || 'desktop-v' + conf.version;
-const url = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + encodeURIComponent(msi);
+/* GitHub replaces spaces in an uploaded asset name with dots, so the URL has to
+ * use the name the asset really gets or the app downloads a 404. */
+const assetName = msi.replace(/ /g, '.');
+const url = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + encodeURIComponent(assetName);
 
 const feed = {
   version: conf.version,
