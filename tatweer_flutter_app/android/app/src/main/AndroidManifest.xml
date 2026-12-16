@@ -20,6 +20,8 @@
 
     <application
         android:label="@string/app_name"
+        android:enableOnBackInvokedCallback="true"
+        android:enableOnBackInvokedCallback="true"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:fullBackupContent="false"

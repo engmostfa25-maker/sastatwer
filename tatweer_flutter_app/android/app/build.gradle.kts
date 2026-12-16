@@ -22,7 +22,7 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = 34
+        targetSdk = 36
         // One APK for the phones people actually carry. The fat build shipped
         // arm64, armeabi-v7a and x86_64, which put three copies of the Flutter
         // engine and the OCR library in one 94 MB download.
