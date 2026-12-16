@@ -85,6 +85,13 @@ export async function ensureStateLoaded() {
         if (Array.isArray(data.classBookings)) state.classBookings = data.classBookings;
         if (data.otps && typeof data.otps === 'object') state.otps = data.otps;
         if (data.stats) state.stats = { ...state.stats, ...data.stats };
+        if (data.camera && typeof data.camera === 'object') {
+          state.camera = {
+            settings: data.camera.settings || {},
+            devices: data.camera.devices || {},
+            bridge: data.camera.bridge || {}
+          };
+        }
         isLoadedFromBlob = true;
     }
   } catch (err) {
@@ -103,6 +110,7 @@ export async function persistState() {
       stats: state.stats,
       members: state.members,
       facilities: state.facilities,
+      camera: state.camera || { settings: {}, devices: {}, bridge: {} },
       trainers: state.trainers,
       orders: state.orders,
       products: state.products,
@@ -149,6 +157,9 @@ export async function persistState() {
 // Central Cloud Data Store for Tatweer SAS Ecosystem (Web + Mobile Sync)
 
 let state = {
+  // Reception camera: one settings row per facility, the hashed device key the
+  // bridge presents, and the last thing the bridge told us.
+  camera: { settings: {}, devices: {}, bridge: {} },
   stats: {
     liveOccupancy: 0,
     maxCapacity: 100,
@@ -1355,4 +1366,51 @@ export async function cancelClassBooking(bookingId) {
     return true;
   }
   return false;
+}
+
+// ------------------------------------------------------- reception camera
+// The camera password leaves this module in the clear only on the one
+// device-key endpoint the bridge calls.
+
+export function getCameraSettingsRow(facilityId) {
+  return (state.camera.settings || {})[facilityId] || null;
+}
+
+export async function saveCameraSettingsRow(facilityId, row) {
+  if (!state.camera.settings) state.camera.settings = {};
+  state.camera.settings[facilityId] = row;
+  await persistState();
+  return row;
+}
+
+export function getCameraDeviceRow(facilityId) {
+  return (state.camera.devices || {})[facilityId] || null;
+}
+
+export async function saveCameraDeviceRow(facilityId, row) {
+  if (!state.camera.devices) state.camera.devices = {};
+  state.camera.devices[facilityId] = row;
+  await persistState();
+  return row;
+}
+
+export function findCameraDeviceByKeyHash(hash) {
+  const devices = state.camera.devices || {};
+  for (const facilityId of Object.keys(devices)) {
+    if (devices[facilityId] && devices[facilityId].keyHash === hash) {
+      return { facilityId, device: devices[facilityId] };
+    }
+  }
+  return null;
+}
+
+export function getCameraBridgeRow(facilityId) {
+  return (state.camera.bridge || {})[facilityId] || null;
+}
+
+export async function saveCameraBridgeRow(facilityId, row) {
+  if (!state.camera.bridge) state.camera.bridge = {};
+  state.camera.bridge[facilityId] = row;
+  await persistState();
+  return row;
 }

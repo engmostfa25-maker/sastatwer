@@ -1,0 +1,6 @@
+{
+  "systemUrl": "https://sas-dusky.vercel.app",
+  "deviceKey": "cam_dev_REPLACE_WITH_THE_KEY_FROM_THE_CAMERA_SCREEN",
+  "port": 8787,
+  "ffmpegPath": "ffmpeg"
+}

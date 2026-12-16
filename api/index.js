@@ -64,6 +64,31 @@ import {
   memberSessionEpoch,
   findMemberForSession
 } from './store.js';
+import {
+  getCameraSettingsRow,
+  saveCameraSettingsRow,
+  getCameraDeviceRow,
+  saveCameraDeviceRow,
+  findCameraDeviceByKeyHash,
+  getCameraBridgeRow,
+  saveCameraBridgeRow
+} from './_store.js';
+import {
+  CAMERA_BRANDS,
+  brandByKey,
+  isKnownBrand,
+  cameraSecretConfigured,
+  encryptSecret,
+  decryptSecret,
+  newDeviceKey,
+  hashDeviceKey,
+  cleanHost,
+  cleanPort,
+  cleanRtspPath,
+  unescapeHtml,
+  decodeBase64Url
+} from '../lib/camera.js';
+
 import { getTrainerById } from './repositories/trainers.js';
 import { listProducts, addProduct, updateProduct, productFacility, createSale, listOrders, setOrderStatus, createMemberOrder } from './repositories/_pos.js';
 import { listLeads, addLead as addLeadRow, deleteLead as deleteLeadRow, convertLead as convertLeadRow } from './repositories/_leads.js';
@@ -227,7 +252,11 @@ export default async function handler(req, res) {
   // A cron invocation carries no session: it proves itself with CRON_SECRET
   // inside its own handler, and is refused there when the secret is missing.
   const isCronPath = pathname.startsWith('/api/cron/');
-  if (!isPublicPath && !isPublicGet && !isPublicLead && !isPublicReceipt && !isPublicDeviceStatus && !isCronPath) {
+  // The bridge on the reception PC authenticates with a device key, not a staff
+  // session: nobody is logged in on that machine. These two paths check the key
+  // themselves, inside the camera block below.
+  const isCameraDevicePath = pathname === '/api/camera/device/config' || pathname === '/api/camera/device/state';
+  if (!isPublicPath && !isPublicGet && !isPublicLead && !isPublicReceipt && !isPublicDeviceStatus && !isCronPath && !isCameraDevicePath) {
     if (!session) {
       return res.status(401).json({ success: false, code: 'AUTH_REQUIRED', message: 'يرجى تسجيل الدخول أولاً' });
     }
@@ -4130,6 +4159,186 @@ export default async function handler(req, res) {
       const ok = await deleteClassRow(facilityCode, id);
       return res.status(200).json({ success: ok, message: ok ? 'تم حذف الحصة' : 'الحصة غير موجودة' });
     }
+  }
+
+  // -------------------------------------------------------------
+  // Reception camera: settings for the gym, config and state for the bridge
+  // -------------------------------------------------------------
+  if (pathname === '/api/camera/settings' || pathname === '/api/camera/device-key'
+      || pathname === '/api/camera/device/config' || pathname === '/api/camera/device/state') {
+    const cameraFacilityId = () => {
+      if (isSuper) return String(searchParams.get('facilityId') || req.headers['x-facility-id'] || 'FAC-01');
+      return session && session.facilityId ? String(session.facilityId) : null;
+    };
+    const facilityExists = (id) => (getFacilities() || []).some((f) => String(f.id) === String(id));
+
+    const publicSettings = (row) => {
+      if (!row) {
+        return {
+          brand: 'generic', host: '', port: 554, username: '', rtspPath: '',
+          onvif: true, snapshotIntervalSeconds: 30, hasPassword: false, updatedAt: null
+        };
+      }
+      return {
+        brand: row.brand || 'generic',
+        host: row.host || '',
+        port: row.port || 554,
+        username: row.username || '',
+        rtspPath: row.rtspPath || '',
+        onvif: row.onvif !== false,
+        snapshotIntervalSeconds: row.snapshotIntervalSeconds || 30,
+        hasPassword: Boolean(row.passwordBlob),
+        updatedAt: row.updatedAt || null
+      };
+    };
+
+    const bridgeView = (row) => (row ? {
+      connected: Boolean(row.connected),
+      lastSeenAt: row.lastSeenAt || null,
+      lastFrameAt: row.lastFrameAt || null,
+      lastError: row.lastError || null,
+      resolvedPath: row.resolvedPath || null,
+      resolvedBrand: row.resolvedBrand || null,
+      bridgeVersion: row.bridgeVersion || null,
+      hostname: row.hostname || null
+    } : null);
+
+    // ---- the bridge's two endpoints: device key only, no staff session ----
+    if (isCameraDevicePath) {
+      const provided = req.headers['x-device-key'] || '';
+      const found = provided ? findCameraDeviceByKeyHash(hashDeviceKey(provided)) : null;
+      if (!found) {
+        return res.status(401).json({ success: false, code: 'DEVICE_KEY_INVALID', message: 'مفتاح الجهاز غير صحيح أو ملغي' });
+      }
+      const device = found.device;
+      const facilityId = found.facilityId;
+
+      if (pathname === '/api/camera/device/config' && req.method === 'GET') {
+        const row = getCameraSettingsRow(facilityId);
+        let password = '';
+        if (row && row.passwordBlob) {
+          try {
+            password = decryptSecret(row.passwordBlob);
+          } catch (e) {
+            console.error('camera password could not be decrypted:', e.message);
+            return res.status(500).json({ success: false, message: 'الباسورد المشفّر مش قابل للفك على السيرفر ده — تأكد إن CAMERA_SECRET هو نفسه اللي اتخزن بيه' });
+          }
+        }
+        await saveCameraDeviceRow(facilityId, { ...device, lastSeenAt: new Date().toISOString() });
+        return res.status(200).json({
+          success: true,
+          facilityId,
+          camera: {
+            brand: row ? (row.brand || 'generic') : 'generic',
+            host: row ? (row.host || '') : '',
+            port: row ? (row.port || 554) : 554,
+            username: row ? (row.username || '') : '',
+            password,
+            rtspPath: row ? (row.rtspPath || '') : '',
+            onvif: row ? row.onvif !== false : true,
+            snapshotIntervalSeconds: row ? (row.snapshotIntervalSeconds || 30) : 30
+          }
+        });
+      }
+
+      if (pathname === '/api/camera/device/state' && req.method === 'POST') {
+        const now = new Date().toISOString();
+        const previous = getCameraBridgeRow(facilityId) || {};
+        await saveCameraBridgeRow(facilityId, {
+          connected: body.connected === true,
+          lastFrameAt: body.lastFrameAt || previous.lastFrameAt || null,
+          lastError: body.lastError || null,
+          // the body sanitiser escapes "/" — put it back before storing a path
+          resolvedPath: body.resolvedPath ? cleanRtspPath(unescapeHtml(body.resolvedPath)) : null,
+          resolvedBrand: isKnownBrand(body.resolvedBrand) ? body.resolvedBrand : null,
+          bridgeVersion: body.bridgeVersion || previous.bridgeVersion || null,
+          hostname: body.hostname || previous.hostname || null,
+          lastSeenAt: now
+        });
+        await saveCameraDeviceRow(facilityId, { ...device, lastSeenAt: now });
+        return res.status(200).json({ success: true, lastSeenAt: now });
+      }
+
+      return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    }
+
+    // ---- staff endpoints ----
+    if (!isStaff) return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'غير مصرح لك بإعداد الكاميرا' });
+    const facilityId = cameraFacilityId();
+    if (!facilityId) return res.status(400).json({ success: false, message: 'الصالة غير محددة' });
+    if (!facilityExists(facilityId)) return res.status(400).json({ success: false, message: 'الصالة غير موجودة' });
+
+    if (pathname === '/api/camera/settings' && req.method === 'GET') {
+      const row = getCameraSettingsRow(facilityId);
+      const device = getCameraDeviceRow(facilityId);
+      const bridge = getCameraBridgeRow(facilityId);
+      return res.status(200).json({
+        success: true,
+        facilityId,
+        brands: CAMERA_BRANDS.map((b) => ({ key: b.key, label: b.label, port: b.port })),
+        settings: publicSettings(row),
+        device: device ? { keyPrefix: device.keyPrefix || null, createdAt: device.createdAt || null, lastSeenAt: device.lastSeenAt || null } : null,
+        bridge: bridgeView(bridge),
+        secretConfigured: cameraSecretConfigured()
+      });
+    }
+
+    if (pathname === '/api/camera/settings' && req.method === 'POST') {
+      const brand = isKnownBrand(body.brand) ? body.brand : 'generic';
+      const host = body.host ? cleanHost(unescapeHtml(body.host)) : '';
+      if (body.host && !host) {
+        return res.status(400).json({ success: false, message: 'عنوان الكاميرا غير صحيح — اكتب IP زي 192.168.1.64 من غير http' });
+      }
+      const port = cleanPort(body.port, brandByKey(brand).port || 554);
+      const rtspPath = cleanRtspPath(unescapeHtml(body.rtspPath));
+      const username = unescapeHtml(String(body.username || '')).slice(0, 80);
+      const snapshotIntervalSeconds = Math.min(3600, Math.max(5, Number(body.snapshotIntervalSeconds) || 30));
+      const previous = getCameraSettingsRow(facilityId) || {};
+
+      // base64url from the console, so a / or & in the password survives the
+      // request-body sanitiser byte for byte. Plain text is accepted too, for
+      // scripted calls, and only the entities the sanitiser adds are undone.
+      const submittedPassword = decodeBase64Url(body.passwordB64) ?? (typeof body.password === 'string' ? unescapeHtml(body.password) : '');
+      let passwordBlob = previous.passwordBlob || null;
+      if (submittedPassword.length > 0) {
+        if (!cameraSecretConfigured()) {
+          return res.status(503).json({
+            success: false,
+            message: 'مش بنخزن باسورد الكاميرا من غير تشفير. حدّد CAMERA_SECRET في إعدادات السيرفر الأول.'
+          });
+        }
+        passwordBlob = encryptSecret(submittedPassword);
+      }
+
+      const row = {
+        brand, host, port, rtspPath, username,
+        onvif: body.onvif !== false,
+        snapshotIntervalSeconds,
+        passwordBlob,
+        updatedAt: new Date().toISOString()
+      };
+      await saveCameraSettingsRow(facilityId, row);
+      return res.status(200).json({ success: true, message: 'تم حفظ إعدادات الكاميرا', settings: publicSettings(row) });
+    }
+
+    if (pathname === '/api/camera/device-key' && req.method === 'POST') {
+      const key = newDeviceKey();
+      const row = {
+        keyHash: hashDeviceKey(key),
+        keyPrefix: key.slice(0, 16),
+        createdAt: new Date().toISOString(),
+        lastSeenAt: null
+      };
+      await saveCameraDeviceRow(facilityId, row);
+      return res.status(200).json({
+        success: true,
+        message: 'مفتاح الجهاز اتعمل. انسخه دلوقتي — مش هيظهر تاني.',
+        deviceKey: key,
+        keyPrefix: row.keyPrefix
+      });
+    }
+
+    return res.status(404).json({ success: false, message: 'المسار غير موجود' });
   }
 
   // Default fallback for any other route

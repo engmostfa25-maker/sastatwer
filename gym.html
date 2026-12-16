@@ -408,6 +408,16 @@
           <span class="hidden md:inline">إدارة الصالات</span>
         </button>
 
+
+        <!-- Reception camera: its own screen, because the bridge on the gym PC
+             serves the live picture and the console here only reads it -->
+        <a href="/camera.html" id="btn-camera-header"
+          class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-2xs transition-all cursor-pointer group active:scale-95"
+          title="كاميرا الاستقبال">
+          <i data-lucide="video" class="w-4 h-4 text-lime-300 group-hover:scale-110 transition-transform"></i>
+          <span class="hidden lg:inline">الكاميرا</span>
+        </a>
+
         <!-- Secondary actions in one menu: sections, platform panel, account -->
         <div class="relative">
           <button type="button" onclick="toggleHeaderMenu()" id="header-more-btn"

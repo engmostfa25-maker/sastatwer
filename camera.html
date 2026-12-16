@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="scroll-smooth">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تطوير — كاميرا الاستقبال</title>
+
+  <script>
+    // Same session wrapper the other console pages use.
+    (function () {
+      const _fetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        init = init || {};
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (url.includes('/api/')) {
+          let token = '';
+          try {
+            const s = JSON.parse(localStorage.getItem('fp_session') || 'null');
+            token = (s && s.token) || localStorage.getItem('tatweer_token') || '';
+          } catch (e) {
+            token = localStorage.getItem('tatweer_token') || '';
+          }
+          if (token) {
+            const headers = new Headers(init.headers || (typeof input !== 'string' && input && input.headers) || {});
+            headers.set('Authorization', 'Bearer ' + token);
+            init.headers = headers;
+          }
+          return _fetch(input, init).then(function (res) {
+            if (res.status === 401 && !url.includes('/api/auth/')) {
+              localStorage.removeItem('fp_session');
+              localStorage.removeItem('tatweer_token');
+              window.location.href = '/login.html';
+            }
+            return res;
+          });
+        }
+        return _fetch(input, init);
+      };
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { DEFAULT: '#0245ec', 50: '#eef3ff', 100: '#dce5ff', 600: '#0245ec', 700: '#0036c4' }
+          },
+          fontFamily: { ar: ['Cairo', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+
+<body class="bg-slate-100 font-ar text-slate-900">
+
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a href="/gym.html" class="w-10 h-10 rounded-xl bg-brand-50 text-brand flex items-center justify-center hover:bg-brand-100" title="رجوع للوحة">
+          <i data-lucide="arrow-right" class="w-5 h-5"></i>
+        </a>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold leading-tight">كاميرا الاستقبال</h1>
+          <p class="text-xs text-slate-500 leading-tight">اتصال الكاميرا، صورة حية، وحالة البريدج على جهاز الاستقبال</p>
+        </div>
+      </div>
+      <div id="save-state" class="text-xs text-slate-400"></div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+    <!-- bridge status -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5">
+      <div class="flex items-start justify-between gap-4 flex-wrap">
+        <div class="flex items-center gap-3">
+          <span id="bridge-dot" class="w-3 h-3 rounded-full bg-slate-300"></span>
+          <div>
+            <h2 class="font-bold text-sm">حالة البريدج</h2>
+            <p id="bridge-line" class="text-xs text-slate-500">بستعلم من السيرفر...</p>
+          </div>
+        </div>
+        <button onclick="loadAll()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold flex items-center gap-2">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i> تحديث
+        </button>
+      </div>
+      <div id="bridge-details" class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs hidden">
+        <div class="rounded-xl bg-slate-50 p-3">
+          <p class="text-slate-500 mb-1">آخر تواصل</p>
+          <p id="bridge-last-seen" class="font-bold">—</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 p-3">
+          <p class="text-slate-500 mb-1">آخر صورة</p>
+          <p id="bridge-last-frame" class="font-bold">—</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 p-3">
+          <p class="text-slate-500 mb-1">مسار الكاميرا اللي اتأكد</p>
+          <p id="bridge-path" class="font-bold break-all" dir="ltr">—</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 p-3">
+          <p class="text-slate-500 mb-1">جهاز الاستقبال</p>
+          <p id="bridge-host" class="font-bold break-all">—</p>
+        </div>
+      </div>
+      <p id="bridge-error" class="mt-3 text-xs text-rose-600 hidden"></p>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+      <!-- live picture -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <h2 class="font-bold text-sm flex items-center gap-2">
+            <i data-lucide="video" class="w-4 h-4 text-brand"></i> الصورة الحية
+          </h2>
+          <span id="live-time" class="text-[11px] text-slate-400">لسه مفيش صورة</span>
+        </div>
+
+        <div class="relative rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center">
+          <img id="live-img" alt="" class="w-full h-full object-contain hidden">
+          <div id="live-empty" class="text-center px-6">
+            <i data-lucide="video-off" class="w-8 h-8 text-slate-500 mx-auto mb-2"></i>
+            <p class="text-xs text-slate-400 leading-relaxed">مفيش صورة لسه. البريدج لازم يكون شغال على جهاز الاستقبال والكاميرا متوصلة.</p>
+          </div>
+        </div>
+
+        <div class="mt-3 space-y-2">
+          <label class="block text-[11px] font-bold text-slate-500">عنوان البريدج على الجهاز ده</label>
+          <div class="flex gap-2">
+            <input id="bridge-url" dir="ltr" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" placeholder="http://127.0.0.1:8787">
+            <button onclick="refreshLive()" class="px-3 py-2 rounded-xl bg-brand text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-4 h-4"></i> صورة
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="testCamera()" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2">
+              <i data-lucide="plug-zap" class="w-4 h-4"></i> اختبار الاتصال
+            </button>
+            <button onclick="discover()" class="flex-1 px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold flex items-center justify-center gap-2">
+              <i data-lucide="radar" class="w-4 h-4"></i> بحث ONVIF
+            </button>
+          </div>
+          <div id="test-result" class="text-[11px] leading-relaxed hidden rounded-xl p-3"></div>
+          <div id="discover-result" class="text-[11px] leading-relaxed hidden rounded-xl p-3"></div>
+        </div>
+      </section>
+
+      <!-- settings -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5">
+        <h2 class="font-bold text-sm flex items-center gap-2 mb-3">
+          <i data-lucide="settings-2" class="w-4 h-4 text-brand"></i> إعداد الكاميرا
+        </h2>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">الماركة</label>
+            <select id="f-brand" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">IP الكاميرا</label>
+              <input id="f-host" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" placeholder="192.168.1.64">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">البورت</label>
+              <input id="f-port" dir="ltr" type="number" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" value="554">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">اليوزر</label>
+              <input id="f-user" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" placeholder="admin">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">الباسورد</label>
+              <input id="f-pass" dir="ltr" type="password" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" placeholder="اتركه فاضي = من غير تغيير">
+            </div>
+          </div>
+          <details class="rounded-xl bg-slate-50 p-3">
+            <summary class="text-xs font-bold text-slate-600 cursor-pointer">متقدم</summary>
+            <div class="mt-3 space-y-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">مسار RTSP (لو عارفه — يتجرب الأول)</label>
+                <input id="f-path" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" placeholder="/Streaming/Channels/101">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">كل كام ثانية ياخد صورة</label>
+                <input id="f-interval" dir="ltr" type="number" min="5" max="3600" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" value="30">
+              </div>
+              <label class="flex items-center gap-2 text-xs font-bold text-slate-600">
+                <input id="f-onvif" type="checkbox" checked class="w-4 h-4 rounded"> جرّب ONVIF الأول (ياخد مسار الكاميرا منها)
+              </label>
+            </div>
+          </details>
+
+          <button onclick="saveSettings()" class="w-full py-2.5 rounded-xl bg-brand hover:bg-brand-700 text-white text-sm font-bold flex items-center justify-center gap-2">
+            <i data-lucide="save" class="w-4 h-4"></i> حفظ الإعدادات
+          </button>
+          <p id="secret-warning" class="text-[11px] text-amber-700 bg-amber-50 rounded-xl p-3 hidden"></p>
+        </div>
+      </section>
+    </div>
+
+    <!-- device key -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5">
+      <h2 class="font-bold text-sm flex items-center gap-2 mb-2">
+        <i data-lucide="key-round" class="w-4 h-4 text-brand"></i> مفتاح جهاز الاستقبال
+      </h2>
+      <p class="text-xs text-slate-500 leading-relaxed mb-3">
+        البريدج بيتثبت على كمبيوتر الاستقبال وبياخد إعداداته من هنا بمفتاح الجهاز ده.
+        المفتاح بيتعرض مرة واحدة وقت إنشائه، والمخزّن على السيرفر بصمة منه بس.
+      </p>
+      <div id="device-row" class="text-xs text-slate-600 mb-3">—</div>
+      <div id="device-key-box" class="hidden mb-3">
+        <div class="rounded-xl bg-slate-900 text-lime-300 font-mono text-[11px] p-3 break-all" id="device-key-value"></div>
+        <p class="text-[11px] text-rose-600 mt-1">انسخه دلوقتي وحطه في ملف bridge.config.json على جهاز الاستقبال. مش هيظهر تاني.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="issueDeviceKey()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-2">
+          <i data-lucide="key" class="w-4 h-4"></i> مفتاح جديد
+        </button>
+        <a href="/bridge/README.md" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold flex items-center gap-2">
+          <i data-lucide="file-text" class="w-4 h-4"></i> خطوات التثبيت
+        </a>
+      </div>
+    </section>
+
+    <p class="text-[11px] text-slate-400 leading-relaxed px-1">
+      الصورة بتوصل من الكاميرا للبريدج على شبكة الصالة، والشاشة دي بتقراها من البريدج على الجهاز نفسه.
+      الصور مش بتترفع للسحابة.
+    </p>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let settings = null;
+
+    function bridgeUrl() {
+      const value = ($('bridge-url').value || localStorage.getItem('cam_bridge_url') || 'http://127.0.0.1:8787').trim();
+      localStorage.setItem('cam_bridge_url', value);
+      return value.replace(/\/+$/, '');
+    }
+
+    // The console sends the password base64url-encoded: the API sanitises every
+    // body it receives, and a "/" or "&" in a password must not be rewritten.
+    function b64url(text) {
+      if (!text) return '';
+      const bytes = new TextEncoder().encode(text);
+      let binary = '';
+      bytes.forEach((b) => { binary += String.fromCharCode(b); });
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function fmt(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '—';
+      return d.toLocaleString('ar-EG', { hour12: true });
+    }
+
+    function ago(iso) {
+      if (!iso) return '';
+      const diff = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+      if (Number.isNaN(diff)) return '';
+      if (diff < 60) return `قبل ${diff} ثانية`;
+      if (diff < 3600) return `قبل ${Math.round(diff / 60)} دقيقة`;
+      return `قبل ${Math.round(diff / 3600)} ساعة`;
+    }
+
+    async function loadAll() {
+      $('bridge-url').value = localStorage.getItem('cam_bridge_url') || 'http://127.0.0.1:8787';
+      try {
+        const res = await fetch('/api/camera/settings');
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'فشل التحميل');
+        settings = data;
+        paintSettings(data);
+        paintBridge(data.bridge);
+        paintDevice(data.device);
+        if (data.secretConfigured === false) {
+          const warn = $('secret-warning');
+          warn.textContent = 'CAMERA_SECRET مش متحدد على السيرفر، فمش هينفع نحفظ باسورد الكاميرا مشفّر. حدده الأول.';
+          warn.classList.remove('hidden');
+        }
+      } catch (e) {
+        $('save-state').textContent = e.message;
+        $('save-state').className = 'text-xs text-rose-600';
+      }
+      await refreshLive();
+      startLiveTimer();
+    }
+
+    function paintSettings(data) {
+      const select = $('f-brand');
+      if (!select.options.length) {
+        select.innerHTML = (data.brands || []).map((b) => `<option value="${b.key}">${b.label}</option>`).join('');
+      }
+      const s = data.settings || {};
+      select.value = s.brand || 'generic';
+      $('f-host').value = s.host || '';
+      $('f-port').value = s.port || 554;
+      $('f-user').value = s.username || '';
+      $('f-pass').value = '';
+      $('f-pass').placeholder = s.hasPassword ? '•••••• محفوظ — اتركه فاضي' : 'باسورد الكاميرا';
+      $('f-path').value = s.rtspPath || '';
+      $('f-interval').value = s.snapshotIntervalSeconds || 30;
+      $('f-onvif').checked = s.onvif !== false;
+    }
+
+    function paintBridge(bridge) {
+      const dot = $('bridge-dot');
+      const line = $('bridge-line');
+      const details = $('bridge-details');
+      const error = $('bridge-error');
+      if (!bridge) {
+        dot.className = 'w-3 h-3 rounded-full bg-slate-300';
+        line.textContent = 'البريدج لسه ما اتصلش بالسيرفر ولا مرة. ثبته على جهاز الاستقبال.';
+        details.classList.add('hidden');
+        error.classList.add('hidden');
+        return;
+      }
+      details.classList.remove('hidden');
+      const fresh = bridge.lastSeenAt && (Date.now() - new Date(bridge.lastSeenAt).getTime() < 120000);
+      dot.className = 'w-3 h-3 rounded-full ' + (fresh ? (bridge.connected ? 'bg-emerald-500' : 'bg-amber-500') : 'bg-slate-300');
+      line.textContent = !fresh
+        ? `آخر تواصل ${ago(bridge.lastSeenAt)} — البريدج مش شغال دلوقتي`
+        : (bridge.connected ? 'البريدج شغال والكاميرا بتبعت صورة' : 'البريدج شغال بس الكاميرا مش رادة');
+      $('bridge-last-seen').textContent = fmt(bridge.lastSeenAt);
+      $('bridge-last-frame').textContent = fmt(bridge.lastFrameAt);
+      $('bridge-path').textContent = bridge.resolvedPath || '—';
+      $('bridge-host').textContent = bridge.hostname || '—';
+      if (bridge.lastError) {
+        error.textContent = 'آخر خطأ: ' + bridge.lastError;
+        error.classList.remove('hidden');
+      } else {
+        error.classList.add('hidden');
+      }
+    }
+
+    function paintDevice(device) {
+      if (!device) {
+        $('device-row').textContent = 'مفيش مفتاح جهاز لسه. اعمل واحد وحطه في البريدج.';
+        return;
+      }
+      $('device-row').innerHTML = `مفتاح موجود يبدأ بـ <span dir="ltr" class="font-mono">${device.keyPrefix || ''}…</span> · اتعمل ${fmt(device.createdAt)} · آخر استخدام ${device.lastSeenAt ? fmt(device.lastSeenAt) : 'ولا مرة'}`;
+    }
+
+    async function saveSettings() {
+      const payload = {
+        brand: $('f-brand').value,
+        host: $('f-host').value.trim(),
+        port: Number($('f-port').value) || 554,
+        username: $('f-user').value.trim(),
+        // base64url so the request-body sanitiser cannot rewrite a character.
+        passwordB64: b64url($('f-pass').value),
+        rtspPath: $('f-path').value.trim(),
+        snapshotIntervalSeconds: Number($('f-interval').value) || 30,
+        onvif: $('f-onvif').checked
+      };
+      const state = $('save-state');
+      state.textContent = 'جاري الحفظ...';
+      state.className = 'text-xs text-slate-400';
+      try {
+        const res = await fetch('/api/camera/settings', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'فشل الحفظ');
+        state.textContent = 'اتحفظ';
+        state.className = 'text-xs text-emerald-600 font-bold';
+        await loadAll();
+      } catch (e) {
+        state.textContent = e.message;
+        state.className = 'text-xs text-rose-600 font-bold';
+      }
+    }
+
+    let liveTimer = null;
+
+    // The picture is pulled with fetch and shown as a blob: the console is served
+    // over https and the bridge is http on loopback, and a blob keeps Chrome from
+    // treating the frame as mixed content. The bridge's x-frame-time header is
+    // the time the camera actually produced the frame, which is what the label shows.
+    async function refreshLive() {
+      const img = $('live-img');
+      const empty = $('live-empty');
+      try {
+        const res = await fetch(bridgeUrl() + '/snapshot.jpg?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) {
+          let message = 'HTTP ' + res.status;
+          try { const body = await res.json(); message = body.message || message; } catch (e) {}
+          throw new Error(message);
+        }
+        const frameTime = res.headers.get('x-frame-time');
+        const blob = await res.blob();
+        if (!blob.size) throw new Error('الصورة فاضية');
+        const next = URL.createObjectURL(blob);
+        const previous = img.dataset.blobUrl;
+        img.dataset.blobUrl = next;
+        img.onload = () => { if (previous) URL.revokeObjectURL(previous); };
+        img.src = next;
+        img.classList.remove('hidden');
+        empty.classList.add('hidden');
+        $('live-time').textContent = 'آخر صورة ' + (frameTime ? fmt(frameTime) : new Date().toLocaleTimeString('ar-EG', { hour12: true }));
+      } catch (e) {
+        img.classList.add('hidden');
+        empty.classList.remove('hidden');
+        $('live-time').textContent = 'مفيش صورة من البريدج على ' + bridgeUrl();
+      }
+    }
+
+    function startLiveTimer() {
+      if (liveTimer) clearInterval(liveTimer);
+      liveTimer = setInterval(refreshLive, 15000);
+    }
+
+    function showBox(id, ok, html) {
+      const box = $(id);
+      box.className = 'text-[11px] leading-relaxed rounded-xl p-3 max-h-56 overflow-auto ' + (ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800');
+      box.innerHTML = html;
+      box.classList.remove('hidden');
+    }
+
+    async function testCamera() {
+      showBox('test-result', true, 'بجرب الكاميرا... ده ممكن ياخد دقيقة.');
+      try {
+        const res = await fetch(bridgeUrl() + '/test', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            brand: $('f-brand').value,
+            host: $('f-host').value.trim(),
+            port: Number($('f-port').value) || 554,
+            username: $('f-user').value.trim(),
+            password: $('f-pass').value,
+            rtspPath: $('f-path').value.trim()
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showBox('test-result', true, `متوصل. المسار اللي نجح: <span dir="ltr" class="font-mono">${data.path}</span> في ${data.ms} مللي ثانية.`);
+          refreshLive();
+        } else {
+          const tried = (data.tried || []).map((t) => `<li dir="ltr" class="font-mono">${t.path} — ${t.error || 'فشل'}</li>`).join('');
+          showBox('test-result', false, `${data.message || 'فشل'}<ul class="mt-1 space-y-0.5">${tried}</ul>`);
+        }
+      } catch (e) {
+        showBox('test-result', false, 'مش قادر أوصل للبريدج على ' + bridgeUrl() + '. اتأكد إنه شغال على الجهاز ده.');
+      }
+    }
+
+    async function discover() {
+      showBox('discover-result', true, 'ببحث على الشبكة (٣ ثواني)...');
+      try {
+        const res = await fetch(bridgeUrl() + '/discover');
+        const data = await res.json();
+        if (!data.devices || !data.devices.length) {
+          showBox('discover-result', false, data.message || 'مفيش كاميرا ردت على ONVIF. جرّب IP مباشر من فوق.');
+          return;
+        }
+        const rows = data.devices.map((d) => `<li dir="ltr" class="font-mono">${d.host} — ${d.name || 'كاميرا'} (${d.xaddr})</li>`).join('');
+        showBox('discover-result', true, `${data.message}<ul class="mt-1 space-y-0.5">${rows}</ul>`);
+      } catch (e) {
+        showBox('discover-result', false, 'مش قادر أوصل للبريدج على ' + bridgeUrl() + '.');
+      }
+    }
+
+    async function issueDeviceKey() {
+      try {
+        const res = await fetch('/api/camera/device-key', { method: 'POST' });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'فشل');
+        $('device-key-value').textContent = data.deviceKey;
+        $('device-key-box').classList.remove('hidden');
+        await loadAll();
+      } catch (e) {
+        $('save-state').textContent = e.message;
+        $('save-state').className = 'text-xs text-rose-600 font-bold';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      loadAll();
+    });
+  </script>
+</body>
+</html>
