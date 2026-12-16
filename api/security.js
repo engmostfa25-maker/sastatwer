@@ -166,27 +166,138 @@ export function detectSqlInjection(input) {
  * 4. Brute-Force & Credential Stuffing Rate Limiter
  * Limits requests per IP within a sliding time window.
  */
-export function checkRateLimit(ip, maxRequests = 15, windowMs = 60000) {
+export function checkRateLimit(key, maxRequests = 15, windowMs = 60000) {
   const now = Date.now();
-  const clientKey = ip || 'unknown_ip';
-
+  const clientKey = key || 'unknown';
   const record = rateLimitMap.get(clientKey);
-  if (!record) {
+  if (!record || now > record.resetAt) {
     rateLimitMap.set(clientKey, { count: 1, resetAt: now + windowMs });
     return { allowed: true, remaining: maxRequests - 1 };
   }
-
-  if (now > record.resetAt) {
-    record.count = 1;
-    record.resetAt = now + windowMs;
-    return { allowed: true, remaining: maxRequests - 1 };
-  }
-
   record.count += 1;
   if (record.count > maxRequests) {
-    const retryAfterSec = Math.ceil((record.resetAt - now) / 1000);
-    return { allowed: false, retryAfterSec };
+    return { allowed: false, retryAfterSec: Math.ceil((record.resetAt - now) / 1000) };
   }
-
   return { allowed: true, remaining: maxRequests - record.count };
+}
+
+// A login attempt is counted only when it fails. A successful sign-in clears
+// the counter, so a whole gym behind one address can work normally: the limit
+// is there to stop guessing at a password, not to stop people logging in.
+export function resetRateLimit(key) {
+  if (key) rateLimitMap.delete(key);
+}
+
+// ---------------------------------------------------------------------------
+// PERMISSIONS
+// ---------------------------------------------------------------------------
+// The gym owner decides what each employee may do, so access is a list of
+// granular keys on the account, not a role. Roles survive only as presets that
+// tick a starting set of boxes.
+export const PERMISSION_CATALOG = {
+  members: { label: 'الأعضاء والاشتراكات', actions: ['read', 'create', 'update', 'delete'] },
+  attendance: { label: 'الحضور والبوابات', actions: ['read', 'create'] },
+  pos: { label: 'نقطة البيع والمخزن', actions: ['read', 'create', 'update', 'delete'] },
+  cash: { label: 'الخزينة والورديات', actions: ['read', 'create', 'update'] },
+  expenses: { label: 'المصروفات والمصروفات المتكررة', actions: ['read', 'create', 'update', 'delete'] },
+  payments: { label: 'المدفوعات والإيصالات', actions: ['read', 'create'] },
+  dues: { label: 'المتأخرات والتحصيل', actions: ['read', 'create'] },
+  plans: { label: 'باقات الاشتراك', actions: ['read', 'create', 'update'] },
+  employees: { label: 'ملفات الموظفين', actions: ['read', 'create', 'update', 'delete'] },
+  payroll: { label: 'مسير الرواتب', actions: ['read', 'create', 'update'] },
+  trainers: { label: 'المدربين', actions: ['read', 'create', 'update', 'delete'] },
+  classes: { label: 'الحصص والحجوزات', actions: ['read', 'create', 'update', 'delete'] },
+  chat: { label: 'محادثات التدريب', actions: ['read', 'create'] },
+  reports: { label: 'التقارير والتحليلات', actions: ['read'] },
+  leads: { label: 'طلبات العروض CRM', actions: ['read', 'create', 'update', 'delete'] },
+  broadcasts: { label: 'الرسائل الجماعية', actions: ['read', 'create'] },
+  academy: { label: 'الأكاديمية', actions: ['read', 'create', 'update', 'delete'] },
+  inbody: { label: 'قياسات InBody', actions: ['read', 'create'] },
+  exercises: { label: 'مكتبة التمارين', actions: ['read', 'create', 'update', 'delete'] },
+  nutrition: { label: 'الخطط الغذائية', actions: ['read', 'create'] },
+  modules: { label: 'موديولات الصالة', actions: ['read', 'manage'] },
+  facility: { label: 'إعدادات الصالة', actions: ['read', 'update'] },
+  staff_access: { label: 'إدارة الموظفين والصلاحيات', actions: ['read', 'manage'] }
+};
+
+const allKeys = (moduleName) => PERMISSION_CATALOG[moduleName].actions.map((a) => `${moduleName}.${a}`);
+
+export const PERMISSION_PRESETS = {
+  manager: Object.keys(PERMISSION_CATALOG).flatMap(allKeys),
+  cashier: ['members.read', 'members.create', 'members.update', 'attendance.read', 'attendance.create',
+    'pos.read', 'pos.create', 'cash.read', 'cash.create', 'cash.update', 'expenses.read',
+    'payments.read', 'payments.create', 'dues.read', 'dues.create', 'plans.read', 'classes.read',
+    'inbody.read', 'inbody.create', 'chat.read', 'chat.create'],
+  coach: ['members.read', 'attendance.read', 'classes.read', 'classes.create', 'classes.update',
+    'chat.read', 'chat.create', 'exercises.read', 'exercises.create', 'exercises.update',
+    'inbody.read', 'inbody.create', 'academy.read', 'academy.create'],
+  accountant: ['expenses.read', 'expenses.create', 'expenses.update', 'expenses.delete',
+    'payments.read', 'payments.create', 'dues.read', 'payroll.read', 'payroll.create',
+    'payroll.update', 'reports.read', 'cash.read', 'pos.read'],
+  employee: ['members.read', 'attendance.read', 'attendance.create', 'classes.read', 'inbody.read']
+};
+
+export function allPermissionKeys() {
+  return Object.keys(PERMISSION_CATALOG).flatMap(allKeys);
+}
+
+// Keeps only keys the catalog knows, so a typo or a stale client cannot widen
+// what an account may do.
+export function cleanPermissions(list) {
+  const known = new Set(allPermissionKeys());
+  const source = Array.isArray(list) ? list : [];
+  return [...new Set(source.map((k) => String(k).trim()).filter((k) => known.has(k)))].sort();
+}
+
+export function hasPermission(permissions, key) {
+  if (!key) return true;
+  return Array.isArray(permissions) && permissions.includes(key);
+}
+
+// Which permission a request needs. Anything not listed here is left to the
+// route's own role checks.
+const ROUTE_PERMISSIONS = [
+  [/^\/api\/members(\/|$)/, 'members'],
+  [/^\/api\/scan$|^\/api\/turnstile|^\/api\/attendance(\/|$)/, 'attendance'],
+  [/^\/api\/pos|^\/api\/store\/products|^\/api\/orders(\/|$)/, 'pos'],
+  [/^\/api\/cash-shifts(\/|$)/, 'cash'],
+  [/^\/api\/expenses(\/|$)|^\/api\/recurring-expenses/, 'expenses'],
+  [/^\/api\/payments(\/|$)|^\/api\/receipts\//, 'payments'],
+  [/^\/api\/dues(\/|$)/, 'dues'],
+  [/^\/api\/plans(\/|$)/, 'plans'],
+  [/^\/api\/employees(\/|$)/, 'employees'],
+  [/^\/api\/payroll/, 'payroll'],
+  [/^\/api\/trainers(\/|$)/, 'trainers'],
+  [/^\/api\/classes(\/|$)/, 'classes'],
+  [/^\/api\/chat\//, 'chat'],
+  [/^\/api\/stats$|^\/api\/analytics|^\/api\/reports\//, 'reports'],
+  [/^\/api\/leads(\/|$)|^\/api\/admin\/leads/, 'leads'],
+  [/^\/api\/broadcasts/, 'broadcasts'],
+  [/^\/api\/academy\//, 'academy'],
+  [/^\/api\/inbody/, 'inbody'],
+  [/^\/api\/exercises(\/|$)/, 'exercises'],
+  [/^\/api\/nutrition\/plans/, 'nutrition'],
+  [/^\/api\/modules\//, 'modules'],
+  [/^\/api\/facility\/profile$/, 'facility'],
+  [/^\/api\/staff\/accounts/, 'staff_access'],
+  // A gym exports its own rows: members under the member permission, money
+  // under the payments permission.
+  [/^\/api\/export\/members/, 'members'],
+  [/^\/api\/export\/(payments|receipts)/, 'payments']
+];
+
+export function requiredPermission(pathname, method) {
+  const hit = ROUTE_PERMISSIONS.find(([re]) => re.test(pathname));
+  if (!hit) return null;
+  const moduleName = hit[1];
+  const actions = PERMISSION_CATALOG[moduleName].actions;
+  const verb = String(method || 'GET').toUpperCase();
+  let action;
+  if (verb === 'GET' || verb === 'HEAD') action = 'read';
+  else if (verb === 'POST') action = actions.includes('create') ? 'create' : (actions.includes('manage') ? 'manage' : 'create');
+  else if (verb === 'PUT' || verb === 'PATCH') action = actions.includes('update') ? 'update' : (actions.includes('manage') ? 'manage' : 'update');
+  else if (verb === 'DELETE') action = actions.includes('delete') ? 'delete' : (actions.includes('manage') ? 'manage' : 'delete');
+  else action = 'read';
+  if (!actions.includes(action)) action = actions[actions.length - 1];
+  return `${moduleName}.${action}`;
 }

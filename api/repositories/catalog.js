@@ -9,6 +9,11 @@ const mapEmployee = (r) => ({
   role: r.role || '',
   shift: r.shift || '',
   salary: Number(r.salary || 0),
+  workDaysPerWeek: r.work_days_per_week === null || r.work_days_per_week === undefined ? null : Number(r.work_days_per_week),
+  absenceDeductionPerDay: r.absence_deduction_per_day === null || r.absence_deduction_per_day === undefined ? null : Number(r.absence_deduction_per_day),
+  lateDeductionPerHour: r.late_deduction_per_hour === null || r.late_deduction_per_hour === undefined ? null : Number(r.late_deduction_per_hour),
+  shiftStart: r.shift_start || null,
+  shiftEnd: r.shift_end || null,
   permission: r.permission || '',
   status: r.status || 'على رأس العمل',
   facilityId: r.facility_code || null,
@@ -62,17 +67,51 @@ export async function listEmployees(facilityCode) {
   return rows.map(mapEmployee);
 }
 
+// The three numbers the payroll needs to deduct anything at all. A missing rate
+// stays null on purpose: the payslip then says «غير متاح» instead of inventing a
+// deduction. Days must be a whole week (1-7), money must not be negative.
+function employeeRates(data = {}) {
+  const days = data.workDaysPerWeek === undefined || data.workDaysPerWeek === null || data.workDaysPerWeek === ''
+    ? null : Number(data.workDaysPerWeek);
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > 7)) {
+    throw new Error('أيام العمل بالأسبوع لازم تكون رقم صحيح من 1 إلى 7');
+  }
+  const money = (raw, label) => {
+    if (raw === undefined || raw === null || raw === '') return null;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < 0) throw new Error(`${label} لازم يكون رقم صفر أو أكبر`);
+    return value;
+  };
+  const clock = (raw, label) => {
+    if (raw === undefined || raw === null || raw === '') return null;
+    const text = String(raw).trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) throw new Error(`${label} لازم يكون بالشكل HH:MM (مثال 09:00)`);
+    return text;
+  };
+  return {
+    days,
+    absence: money(data.absenceDeductionPerDay, 'خصم يوم الغياب'),
+    late: money(data.lateDeductionPerHour, 'خصم ساعة التأخير'),
+    shiftStart: clock(data.shiftStart, 'بداية الشيفت'),
+    shiftEnd: clock(data.shiftEnd, 'نهاية الشيفت'),
+  };
+}
+
 export async function addEmployee(facilityCode, data = {}) {
   const facilityId = await facilityIdFor(facilityCode);
   if (!facilityId) throw new Error('الفرع مطلوب لإضافة موظف');
   const codes = (await sql('select code from employees')).map((r) => r.code);
   const code = nextCode('EMP', codes);
+  const rates = employeeRates(data);
   const rows = await sql(
-    `insert into employees (code, facility_id, name, phone, role, shift, salary, permission, status)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning code`,
+    `insert into employees (code, facility_id, name, phone, role, shift, salary, permission, status,
+                            work_days_per_week, absence_deduction_per_day, late_deduction_per_hour,
+                            shift_start, shift_end)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::time,$14::time) returning code`,
     [code, facilityId, String(data.name || '').trim(), data.phone || null, data.role || null,
      data.shift || null, Number(data.salary) || 0, data.permission || null,
-     data.status || 'على رأس العمل']
+     data.status || 'على رأس العمل', rates.days, rates.absence, rates.late,
+     rates.shiftStart, rates.shiftEnd]
   );
   return (await listEmployees(facilityCode)).find((e) => e.id === rows[0].code) || null;
 }
@@ -87,11 +126,18 @@ export async function updateEmployee(code, data = {}) {
        salary = coalesce($6, salary),
        permission = coalesce(nullif($7,''), permission),
        status = coalesce(nullif($8,''), status),
+       work_days_per_week = coalesce($9, work_days_per_week),
+       absence_deduction_per_day = coalesce($10, absence_deduction_per_day),
+       late_deduction_per_hour = coalesce($11, late_deduction_per_hour),
+       shift_start = coalesce($12::time, shift_start),
+       shift_end = coalesce($13::time, shift_end),
        updated_at = now()
      where code = $1 returning code`,
     [String(code), data.name || '', data.phone || '', data.role || '', data.shift || '',
      data.salary === undefined || data.salary === null || data.salary === '' ? null : Number(data.salary),
-     data.permission || '', data.status || '']
+     data.permission || '', data.status || '',
+     employeeRates(data).days, employeeRates(data).absence, employeeRates(data).late,
+     employeeRates(data).shiftStart, employeeRates(data).shiftEnd]
   );
   if (!rows.length) return null;
   const all = await listEmployees('ALL');

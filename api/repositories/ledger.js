@@ -38,7 +38,7 @@ export async function listOverdueDues(facilityCode) {
 export async function memberLedger(memberCode) {
   const dues = await sql(`select d.id as due_id, d.kind, d.description, d.amount, d.amount_paid,
                                  (d.amount - d.amount_paid) as outstanding, d.due_date,
-                                 (current_date - d.due_date) as days_late, d.status
+                                 (local_today() - d.due_date) as days_late, d.status
                           from member_dues d join members m on m.id = d.member_id
                           where m.code = $1 order by d.due_date asc`, [memberCode]);
   const receipts = await sql(`select r.id, r.number, r.year, r.amount, r.method, r.purpose,
@@ -68,13 +68,14 @@ export async function memberLedger(memberCode) {
   };
 }
 
-export async function recordPayment({ facilityCode, memberCode, amount, method, dueId = null, shiftId = null, issuedBy = null, issuedLabel = null, purpose = null }) {
+export async function recordPayment({ facilityCode, memberCode, amount, method, dueId = null, shiftId = null, issuedBy = null, issuedLabel = null, purpose = null, kind = 'membership' }) {
   const value = Number(amount);
   if (!Number.isFinite(value) || value <= 0) throw new Error('المبلغ يجب أن يكون أكبر من صفر');
-  // One overload only: the 8-argument copy was dropped because a call with 8
-  // arguments matched both and the database refused to choose.
-  const rows = await sql(`select * from record_payment($1::text, $2::text, $3::numeric, $4::text, $5::uuid, $6::uuid, $7::uuid, $8::text, $9::text)`,
-    [facilityCode, memberCode, value, method || 'cash', dueId, shiftId, issuedBy, issuedLabel, purpose || null]);
+  // One overload only: the earlier copies were dropped because a call matched
+  // both and the database refused to choose. The last argument is the kind of
+  // money (membership, pt, product, other) so the revenue split can be real.
+  const rows = await sql(`select * from record_payment($1::text, $2::text, $3::numeric, $4::text, $5::uuid, $6::uuid, $7::uuid, $8::text, $9::text, $10::text)`,
+    [facilityCode, memberCode, value, method || 'cash', dueId, shiftId, issuedBy, issuedLabel, purpose || null, kind || 'membership']);
   const r = rows[0] || {};
   return {
     receiptId: r.receipt_id,
