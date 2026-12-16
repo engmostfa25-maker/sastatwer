@@ -12,13 +12,26 @@
  *      actually reachable.
  */
 (function () {
-  var inTauri = !!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke);
   var API_ORIGIN = 'https://sas-dusky.vercel.app';
-  var sqlInvoke = inTauri ? window.__TAURI__.core.invoke : null;
 
+  /* The Tauri global is not always on the page yet when this file runs: the
+   * app injects it around document start, and a redirect can beat it. Waiting
+   * for it is the difference between the queue reaching SQLite and the app
+   * quietly falling back to the web view's own storage. */
+  function whenTauri(callback) {
+    var tries = 0;
+    (function look() {
+      if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) return callback(true);
+      if (++tries > 150) return callback(false);
+      setTimeout(look, 20);
+    })();
+  }
+
+  whenTauri(function (inTauri) {
   window.TatweerDesktop = { shell: inTauri ? 'tauri' : 'browser', apiOrigin: API_ORIGIN };
-
   if (!inTauri) return; // the browser keeps working exactly as it does today
+  var sqlInvoke = window.__TAURI__.core.invoke;
+  sqlInvoke('app_log', { message: 'shim-tauri-ready' });
 
   /* 1. SQLite ------------------------------------------------------------- */
   if (!window.__TAURI__.sql) {
@@ -126,4 +139,5 @@
   }).catch(function (e) { log('shim-error ' + (e && e.message)); });
 
   setInterval(function () { probe().then(setNet); }, 20000);
+  });
 })();
