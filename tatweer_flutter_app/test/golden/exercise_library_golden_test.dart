@@ -11,20 +11,36 @@ import 'package:tatweer_flutter_app/theme/app_theme.dart';
 /// Renders the real screens with the real library file and writes the PNGs the
 /// review needs. The video surface needs a platform view, so these renders show
 /// the poster state the member sees before a video starts.
-Future<void> _loadArabicFont() async {
+/// Loads the fonts the app uses at runtime: Cairo for Arabic text, MaterialIcons
+/// and the Lucide icon font. The CI step drops them in test/fonts.
+Future<void> _loadFonts() async {
   final dir = Directory('test/fonts');
   if (!dir.existsSync()) return;
-  final fonts = dir
-      .listSync()
-      .whereType<File>()
-      .where((file) => file.path.toLowerCase().endsWith('.ttf'))
-      .toList();
-  if (fonts.isEmpty) return;
-  final loader = FontLoader('Cairo');
-  for (final font in fonts) {
-    loader.addFont(Future.value(ByteData.sublistView(font.readAsBytesSync())));
+
+  var lucideFamily = 'LucideIcons';
+  final familyFile = File('test/fonts/lucide_family.txt');
+  if (familyFile.existsSync()) {
+    final value = familyFile.readAsStringSync().trim();
+    if (value.isNotEmpty) lucideFamily = value;
   }
-  await loader.load();
+
+  Future<void> load(String family, File file) async {
+    final loader = FontLoader(family)
+      ..addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+    await loader.load();
+  }
+
+  for (final file in dir.listSync().whereType<File>()) {
+    final name = file.path.toLowerCase();
+    if (name.endsWith('.txt')) continue;
+    if (name.contains('materialicons')) {
+      await load('MaterialIcons', file);
+    } else if (name.contains('lucide')) {
+      await load(lucideFamily, file);
+    } else if (name.contains('cairo')) {
+      await load('Cairo', file);
+    }
+  }
 }
 
 /// The app's theme asks Google Fonts for Cairo at runtime, which a test cannot
@@ -77,7 +93,7 @@ Future<void> _sizeSurface(WidgetTester tester) async {
 }
 
 void main() {
-  setUpAll(_loadArabicFont);
+  setUpAll(_loadFonts);
 
   testWidgets('exercise library: the full grid', (tester) async {
     await _sizeSurface(tester);

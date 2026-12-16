@@ -45,12 +45,22 @@ jobs:
           flutter --version
           flutter pub get
 
-      - name: Cairo font, so the Arabic renders instead of test boxes
+      - name: Fonts for the renders (Arabic text and both icon fonts)
         run: |
           set -euo pipefail
           mkdir -p test/fonts
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf" \
             -o test/fonts/Cairo-Variable.ttf
+
+          flutter_root="$(cd "$(dirname "$(readlink -f "$(which flutter)")")/../.." && pwd)"
+          cp "$(find "$flutter_root" -name 'MaterialIcons-Regular.otf' | head -1)" test/fonts/MaterialIcons-Regular.otf
+
+          lucide_dir="$(find "$HOME/.pub-cache" -maxdepth 5 -type d -name 'lucide_icons_flutter-*' | head -1)"
+          test -n "$lucide_dir" || { echo "::error::lucide_icons_flutter is not in the pub cache"; exit 1; }
+          cp "$(find "$lucide_dir" -name '*.ttf' | head -1)" test/fonts/lucide.ttf
+          grep -o 'family: *[A-Za-z0-9_]*' "$lucide_dir/pubspec.yaml" | head -1 | sed 's/family: *//' \
+            | tr -d '\r' > test/fonts/lucide_family.txt
+          echo "lucide family: $(cat test/fonts/lucide_family.txt)"
           ls -l test/fonts
 
       - name: Model, filter and data-contract tests

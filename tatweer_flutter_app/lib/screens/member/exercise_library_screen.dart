@@ -219,7 +219,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 0.82,
+                    childAspectRatio: 0.88,
                   ),
                   itemCount: visible.length,
                   itemBuilder: (context, index) {
@@ -303,7 +303,7 @@ class _ChipRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 52,
+            width: 68,
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: 16),
               child: Text(
@@ -353,7 +353,8 @@ class _FilterChip extends StatelessWidget {
       onTap: onTap,
       child: Container(
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        constraints: const BoxConstraints(minWidth: 54),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: selected ? AppTheme.primary : Colors.white,
           borderRadius: BorderRadius.circular(999),
@@ -400,7 +401,7 @@ class _ExerciseCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              height: 74,
+              height: 70,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [AppTheme.primary, AppTheme.primaryDark],
