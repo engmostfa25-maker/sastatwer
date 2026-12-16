@@ -219,7 +219,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 0.95,
+                    childAspectRatio: 1.0,
                   ),
                   itemCount: visible.length,
                   itemBuilder: (context, index) {
@@ -412,9 +412,6 @@ class _ExerciseCard extends StatelessWidget {
               ),
               child: Stack(
                 children: [
-                  const Center(
-                    child: Icon(LucideIcons.dumbbell, color: Colors.white24, size: 40),
-                  ),
                   Center(
                     child: Container(
                       width: 30,
@@ -449,7 +446,8 @@ class _ExerciseCard extends StatelessWidget {
                 ],
               ),
             ),
-            Padding(
+            Expanded(
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -486,6 +484,7 @@ class _ExerciseCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
             ),
           ],
         ),
@@ -1037,8 +1036,15 @@ class _Poster extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          const Center(
-            child: Icon(LucideIcons.dumbbell, color: Colors.white12, size: 92),
+          PositionedDirectional(
+            start: 18,
+            top: 0,
+            bottom: 0,
+            child: Icon(
+              LucideIcons.dumbbell,
+              color: Colors.white.withValues(alpha: 0.10),
+              size: 78,
+            ),
           ),
           Center(
             child: starting
