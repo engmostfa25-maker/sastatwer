@@ -118,6 +118,14 @@
    * back out of SQLite. It exists so a Windows runner can prove the app's own
    * storage path without a person at the keyboard. */
   var selftest = /[?&]selftest=1/.test(window.location.search);
+  var selftestVerify = /[?&]selftest=verify/.test(window.location.search);
+  if (selftestVerify) {
+    /* A crash or a Windows update can take the web view's own storage with it.
+     * Wipe it here so whatever comes back can only have come from SQLite. */
+    try {
+      Object.keys(localStorage).forEach(function (k) { if (k.indexOf('sas.') === 0) localStorage.removeItem(k); });
+    } catch (e) {}
+  }
   if (selftest) {
     try {
       /* Keep the console on screen instead of bouncing to the login page: the
@@ -154,6 +162,15 @@
       if (window.Outbox) {
         window.dispatchEvent(new Event('outbox:hydrated'));
         if (selftest) return runSelftest();
+        if (selftestVerify) {
+          return sqlInvoke('plugin:sql|select', { db: 'sqlite:tatweer.db', query: 'select v from kv where k = ?', values: ['sas.outbox.v1'] })
+            .then(function (rows) {
+              var ops = 0;
+              try { ops = rows && rows[0] ? JSON.parse(rows[0].v).length : 0; } catch (e) {}
+              log('verify-done pending=' + window.Outbox.pending() + ' rows_in_sqlite=' + ops);
+            })
+            .catch(function (e) { log('verify-failed ' + (typeof e === 'string' ? e : (e && e.message))); });
+        }
         if (ok) window.Outbox.flush();
       }
     });

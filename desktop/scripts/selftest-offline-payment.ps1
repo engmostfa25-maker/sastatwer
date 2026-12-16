@@ -39,8 +39,8 @@ if (Test-Path $db) { $dbSize = (Get-Item $db).Length }
 Write-Host ("database after the first run: exists={0} size={1}" -f (Test-Path $db), $dbSize)
 
 Write-Host '--- second run: the queue has to come back from SQLite ---'
-$second = Start-Process $exe.FullName -PassThru
-$text2 = Wait-ForLine 'sqlite-ready' 120
+$second = Start-Process $exe.FullName -ArgumentList '--selftest-verify' -PassThru
+$text2 = Wait-ForLine 'verify-done|verify-failed' 120
 Write-Host $text2
 Stop-Process -Id $second.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 3
@@ -49,5 +49,5 @@ $text2 | Out-File -FilePath (Join-Path $PWD 'selftest-desktop-log.txt') -Encodin
 
 if ($text -notmatch 'selftest-done') { throw 'the app never finished the offline collection step' }
 if ($text -notmatch 'rows_in_sqlite=1') { throw 'the queued payment is not in SQLite' }
-if ($text2 -notmatch 'restored=[1-9]') { throw 'the queue did not come back from SQLite after the restart' }
+if ($text2 -notmatch 'verify-done pending=1 rows_in_sqlite=1') { throw 'the queue did not come back from SQLite after the restart' }
 Write-Host 'offline payment proof passed: queued offline, written to SQLite, restored after a restart'

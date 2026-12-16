@@ -1,6 +1,6 @@
 [package]
 name = "tatweer-desktop"
-version = "1.0.10"
+version = "1.0.11"
 description = "Tatweer SAS cashier program for Windows"
 authors = ["Tatweer"]
 edition = "2021"
