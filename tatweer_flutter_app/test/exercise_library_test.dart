@@ -69,13 +69,17 @@ void main() {
     final combined = library.filtered(muscle: 'صدر', level: 'مبتدئ');
     expect(combined.every((e) => e.muscle == 'صدر' && e.level == 'مبتدئ'), isTrue);
 
+    // The query matches the Arabic name, the English name, the muscle and the
+    // equipment, so "بنش" (bench) also finds the presses done on a bench.
     final searched = library.filtered(query: 'بنش');
     expect(searched, isNotEmpty);
+    expect(searched.length, lessThan(30));
     expect(
       searched.every((e) =>
           e.name.contains('بنش') ||
           e.nameEn.toLowerCase().contains('بنش') ||
-          e.muscle.contains('بنش')),
+          e.muscle.contains('بنش') ||
+          e.equipmentLabel.contains('بنش')),
       isTrue,
     );
 
