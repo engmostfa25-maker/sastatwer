@@ -11,6 +11,7 @@ on:
       - 'tatweer_flutter_app/lib/screens/member/exercise_library_screen.dart'
       - 'tatweer_flutter_app/lib/screens/member/tabs/workouts_tab.dart'
       - 'tatweer_flutter_app/test/**'
+      - 'tatweer_flutter_app/tool/verify_exercise_videos.dart'
       - '.github/workflows/exercise-library-check.yml'
 
 env:
@@ -62,6 +63,9 @@ jobs:
             | tr -d '\r' > test/fonts/lucide_family.txt
           echo "lucide family: $(cat test/fonts/lucide_family.txt)"
           ls -l test/fonts
+
+      - name: Every video really downloads (size and sha256 against the library)
+        run: dart run tool/verify_exercise_videos.dart
 
       - name: Model, filter and data-contract tests
         run: flutter test test/exercise_library_test.dart

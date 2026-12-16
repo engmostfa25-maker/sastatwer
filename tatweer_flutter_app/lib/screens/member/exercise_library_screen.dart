@@ -317,23 +317,66 @@ class _ChipRow extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsetsDirectional.only(end: 16),
-              itemCount: all.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
-              itemBuilder: (context, index) {
-                final value = all[index];
-                final isSelected = value == selected;
-                return _FilterChip(
-                  label: value,
-                  selected: isSelected,
-                  onTap: () => onSelected(value),
-                );
-              },
+            child: Stack(
+              children: [
+                ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsetsDirectional.only(end: 20),
+                  itemCount: all.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 6),
+                  itemBuilder: (context, index) {
+                    final value = all[index];
+                    final isSelected = value == selected;
+                    return _FilterChip(
+                      label: value,
+                      selected: isSelected,
+                      onTap: () => onSelected(value),
+                    );
+                  },
+                ),
+                // The row scrolls; the fades say so instead of cutting a chip in half.
+                const _RowFade(edge: _RowFadeEdge.start),
+                const _RowFade(edge: _RowFadeEdge.end),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+enum _RowFadeEdge { start, end }
+
+/// A soft edge on a horizontally scrolling row, painted in the screen background
+/// colour so a chip that runs off the side fades out instead of being clipped.
+class _RowFade extends StatelessWidget {
+  final _RowFadeEdge edge;
+
+  const _RowFade({required this.edge});
+
+  @override
+  Widget build(BuildContext context) {
+    final from = AppTheme.background;
+    final to = AppTheme.background.withValues(alpha: 0);
+    final isStart = edge == _RowFadeEdge.start;
+    return PositionedDirectional(
+      top: 0,
+      bottom: 0,
+      start: isStart ? 0 : null,
+      end: isStart ? null : 0,
+      width: 22,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: isStart ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+              end: isStart ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+              colors: [from, to],
+            ),
+          ),
+        ),
       ),
     );
   }
