@@ -103,6 +103,8 @@
 
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <!-- Custom CSS -->
   <link rel="stylesheet" href="style.css">
@@ -164,8 +166,8 @@
         <a href="#features" class="text-xs xl:text-sm font-semibold text-slate-600 hover:text-[#0245ec] transition-colors py-1" data-i18n="navFeatures">وحدات النظام</a>
         <a href="#payment-gateway" class="text-xs xl:text-sm font-bold text-slate-900 hover:text-[#0245ec] transition-all py-1 flex items-center gap-2 px-2.5 py-1 rounded-xl bg-blue-50/90 border border-blue-200/80 text-blue-900 shadow-2xs">
           <div class="flex items-center -space-x-1.5 space-x-reverse shrink-0">
-            <img src="/images/payments/paymob.svg" alt="Paymob" class="h-3.5 w-3.5 rounded-full border border-white object-cover bg-white" />
-            <img src="/images/payments/fawry.svg" alt="Fawry" class="h-3.5 w-3.5 rounded-full border border-white object-cover bg-white" />
+            <img src="/images/payments/paymob.png" alt="Paymob" class="h-5 w-auto max-w-[34px] object-contain bg-white rounded-md px-0.5" />
+            <img src="/images/payments/fawry.png" alt="Fawry" class="h-5 w-auto max-w-[34px] object-contain bg-white rounded-md px-0.5" />
           </div>
           <span>بوابات الدفع (Payment Gateway)</span>
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -213,8 +215,8 @@
         <a href="#payment-gateway" class="mobile-nav-link text-blue-900 bg-blue-50/80 border border-blue-200/80 hover:bg-blue-100 py-2 px-3 rounded-xl font-bold text-sm transition-all flex items-center justify-between">
           <span class="flex items-center gap-2">
             <div class="flex items-center -space-x-1.5 space-x-reverse shrink-0">
-              <img src="/images/payments/paymob.svg" alt="Paymob" class="h-4 w-4 rounded-full border border-white object-cover bg-white" />
-              <img src="/images/payments/fawry.svg" alt="Fawry" class="h-4 w-4 rounded-full border border-white object-cover bg-white" />
+              <img src="/images/payments/paymob.png" alt="Paymob" class="h-5 w-auto max-w-[36px] object-contain bg-white rounded-md px-0.5" />
+              <img src="/images/payments/fawry.png" alt="Fawry" class="h-5 w-auto max-w-[36px] object-contain bg-white rounded-md px-0.5" />
             </div>
             <span>بوابات الدفع الإلكتروني (Payment Gateway)</span>
           </span>
@@ -626,226 +628,154 @@
     <!-- ======================================================== -->
     <!-- DEDICATED MOBILE APPS SHOWCASE (iOS & Android) -->
     <!-- ======================================================== -->
-    <section id="mobile-apps" class="py-20 sm:py-24 bg-gradient-to-b from-white via-blue-50/40 to-white border-t border-slate-200/80 relative overflow-hidden">
-      <!-- Glow ambient backdrop -->
-      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#0245ec]/5 rounded-full blur-[140px] pointer-events-none"></div>
+    <!-- Design direction: dark-to-light depth -->
+    <style>
+      .device{position:relative;background:#080c15;padding:9px;border-radius:46px;
+      box-shadow:0 55px 85px -46px rgba(3,14,42,.55),0 26px 50px -30px rgba(3,14,42,.35),inset 0 0 0 1.5px rgba(255,255,255,.12);}
+      .device-screen{position:relative;overflow:hidden;border-radius:38px;background:#fff;padding-top:24px}
+      .device-screen img{display:block;width:100%;height:auto}
+      .glare{position:absolute;inset:0;pointer-events:none;z-index:5;
+      background:linear-gradient(118deg,rgba(255,255,255,.10),rgba(255,255,255,0) 34%)}
+      .fade{position:absolute;left:0;right:0;bottom:0;height:30px;z-index:4;pointer-events:none;
+      background:linear-gradient(to top,#fff,rgba(255,255,255,0))}
+      .island{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:76px;height:22px;border-radius:999px;background:#05070c;z-index:6}
+      .island:after{content:"";position:absolute;right:10px;top:50%;transform:translateY(-50%);width:8px;height:8px;border-radius:999px;background:#101c31}
+      .punch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:9px;height:9px;border-radius:999px;background:#05070c;z-index:6}
+      .chip{background:#fff;border-radius:18px;box-shadow:0 24px 46px -22px rgba(3,14,42,.45),0 3px 9px rgba(3,14,42,.06)}
+      .device{box-shadow:0 80px 120px -60px rgba(2,10,35,.75),0 34px 60px -30px rgba(2,10,35,.5),inset 0 0 0 1.5px rgba(255,255,255,.14);border-radius:50px}
+      .device-screen{border-radius:42px}
+      /* style.css forces mobile h2/p sizes with !important; the section keeps its own scale */
+      #mobile-apps h2 { font-size: 25px !important; line-height: 1.36 !important; margin-bottom: 0 !important; }
+      #mobile-apps p.apps-eyebrow { font-size: 9px !important; line-height: 1.5 !important; letter-spacing: .1em !important; margin: 0 !important; }
+      #mobile-apps p.apps-sub { font-size: 14px !important; line-height: 1.75 !important; }
+      @media (min-width: 640px) {
+        #mobile-apps h2 { font-size: 46px !important; line-height: 1.22 !important; }
+        #mobile-apps p.apps-eyebrow { font-size: 12px !important; letter-spacing: .24em !important; }
+        #mobile-apps p.apps-sub { font-size: 16px !important; }
+      }
+      @media (min-width: 769px) {
+        #mobile-apps h2 { font-size: 54px !important; line-height: 1.16 !important; }
+        #mobile-apps p.apps-sub { font-size: 18px !important; }
+      }
+    </style>
 
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        
-        <!-- Section Header -->
-        <div class="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-          <!-- Centered App Icon Brand Badge -->
-          <div class="flex justify-center mb-6">
-            <div class="relative w-20 h-20 sm:w-24 sm:h-24">
-              <div class="absolute -inset-1.5 bg-gradient-to-tr from-[#0245ec] to-blue-400 rounded-3xl blur-md opacity-30"></div>
-              <img src="/app-icon.png" alt="Tatweer SAS Mobile App Icon" class="relative w-full h-full rounded-2xl sm:rounded-3xl shadow-xl border-2 border-white object-cover" />
-              <div class="absolute -bottom-1 -right-1 bg-emerald-500 text-white p-1 rounded-full border-2 border-white shadow-xs flex items-center justify-center">
-                <i data-lucide="check" class="w-3.5 h-3.5"></i>
-              </div>
-            </div>
-          </div>
+    <section id="mobile-apps" class="relative overflow-hidden py-14 sm:py-24"
+      style="background:linear-gradient(180deg,#040a18 0%,#061127 22%,#0a1b3d 42%,#244887 58%,#dfe9ff 80%,#ffffff 100%)">
+      <div class="pointer-events-none absolute left-1/2 top-[42%] h-[560px] w-[820px] -translate-x-1/2 rounded-full bg-[#2f6bff]/40 blur-[130px]"></div>
+      <div class="pointer-events-none absolute left-1/2 top-[54%] h-[320px] w-[460px] -translate-x-1/2 rounded-full bg-[#7aa2ff]/40 blur-[110px]"></div>
 
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-100/80 text-[#0245ec] text-xs font-bold uppercase tracking-wider mb-4 border border-blue-200/60 shadow-xs">
-            <i data-lucide="smartphone" class="w-4 h-4"></i>
-            <span data-i18n="appsBadge">تطبيقات الموبايل المعتمدة • Native iOS & Android</span>
-          </div>
-          <h2 class="text-2xl sm:text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-snug sm:leading-tight mb-3">
-            <span data-i18n="appsMainTitle1">نظامك الرياضي بالكامل</span> <br class="hidden sm:inline">
-            <span class="text-[#0245ec]" data-i18n="appsMainTitle2">في جيب المشترك والمدير 24/7</span>
-          </h2>
-          <p class="text-slate-600 text-xs sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto px-2">
-            <span data-i18n="appsSubtitle">تطبيقات جوال سريعة وسلسة لأجهزة iPhone و Android مع مسح QR لتسجيل الدخول، ومتابعة التمارين والمدفوعات.</span>
+      <div class="relative mx-auto max-w-6xl px-5 sm:px-8">
+        <div class="mx-auto max-w-3xl text-center">
+          <p class="apps-eyebrow text-[9px] font-extrabold uppercase tracking-[0.1em] text-white/55 sm:text-xs sm:tracking-[0.24em]" data-i18n="appsBadge">
+            تطبيقات الموبايل المعتمدة • Native iOS &amp; Android
           </p>
-
-          <!-- Official App Store & Google Play Badges Row -->
-          <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 w-full max-w-full px-2">
+          <h2 class="mt-4 text-balance text-[25px] leading-[1.36] font-black tracking-tight text-white sm:text-[46px] sm:leading-[1.22] md:text-[54px] md:leading-[1.16]">
+            <span data-i18n="appsMainTitle1">نظامك الرياضي بالكامل</span>
+            <span class="mt-1 block bg-gradient-to-l from-[#8fb4ff] via-white to-[#8fb4ff] bg-clip-text text-transparent" data-i18n="appsMainTitle2">في جيب المشترك والمدير <span class="whitespace-nowrap">24/7</span></span>
+          </h2>
+          <p class="apps-sub mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-white/60 sm:text-base md:text-lg" data-i18n="appsSubtitle">
+            تطبيقات جوال سريعة وسلسة لأجهزة iPhone و Android مع مسح QR لتسجيل الدخول، ومتابعة التمارين والمدفوعات.
+          </p>
+          <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
+            <!-- Official App Store & Google Play Badges Row -->
+              <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 w-full max-w-full px-2">
             
-            <!-- Google Play Official Badge -->
-            <a href="/downloads/TatweerGym-App.apk" download="TatweerGym-App.apk" onclick="handleApkDownload(event, 'TatweerGym-App.apk', 'Google Play')" dir="ltr" class="group relative flex items-center justify-center sm:justify-start gap-3.5 px-5 py-3 rounded-2xl bg-[#0a0d14] hover:bg-[#121826] text-white shadow-xl shadow-slate-900/10 border border-slate-700/80 hover:border-emerald-500/70 hover:shadow-2xl hover:shadow-emerald-500/20 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer text-left no-underline select-none w-full sm:w-auto">
-              <div class="w-8 h-8 flex items-center justify-center shrink-0">
-                <svg class="w-6 h-6 shrink-0 group-hover:scale-110 transition-transform duration-300" viewBox="0 0 512 512">
-                  <path fill="#00c3ff" d="M38.5 25.4c-4.9 5.3-7.8 13.5-7.8 24.3v412.6c0 10.8 2.9 19 7.8 24.3l1.3 1.3 231.1-231.1v-5.4L39.8 24.1l-1.3 1.3z"/>
-                  <path fill="#00e676" d="M348.1 342.7l-77.2-77.2v-5.4l77.2-77.2 1.7 1 91.4 51.9c26.1 14.8 26.1 39.1 0 54l-91.4 51.9-1.7 1z"/>
-                  <path fill="#ff334c" d="M349.8 341.7l-78.9-78.9L38.5 487.6c8.6 9.1 22.8 10.2 38.8 1.2l272.5-147.1z"/>
-                  <path fill="#ffba00" d="M349.8 170.3L77.3 23.2C61.3 14.1 47.1 15.3 38.5 24.4l232.4 224.8 78.9-78.9z"/>
-                </svg>
-              </div>
-              <div class="flex flex-col">
-                <span class="text-[10px] text-slate-400 font-medium leading-none font-sans uppercase tracking-wider">GET IT ON</span>
-                <span class="text-base sm:text-lg font-bold text-white tracking-tight leading-none mt-1 font-sans">Google Play</span>
-              </div>
-              <span class="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-300 bg-emerald-400/10 px-2 py-0.5 rounded-full ml-1 border border-emerald-400/20">
-                ★ 4.8
-              </span>
-            </a>
+                <!-- Google Play Official Badge -->
+                <a href="/downloads/TatweerGym-App.apk" download="TatweerGym-App.apk" onclick="handleApkDownload(event, 'TatweerGym-App.apk', 'Google Play')" dir="ltr" class="group relative flex items-center justify-center sm:justify-start gap-3.5 px-5 py-3 rounded-2xl bg-[#0a0d14] hover:bg-[#121826] text-white shadow-xl shadow-slate-900/10 border border-slate-700/80 hover:border-emerald-500/70 hover:shadow-2xl hover:shadow-emerald-500/20 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer text-left no-underline select-none w-full sm:w-auto">
+                  <div class="w-8 h-8 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6 shrink-0 group-hover:scale-110 transition-transform duration-300" viewBox="0 0 512 512">
+                      <path fill="#00c3ff" d="M38.5 25.4c-4.9 5.3-7.8 13.5-7.8 24.3v412.6c0 10.8 2.9 19 7.8 24.3l1.3 1.3 231.1-231.1v-5.4L39.8 24.1l-1.3 1.3z"/>
+                      <path fill="#00e676" d="M348.1 342.7l-77.2-77.2v-5.4l77.2-77.2 1.7 1 91.4 51.9c26.1 14.8 26.1 39.1 0 54l-91.4 51.9-1.7 1z"/>
+                      <path fill="#ff334c" d="M349.8 341.7l-78.9-78.9L38.5 487.6c8.6 9.1 22.8 10.2 38.8 1.2l272.5-147.1z"/>
+                      <path fill="#ffba00" d="M349.8 170.3L77.3 23.2C61.3 14.1 47.1 15.3 38.5 24.4l232.4 224.8 78.9-78.9z"/>
+                    </svg>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="text-[10px] text-slate-400 font-medium leading-none font-sans uppercase tracking-wider">GET IT ON</span>
+                    <span class="text-base sm:text-lg font-bold text-white tracking-tight leading-none mt-1 font-sans">Google Play</span>
+                  </div>
+                  <span class="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-300 bg-emerald-400/10 px-2 py-0.5 rounded-full ml-1 border border-emerald-400/20">
+                    ★ 4.8
+                  </span>
+                </a>
 
-            <!-- Apple App Store Official Badge -->
-            <a href="/downloads/TatweerGym-Member.apk" download="TatweerGym-Member.apk" onclick="handleApkDownload(event, 'TatweerGym-Member.apk', 'App Store')" dir="ltr" class="group relative flex items-center justify-center sm:justify-start gap-3.5 px-5 py-3 rounded-2xl bg-[#0a0d14] hover:bg-[#121826] text-white shadow-xl shadow-slate-900/10 border border-slate-700/80 hover:border-[#0245ec]/70 hover:shadow-2xl hover:shadow-[#0245ec]/20 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer text-left no-underline select-none w-full sm:w-auto">
-              <div class="w-8 h-8 flex items-center justify-center shrink-0">
-                <svg class="w-7 h-7 fill-white group-hover:scale-110 transition-transform duration-300" viewBox="0 0 24 24">
-                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.86.96-2.95-1 .04-2.15.65-2.82 1.44-.59.68-1.1 1.77-.96 2.83 1.11.09 2.19-.55 2.82-1.32z"/>
-                </svg>
-              </div>
-              <div class="flex flex-col">
-                <span class="text-[10px] text-slate-400 font-medium leading-none font-sans uppercase tracking-wider">DOWNLOAD ON THE</span>
-                <span class="text-base sm:text-lg font-bold text-white tracking-tight leading-none mt-1 font-sans">App Store</span>
-              </div>
-              <span class="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-300 bg-amber-400/10 px-2 py-0.5 rounded-full ml-1 border border-amber-400/20">
-                ★ 4.9
-              </span>
-            </a>
+                <!-- Apple App Store Official Badge -->
+                <a href="/downloads/TatweerGym-Member.apk" download="TatweerGym-Member.apk" onclick="handleApkDownload(event, 'TatweerGym-Member.apk', 'App Store')" dir="ltr" class="group relative flex items-center justify-center sm:justify-start gap-3.5 px-5 py-3 rounded-2xl bg-[#0a0d14] hover:bg-[#121826] text-white shadow-xl shadow-slate-900/10 border border-slate-700/80 hover:border-[#0245ec]/70 hover:shadow-2xl hover:shadow-[#0245ec]/20 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer text-left no-underline select-none w-full sm:w-auto">
+                  <div class="w-8 h-8 flex items-center justify-center shrink-0">
+                    <svg class="w-7 h-7 fill-white group-hover:scale-110 transition-transform duration-300" viewBox="0 0 24 24">
+                      <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.86.96-2.95-1 .04-2.15.65-2.82 1.44-.59.68-1.1 1.77-.96 2.83 1.11.09 2.19-.55 2.82-1.32z"/>
+                    </svg>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="text-[10px] text-slate-400 font-medium leading-none font-sans uppercase tracking-wider">DOWNLOAD ON THE</span>
+                    <span class="text-base sm:text-lg font-bold text-white tracking-tight leading-none mt-1 font-sans">App Store</span>
+                  </div>
+                  <span class="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-300 bg-amber-400/10 px-2 py-0.5 rounded-full ml-1 border border-amber-400/20">
+                    ★ 4.9
+                  </span>
+                </a>
 
-            <!-- Instant Web App Live Preview Button -->
-            <a href="/login.html" class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold border border-slate-200 shadow-sm hover:border-[#0245ec] hover:text-[#0245ec] transition-all duration-300 w-full sm:w-auto text-center">
-              <i data-lucide="log-in" class="w-4 h-4 text-[#0245ec]"></i>
-              <span>دخول التطبيق الفوري الآن (تسجيل الدخول)</span>
-            </a>
+                <!-- Instant Web App Live Preview Button -->
+                <a href="/login.html" class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold border border-slate-200 shadow-sm hover:border-[#0245ec] hover:text-[#0245ec] transition-all duration-300 w-full sm:w-auto text-center">
+                  <i data-lucide="log-in" class="w-4 h-4 text-[#0245ec]"></i>
+                  <span>دخول التطبيق الفوري الآن (تسجيل الدخول)</span>
+                </a>
 
-            <!-- Inclusion Badge -->
-            <div class="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3.5 py-3 rounded-2xl border border-emerald-200 w-full sm:w-auto text-center">
-              <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
-              <span>متاح مجاناً مع جميع باقات المنظومة</span>
-            </div>
+                <!-- Inclusion Badge -->
+                <div class="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3.5 py-3 rounded-2xl border border-emerald-200 w-full sm:w-auto text-center">
+                  <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
+                  <span>متاح مجاناً مع جميع باقات المنظومة</span>
+                </div>
+              </div>
           </div>
         </div>
 
-        <!-- Two Mobile Showcase Cards Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 items-stretch">
-          
-          <!-- Card 1: Member Experience App (تطبيق المتدرب واللاعب) -->
-          <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-8 shadow-lg shadow-slate-200/40 relative overflow-hidden flex flex-col justify-between hover:border-[#0245ec]/40 transition-all">
-            <div class="relative z-10">
-              
-              <!-- Clean App Card Header (No Logo - Pure High-End Badges & Meta) -->
-              <div class="flex items-center justify-between flex-wrap gap-2 pb-3.5 mb-4 border-b border-slate-100">
-                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-black bg-blue-50 text-[#0245ec] border border-blue-100/90 shadow-2xs">
-                    <i data-lucide="smartphone" class="w-3.5 h-3.5 text-[#0245ec]"></i>
-                    <span data-i18n="appMemberBadge">تطبيق المشتركين واللاعبين</span>
-                  </span>
-                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80">
-                    <i data-lucide="sparkles" class="w-3 h-3 text-amber-500"></i>
-                    <span data-i18n="appMemberQrLive">QR متجدد لحظياً</span>
-                  </span>
-                </div>
-                <span class="text-[10px] sm:text-[11px] font-bold text-slate-400 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100 shrink-0">iOS & Android</span>
-              </div>
-
-              <h3 class="text-base sm:text-2xl font-black text-slate-900 mb-2 leading-snug">
-                <span data-i18n="appMemberTitle">تطبيق المشترك: دخول بالباركود، تتبع التمارين، والوجبات</span>
-              </h3>
-              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4 sm:mb-5">
-                <span data-i18n="appMemberDesc">تجربة عصرية للمتدربين تمنحهم باركود دخول ديناميكي يتجدد كل 30 ثانية لمنع مشاركة العضوية، مع جدول تمارين اليوم، عداد الماكروز وشرب الماء، وحاسبة فحص InBody.</span>
-              </p>
-
-              <!-- Feature Bullets (Optimized for Mobile) -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 mb-5 sm:mb-6 text-xs font-bold text-slate-700">
-                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/40 border border-slate-100 transition-colors">
-                  <div class="w-7 h-7 rounded-xl bg-blue-100/80 text-[#0245ec] flex items-center justify-center shrink-0">
-                    <i data-lucide="qr-code" class="w-4 h-4"></i>
-                  </div>
-                  <span data-i18n="appMemberF1">بوابات ذكية بـ QR ديناميكي</span>
-                </div>
-                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/40 border border-slate-100 transition-colors">
-                  <div class="w-7 h-7 rounded-xl bg-blue-100/80 text-[#0245ec] flex items-center justify-center shrink-0">
-                    <i data-lucide="timer" class="w-4 h-4"></i>
-                  </div>
-                  <span data-i18n="appMemberF2">مؤقت فترات الراحة بالتمارين</span>
-                </div>
-                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/40 border border-slate-100 transition-colors">
-                  <div class="w-7 h-7 rounded-xl bg-blue-100/80 text-[#0245ec] flex items-center justify-center shrink-0">
-                    <i data-lucide="apple" class="w-4 h-4"></i>
-                  </div>
-                  <span data-i18n="appMemberF3">حساب السعرات والماكروز والماء</span>
-                </div>
-                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/40 border border-slate-100 transition-colors">
-                  <div class="w-7 h-7 rounded-xl bg-blue-100/80 text-[#0245ec] flex items-center justify-center shrink-0">
-                    <i data-lucide="snowflake" class="w-4 h-4"></i>
-                  </div>
-                  <span data-i18n="appMemberF4">تجميد وتجديد الاشتراك أونلاين</span>
+        <div class="relative mt-10 sm:mt-14">
+          <div class="relative mx-auto flex max-w-[860px] items-end justify-center">
+            <div class="relative z-10 me-[-26px] w-[160px] rotate-[11deg] sm:me-[-62px] sm:w-[226px] md:w-[252px]">
+              <div class="device">
+                <div class="device-screen">
+                  <img src="/images/app/admin-dashboard.png" alt="تطبيق الإدارة">
+                  <span class="fade"></span><span class="glare"></span><span class="punch"></span>
                 </div>
               </div>
             </div>
-
-            <!-- Preview CTA -->
-            <div class="pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm gap-2">
-              <a href="/login.html" class="inline-flex items-center gap-2 font-black text-[#0245ec] hover:text-[#0034b8] group transition-colors">
-                <span data-i18n="appMemberCta">معاينة واجهة تطبيق المشترك مباشرة</span>
-                <i data-lucide="arrow-left" class="w-4 h-4 group-hover:-translate-x-1 transition-transform rtl:inline-block ltr:hidden"></i>
-                <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform rtl:hidden ltr:inline-block"></i>
-              </a>
-              <span class="text-[10px] sm:text-[11px] font-bold text-slate-400 shrink-0">v2.4 Live</span>
+            <div class="relative z-20 w-[206px] -rotate-[8deg] sm:w-[310px] md:w-[344px]">
+              <div class="device">
+                <div class="device-screen">
+                  <img src="/images/app/member-pass.png" alt="تطبيق المشترك">
+                  <span class="fade"></span><span class="glare"></span><span class="island"></span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Card 2: Manager & Coach App (تطبيق الإدارة والمدرب) -->
-          <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-8 shadow-lg shadow-slate-200/40 relative overflow-hidden flex flex-col justify-between hover:border-purple-300 transition-all">
-            <div class="relative z-10">
-              
-              <!-- Clean App Card Header (No Logo - Pure High-End Badges & Meta) -->
-              <div class="flex items-center justify-between flex-wrap gap-2 pb-3.5 mb-4 border-b border-slate-100">
-                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-black bg-purple-50 text-purple-700 border border-purple-100/90 shadow-2xs">
-                    <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 text-purple-600"></i>
-                    <span data-i18n="appAdminBadge">تطبيق الإدارة والمدربين</span>
-                  </span>
-                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold text-purple-700 bg-purple-50 border border-purple-200/80">
-                    <i data-lucide="shield" class="w-3 h-3 text-purple-600"></i>
-                    <span data-i18n="appAdminFullControl">لوحة تحكم كاملة</span>
-                  </span>
-                </div>
-                <span class="text-[10px] sm:text-[11px] font-bold text-slate-400 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100 shrink-0">Gym OS Mobile</span>
-              </div>
-
-              <h3 class="text-base sm:text-2xl font-black text-slate-900 mb-2 leading-snug">
-                <span data-i18n="appAdminTitle">تطبيق الإدارة: سعة الصالة الحية والمبيعات في يدك</span>
-              </h3>
-              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4 sm:mb-5">
-                <span data-i18n="appAdminDesc">يُمكّن صاحب الجيم والمدربين من متابعة إشغال الصالة لحظياً، قبول طلبات التجديد، تسجيل المتدربين، فحص تقارير الـ Check-in الأسبوعية، وإرسال الإشعارات الجماعية.</span>
-              </p>
-
-              <!-- Feature Bullets (Optimized for Mobile) -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 mb-5 sm:mb-6 text-xs font-bold text-slate-700">
-                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-purple-50/40 border border-slate-100 transition-colors">
-                  <div class="w-7 h-7 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
-                    <i data-lucide="gauge" class="w-4 h-4"></i>
-                  </div>
-                  <span data-i18n="appAdminF1">متابعة إشغال الصالة والبوابات</span>
-                </div>
-                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-purple-50/40 border border-slate-100 transition-colors">
-                  <div class="w-7 h-7 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
-                    <i data-lucide="wallet" class="w-4 h-4"></i>
-                  </div>
-                  <span data-i18n="appAdminF2">إيرادات ومبيعات POS اللحظية</span>
-                </div>
-                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-purple-50/40 border border-slate-100 transition-colors">
-                  <div class="w-7 h-7 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
-                    <i data-lucide="clipboard-check" class="w-4 h-4"></i>
-                  </div>
-                  <span data-i18n="appAdminF3">فحص متابعات المتدربين (Check-ins)</span>
-                </div>
-                <div class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-50 hover:bg-purple-50/40 border border-slate-100 transition-colors">
-                  <div class="w-7 h-7 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
-                    <i data-lucide="bell" class="w-4 h-4"></i>
-                  </div>
-                  <span data-i18n="appAdminF4">إرسال إشعارات وتنبيهات جماعية</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Preview CTA -->
-            <div class="pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm gap-2">
-              <a href="/gym.html" target="_blank" class="inline-flex items-center gap-2 font-black text-purple-600 hover:text-purple-700 group transition-colors">
-                <span data-i18n="appAdminCta">معاينة لوحة الإدارة المتنقلة مباشرة</span>
-                <i data-lucide="arrow-left" class="w-4 h-4 group-hover:-translate-x-1 transition-transform rtl:inline-block ltr:hidden"></i>
-                <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform rtl:hidden ltr:inline-block"></i>
-              </a>
-              <span class="text-[10px] sm:text-[11px] font-bold text-slate-400 shrink-0">تزامن سحابي فوري</span>
-            </div>
+          <div class="chip absolute right-[9%] top-[13%] z-30 hidden w-max -rotate-[3deg] items-center gap-2.5 px-3.5 py-2.5 sm:flex">
+            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><i data-lucide="check" class="h-4 w-4"></i></span>
+            <span class="text-right">
+              <span class="block text-[11px] font-extrabold text-slate-900">تم تسجيل الدخول</span>
+              <span class="block text-[10px] font-bold text-slate-400">بوابة QR</span>
+            </span>
           </div>
-
+          <div class="chip absolute -top-4 right-2 z-30 flex w-max origin-top-right scale-[0.85] -rotate-[2deg] items-center gap-2 px-2.5 py-1.5 sm:hidden">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><i data-lucide="check" class="h-3 w-3"></i></span>
+            <span class="text-right">
+              <span class="block text-[10px] font-extrabold text-slate-900">تم تسجيل الدخول</span>
+              <span class="block text-[9px] font-bold text-slate-400">بوابة QR</span>
+            </span>
+          </div>
+          <div class="chip absolute left-[7%] top-[44%] z-30 hidden w-max rotate-[3deg] items-center gap-2.5 px-3.5 py-2.5 sm:flex">
+            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0245ec]/10 text-[#0245ec]"><i data-lucide="credit-card" class="h-4 w-4"></i></span>
+            <span class="text-right">
+              <span class="block text-[11px] font-extrabold text-slate-900">الباقة السنوية</span>
+              <span class="flex items-center gap-1 text-[10px] font-bold text-emerald-600"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>مفعّلة</span>
+            </span>
+          </div>
+          <div class="relative mt-12 flex flex-col items-center justify-center gap-3 text-xs font-black sm:flex-row sm:gap-8 sm:text-sm">
+            <a href="/member-gym.html" target="_blank" class="inline-flex items-center gap-2 text-[#0245ec]"><span>معاينة واجهة المشترك مباشرة</span><i data-lucide="arrow-left" class="h-4 w-4"></i></a>
+            <a href="/gym.html" target="_blank" class="inline-flex items-center gap-2 text-slate-700"><span>معاينة لوحة الإدارة المتنقلة مباشرة</span><i data-lucide="arrow-left" class="h-4 w-4"></i></a>
+          </div>
         </div>
-
       </div>
     </section>
 
@@ -877,7 +807,7 @@
           <div class="p-6 rounded-2xl border border-slate-200 bg-white hover:border-blue-600 hover:shadow-xl transition-all group flex flex-col justify-between">
             <div>
               <div class="h-16 flex items-center mb-5 p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <img src="/images/payments/paymob.svg" alt="Paymob Gateway" class="h-10 w-auto object-contain group-hover:scale-105 transition-transform" />
+                <img src="/images/payments/paymob.png" alt="Paymob" width="1255" height="272" class="max-h-[26px] w-auto max-w-[70%] object-contain" />
               </div>
               <div class="flex items-center justify-between mb-2">
                 <h3 class="font-black text-slate-900 text-base" data-i18n="pgPaymobTitle">بوابة Paymob</h3>
@@ -897,7 +827,7 @@
           <div class="p-6 rounded-2xl border border-slate-200 bg-white hover:border-amber-500 hover:shadow-xl transition-all group flex flex-col justify-between">
             <div>
               <div class="h-16 flex items-center mb-5 p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <img src="/images/payments/fawry.svg" alt="Fawry Pay" class="h-10 w-auto object-contain group-hover:scale-105 transition-transform" />
+                <img src="/images/payments/fawry.png" alt="Fawry" width="158" height="51" class="max-h-[32px] w-auto max-w-[60%] object-contain" />
               </div>
               <div class="flex items-center justify-between mb-2">
                 <h3 class="font-black text-slate-900 text-base" data-i18n="pgFawryTitle">Fawry Pay (فوري)</h3>
@@ -917,7 +847,7 @@
           <div class="p-6 rounded-2xl border border-slate-200 bg-white hover:border-purple-600 hover:shadow-xl transition-all group flex flex-col justify-between">
             <div>
               <div class="h-16 flex items-center mb-5 p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <img src="/images/payments/instapay.svg" alt="InstaPay Egypt" class="h-10 w-auto object-contain group-hover:scale-105 transition-transform" />
+                <img src="/images/payments/instapay.png" alt="InstaPay" width="325" height="42" class="max-h-[24px] w-auto max-w-[70%] object-contain" />
               </div>
               <div class="flex items-center justify-between mb-2">
                 <h3 class="font-black text-slate-900 text-base" data-i18n="pgInstapayTitle">InstaPay (إنستاباي)</h3>
@@ -936,10 +866,11 @@
           <!-- Gateway 4: Apple Pay & Wallets -->
           <div class="p-6 rounded-2xl border border-slate-200 bg-white hover:border-slate-900 hover:shadow-xl transition-all group flex flex-col justify-between">
             <div>
-              <div class="h-16 flex items-center mb-5 p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <div class="flex items-center gap-2.5">
-                  <img src="/images/payments/apple-pay.svg" alt="Apple Pay" class="h-8 w-auto object-contain" />
-                  <img src="/images/payments/vodafone-cash.svg" alt="Vodafone Cash" class="h-8 w-auto object-contain" />
+              <div class="h-16 flex items-center mb-5 px-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="flex items-center gap-3 w-full">
+                  <img src="/images/payments/apple-pay.svg" alt="Apple Pay" class="h-[22px] w-auto shrink-0 object-contain" />
+                  <span class="w-px h-6 bg-slate-200 shrink-0"></span>
+                  <img src="/images/payments/vodafone.svg" alt="Vodafone" class="h-[26px] w-auto shrink-0 object-contain" />
                 </div>
               </div>
               <div class="flex items-center justify-between mb-2">
@@ -969,47 +900,47 @@
             </div>
           </div>
 
-          <!-- All 8 Authentic Logos Grid -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4 items-center">
-            
+          <!-- Official brand marks: every file below is the brand owner's own artwork. -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4 items-stretch">
+
             <!-- Paymob -->
-            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-600 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Paymob Payment Gateway">
-              <img src="/images/payments/paymob.svg" alt="Paymob" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-600 hover:shadow-md transition-all flex items-center justify-center h-20" title="Paymob">
+              <img src="/images/payments/paymob.png" alt="Paymob" width="1255" height="272" loading="lazy" class="max-h-[20px] w-auto max-w-full object-contain">
             </div>
 
             <!-- Fawry -->
-            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-amber-500 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Fawry Pay فوري">
-              <img src="/images/payments/fawry.svg" alt="Fawry" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-amber-500 hover:shadow-md transition-all flex items-center justify-center h-20" title="Fawry">
+              <img src="/images/payments/fawry.png" alt="Fawry" width="158" height="51" loading="lazy" class="max-h-[24px] w-auto max-w-full object-contain">
             </div>
 
             <!-- InstaPay -->
-            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-purple-600 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="InstaPay إنستاباي">
-              <img src="/images/payments/instapay.svg" alt="InstaPay" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-purple-600 hover:shadow-md transition-all flex items-center justify-center h-20" title="InstaPay">
+              <img src="/images/payments/instapay.png" alt="InstaPay" width="325" height="42" loading="lazy" class="max-h-[16px] w-auto max-w-full object-contain">
             </div>
 
-            <!-- Vodafone Cash -->
-            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-red-600 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Vodafone Cash فودافون كاش">
-              <img src="/images/payments/vodafone-cash.svg" alt="Vodafone Cash" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            <!-- Vodafone -->
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-red-600 hover:shadow-md transition-all flex items-center justify-center h-20" title="Vodafone">
+              <img src="/images/payments/vodafone.svg" alt="Vodafone" loading="lazy" class="max-h-[30px] w-auto max-w-full object-contain">
             </div>
 
             <!-- Visa -->
-            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-800 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Visa Card">
-              <img src="/images/payments/visa.svg" alt="Visa" class="h-8 max-w-full object-contain group-hover:scale-105 transition-transform">
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-800 hover:shadow-md transition-all flex items-center justify-center h-20" title="Visa">
+              <img src="/images/payments/visa.svg" alt="Visa" loading="lazy" class="max-h-[22px] w-auto max-w-full object-contain">
             </div>
 
             <!-- Mastercard -->
-            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Mastercard">
-              <img src="/images/payments/mastercard.svg" alt="Mastercard" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all flex items-center justify-center h-20" title="Mastercard">
+              <img src="/images/payments/mastercard.svg" alt="Mastercard" loading="lazy" class="max-h-[26px] w-auto max-w-full object-contain">
             </div>
 
             <!-- Meeza -->
-            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-emerald-600 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Meeza ميزة">
-              <img src="/images/payments/meeza.svg" alt="Meeza" class="h-9 max-w-full object-contain group-hover:scale-105 transition-transform">
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-emerald-600 hover:shadow-md transition-all flex items-center justify-center h-20" title="Meeza">
+              <img src="/images/payments/meeza.svg" alt="Meeza" loading="lazy" class="max-h-[30px] w-auto max-w-full object-contain">
             </div>
 
             <!-- Apple Pay -->
-            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-slate-900 hover:shadow-md transition-all flex items-center justify-center h-16 group" title="Apple Pay">
-              <img src="/images/payments/apple-pay.svg" alt="Apple Pay" class="h-8 max-w-full object-contain group-hover:scale-105 transition-transform">
+            <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-slate-900 hover:shadow-md transition-all flex items-center justify-center h-20" title="Apple Pay">
+              <img src="/images/payments/apple-pay.svg" alt="Apple Pay" loading="lazy" class="max-h-[22px] w-auto max-w-full object-contain">
             </div>
 
           </div>
@@ -1319,6 +1250,43 @@
         </div>
       </div>
     </section>
+  <!-- Our branches on a map. Only gyms that have a pin are drawn; the list beside
+       it is the same data, so a gym without a location still shows up as a name. -->
+  <section id="branches" class="py-14 sm:py-20 bg-slate-50 border-y border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-600">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+            <span>فروعنا</span>
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">الصالات المسجلة على الخريطة</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">كل صالة بدبوسها. اضغط على العلامة تشوف بياناتها، ولو صالة لسه من غير موقع بيظهر اسمها في القايمة.</p>
+        </div>
+        <button type="button" id="branches-locate"
+          class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs inline-flex items-center gap-1.5">
+          <i data-lucide="locate-fixed" class="w-4 h-4 text-[#0245ec]"></i>
+          <span>أقرب فرع ليا</span>
+        </button>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-2 shadow-xs">
+          <div id="branches-map" class="w-full h-72 sm:h-96 rounded-2xl bg-slate-100"></div>
+        </div>
+        <div class="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-black text-slate-900 text-sm">قايمة الفروع</h3>
+            <span id="branches-count" class="text-[11px] font-bold text-slate-400 font-mono">—</span>
+          </div>
+          <div id="branches-list" class="space-y-2 max-h-72 sm:max-h-80 overflow-y-auto text-xs">
+            <p class="text-slate-400">بيتحمّل…</p>
+          </div>
+        </div>
+      </div>
+      <p id="branches-note" class="text-[11px] text-slate-400 mt-3 hidden"></p>
+    </div>
+  </section>
+
   </main>
 
   <!-- Footer (Adaptive 1 col on phone, 2 cols on tablet, 5 cols on laptop/desktop) -->
@@ -1980,5 +1948,98 @@
 
   <!-- Custom Scripts -->
   <script src="script.js"></script>
+  <script>
+    // The branch map: public data, no login, no key. OpenStreetMap tiles.
+    (function () {
+      const DEFAULT_CENTER = [30.0444, 31.2357];
+      const mapBox = document.getElementById('branches-map');
+      if (!mapBox || typeof L === 'undefined') return;
+      const map = L.map(mapBox, { scrollWheelZoom: false }).setView(DEFAULT_CENTER, 10);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+      const layer = L.layerGroup().addTo(map);
+      const listBox = document.getElementById('branches-list');
+      const countBox = document.getElementById('branches-count');
+      const noteBox = document.getElementById('branches-note');
+
+      function render(data, centerLabel) {
+        layer.clearLayers();
+        const gyms = Array.isArray(data) ? data : [];
+        const placed = gyms.filter((g) => g.lat !== null && g.lat !== undefined && g.lng !== null && g.lng !== undefined);
+        if (countBox) countBox.textContent = gyms.length + ' فرع';
+        const bounds = [];
+        placed.forEach((g) => {
+          const marker = L.marker([Number(g.lat), Number(g.lng)]).addTo(layer);
+          marker.bindPopup(
+            `<div style="font-family:Cairo,sans-serif;direction:rtl;min-width:180px">` +
+            `<strong style="font-size:13px">${g.name || ''}</strong><br>` +
+            `<span style="color:#64748b;font-size:11px">${g.city || ''}${g.distanceText ? ' — ' + g.distanceText : ''}</span><br>` +
+            `<a href="https://www.google.com/maps?q=${g.lat},${g.lng}" target="_blank" rel="noopener" style="color:#0245ec;font-size:11px;font-weight:700">افتح في خرائط جوجل</a></div>`
+          );
+          bounds.push([Number(g.lat), Number(g.lng)]);
+        });
+        if (bounds.length) {
+          map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 });
+        } else {
+          // Nothing pinned yet: a country-wide view, not a made-up branch.
+          map.setView([26.8206, 30.8025], 6);
+        }
+
+        if (listBox) {
+          listBox.innerHTML = gyms.length ? gyms.map((g) => {
+            const hasPin = g.lat !== null && g.lat !== undefined && g.lng !== null && g.lng !== undefined;
+            const dist = g.distanceText || 'المسافة غير متاحة';
+            return `<div class="p-2.5 rounded-xl border border-slate-200 ${hasPin ? '' : 'bg-slate-50'}">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-bold text-slate-900">${g.name || ''}</div>
+                  <div class="text-[11px] text-slate-500">${g.city || ''}</div>
+                </div>
+                <span class="text-[10px] font-bold font-mono ${hasPin ? 'text-emerald-700' : 'text-slate-400'}">${hasPin ? dist : 'بدون موقع'}</span>
+              </div>
+              ${hasPin ? `<a href="https://www.google.com/maps?q=${g.lat},${g.lng}" target="_blank" rel="noopener" class="inline-block mt-1 text-[11px] font-bold text-[#0245ec]">الاتجاهات</a>` : ''}
+            </div>`;
+          }).join('') : '<p class="text-slate-400">مفيش فروع مسجلة لحد الآن.</p>';
+        }
+        if (noteBox) {
+          if (placed.length < gyms.length) {
+            noteBox.textContent = `${gyms.length - placed.length} فرع من غير موقع على الخريطة لحد ما يتم تحديد مكانه.`;
+            noteBox.classList.remove('hidden');
+          } else {
+            noteBox.classList.add('hidden');
+          }
+        }
+      }
+
+      async function load(lat, lng) {
+        const query = (lat !== undefined && lng !== undefined) ? `?lat=${lat}&lng=${lng}` : '';
+        try {
+          const res = await fetch('/api/gyms/nearby' + query);
+          const data = await res.json();
+          render(data.data || [], '');
+        } catch (e) {
+          if (listBox) listBox.innerHTML = '<p class="text-rose-600 font-bold">تعذر تحميل الفروع.</p>';
+        }
+      }
+
+      document.getElementById('branches-locate').addEventListener('click', () => {
+        const note = noteBox;
+        if (!navigator.geolocation) {
+          if (note) { note.textContent = 'جهازك مش بيدعم تحديد الموقع. اكتب اسم الفرع أو افتحه من القايمة.'; note.classList.remove('hidden'); }
+          return;
+        }
+        if (note) { note.textContent = 'بنطلب إذن الموقع من المتصفح…'; note.classList.remove('hidden'); }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => { map.setView([pos.coords.latitude, pos.coords.longitude], 12); load(pos.coords.latitude, pos.coords.longitude); },
+          () => { if (note) note.textContent = 'من غير إذن الموقع، بنعرض الفروع كلها. تقدر تفتح الفرع من القايمة.'; },
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+        );
+      });
+
+      load();
+      setTimeout(() => map.invalidateSize(), 300);
+    })();
+  </script>
 </body>
 </html>

@@ -53,6 +53,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- Real QR Code Generator -->
   <script src="/qrcode.min.js"></script>
   <!-- Google Fonts: Cairo -->
@@ -197,6 +199,11 @@
 
       <!-- Header Actions: Cart & Logout -->
       <div class="flex items-center gap-2">
+        <button type="button" onclick="openInbox()" class="relative px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-200 text-xs font-bold text-slate-700 hover:text-[#0245ec] flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs" title="رسايلي">
+          <i data-lucide="bell" class="w-4 h-4 text-[#0245ec]"></i>
+          <span class="hidden sm:inline">رسايلي</span>
+          <span id="nav-inbox-badge" class="hidden px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black">0</span>
+        </button>
         <button type="button" onclick="openCartDrawer()" class="relative px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-200 text-xs font-bold text-slate-700 hover:text-[#0245ec] flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs" title="سلة المشتريات">
           <i data-lucide="shopping-cart" class="w-4 h-4 text-[#0245ec]"></i>
           <span class="hidden sm:inline">السلة</span>
@@ -217,6 +224,29 @@
     <!-- TAB 1: MEMBER PASS & ACCESS (كارت الدخول والـ QR) -->
     <!-- ======================================================== -->
     <div id="member-tab-pass" class="member-tab-content space-y-5">
+
+      <!-- The nearest branch, on a map. The location is only read after the
+           member taps the button and the browser asks them. -->
+      <div class="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="font-black text-slate-900 text-sm">أقرب فرع ليك</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">موقعك بيتقرا بس لما تدوس الزرار وتوافق، وبيتستخدم لحساب المسافة بس.</p>
+          </div>
+          <button type="button" id="nearest-branch-btn"
+            class="shrink-0 px-3 py-2 rounded-xl bg-[#0245ec] hover:bg-[#0034b8] text-white font-bold text-[11px] inline-flex items-center gap-1.5">
+            <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+            <span>حدد موقعي</span>
+          </button>
+        </div>
+        <div id="nearest-branch-map" class="w-full h-48 sm:h-60 rounded-2xl bg-slate-100 mt-3"></div>
+        <div id="nearest-branch-list" class="mt-3 space-y-2 text-xs"></div>
+        <p id="nearest-branch-note" class="text-[11px] text-slate-400 mt-2 hidden"></p>
+        <label class="flex items-center gap-2 mt-2 text-[11px] font-bold text-slate-600 cursor-pointer">
+          <input type="checkbox" id="save-my-location" class="rounded border-slate-300">
+          <span>احفظ موقعي على حسابي عشان المسافة تتحسب بعدين من غير ما أسأل تاني</span>
+        </label>
+      </div>
       
       <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
         
@@ -396,6 +426,9 @@
                 <button type="button" onclick="openFreezeModal()" class="text-[11px] font-bold text-[#0245ec] hover:text-[#002994] transition-colors cursor-pointer">
                   + طلب تجميد
                 </button>
+                <button type="button" id="member-unfreeze-btn" onclick="liftFreeze()" class="hidden text-[11px] font-bold text-emerald-600 hover:text-emerald-700 transition-colors cursor-pointer">
+                  فك التجميد
+                </button>
               </div>
 
               <!-- Column 2: PT Sessions Left -->
@@ -504,7 +537,7 @@
               <div class="my-1.5">
                 <span class="text-xl sm:text-2xl font-black text-slate-900 font-mono tracking-tight" id="inb-stat-weight">45.0 <span class="text-xs font-bold text-slate-400">كجم</span></span>
               </div>
-              <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">مثالي</span>
+              <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto inb-qual" data-for="weight">مثالي</span>
             </div>
 
             <!-- 2. Height -->
@@ -513,7 +546,7 @@
               <div class="my-1.5">
                 <span class="text-xl sm:text-2xl font-black text-teal-600 font-mono tracking-tight" id="inb-stat-height">160 <span class="text-xs font-bold text-slate-400">سم</span></span>
               </div>
-              <span class="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">متناسق</span>
+              <span class="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto inb-qual" data-for="height">متناسق</span>
             </div>
 
             <!-- 3. Age -->
@@ -522,7 +555,7 @@
               <div class="my-1.5">
                 <span class="text-xl sm:text-2xl font-black text-indigo-600 font-mono tracking-tight" id="inb-stat-age">25 <span class="text-xs font-bold text-slate-400">سنة</span></span>
               </div>
-              <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">شباب ونشاط</span>
+              <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto inb-qual" data-for="age">شباب ونشاط</span>
             </div>
 
             <!-- 4. Body Fat -->
@@ -531,7 +564,7 @@
               <div class="my-1.5">
                 <span class="text-xl sm:text-2xl font-black text-amber-600 font-mono tracking-tight" id="inb-stat-fat">18.2%</span>
               </div>
-              <span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">معدل رياضي</span>
+              <span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto inb-qual" data-for="fat">معدل رياضي</span>
             </div>
 
             <!-- 5. Muscle Mass -->
@@ -540,7 +573,7 @@
               <div class="my-1.5">
                 <span class="text-xl sm:text-2xl font-black text-[#0245ec] font-mono tracking-tight" id="inb-stat-muscle">24.5 <span class="text-xs font-bold text-slate-400">كجم</span></span>
               </div>
-              <span class="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">بناء ممتاز</span>
+              <span class="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto inb-qual" data-for="muscle">بناء ممتاز</span>
             </div>
 
             <!-- 6. BMR -->
@@ -549,13 +582,13 @@
               <div class="my-1.5">
                 <span class="text-xl sm:text-2xl font-black text-purple-600 font-mono tracking-tight" id="inb-stat-bmr">1,380</span>
               </div>
-              <span class="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto">سعرة / يومياً</span>
+              <span class="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200/60 py-0.5 px-2.5 rounded-full inline-block mx-auto inb-qual" data-for="bmr">سعرة / يومياً</span>
             </div>
 
           </div>
 
           <!-- Health Summary Banner -->
-          <div class="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-center gap-3">
+          <div id="inb-summary" class="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-center gap-3">
             <i data-lucide="sparkles" class="w-5 h-5 text-amber-500 shrink-0"></i>
             <p class="text-xs text-slate-700 leading-relaxed">
               مؤشرات الجسم في النطاق الرياضي الممتاز، واصلي الانتظام في تمارين المقاومة وتناول الاحتياج اليومي من البروتين لتحقيق أفضل نتيجة.
@@ -583,6 +616,23 @@
           <!-- Interactive Workout List -->
           <div class="space-y-2.5" id="workouts-list-container">
             <!-- Dynamically populated via renderWorkouts() -->
+          </div>
+
+          <!-- مكتبة التمارين: فيديو حقيقي لكل تمرين، من مكتبة مجانية مرخّصة CC0 -->
+          <div class="mt-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-black text-slate-900 text-sm">مكتبة التمارين</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">اختار تمرين تشوف الحركة بتيتمم إزاي، والعضلة والأداة والنصائح.</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200" id="exlib-count">—</span>
+            </div>
+
+            <div class="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1" id="exlib-filters"></div>
+
+            <div class="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3" id="exlib-grid">
+              <p class="col-span-2 sm:col-span-3 py-8 text-center text-xs font-bold text-slate-400">بيتحمّل…</p>
+            </div>
           </div>
 
           <!-- Daily Hydration & Protein Info -->
@@ -1240,7 +1290,159 @@
   <!-- JAVASCRIPT MEMBER APP ENGINE -->
   <!-- ======================================================== -->
   <script>
+    // ================= مكتبة التمارين =================
+    // Videos come from the CC0 library pinned at v2.0.0. Eight of them ship with
+    // the app so the common lifts work with no connection; the rest are fetched
+    // once and kept in the browser cache.
+    let exerciseLibrary = null;
+    let exerciseFilter = 'الكل';
+
+    async function loadExerciseLibrary() {
+      try {
+        const res = await fetch('/media/exercises/library.json');
+        exerciseLibrary = await res.json();
+      } catch (e) { exerciseLibrary = null; }
+      const grid = document.getElementById('exlib-grid');
+      if (!exerciseLibrary || !exerciseLibrary.items) {
+        grid.innerHTML = '<p class="col-span-2 sm:col-span-3 py-8 text-center text-xs font-bold text-slate-400">مكتبة التمارين مش متاحة دلوقتي.</p>';
+        return;
+      }
+      document.getElementById('exlib-count').textContent = exerciseLibrary.items.length + ' تمرين';
+      const muscles = ['الكل', ...Array.from(new Set(exerciseLibrary.items.map((e) => e.muscle)))];
+      document.getElementById('exlib-filters').innerHTML = muscles.map((m) => `
+        <button type="button" onclick="filterExercises('${m}')" id="exf-${m}"
+          class="exf-chip shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-black ${m === exerciseFilter ? 'border-[#0245ec] bg-[#0245ec] text-white' : 'border-slate-200 bg-white text-slate-600'}">${m}</button>`).join('');
+      renderExerciseGrid();
+    }
+
+    function filterExercises(muscle) {
+      exerciseFilter = muscle;
+      if (!exerciseLibrary) return;
+      Array.from(document.querySelectorAll('.exf-chip')).forEach((b) => {
+        const on = b.id === 'exf-' + muscle;
+        b.className = 'exf-chip shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-black ' +
+          (on ? 'border-[#0245ec] bg-[#0245ec] text-white' : 'border-slate-200 bg-white text-slate-600');
+      });
+      renderExerciseGrid();
+    }
+
+    function renderExerciseGrid() {
+      const items = exerciseLibrary.items.filter((e) => exerciseFilter === 'الكل' || e.muscle === exerciseFilter);
+      document.getElementById('exlib-grid').innerHTML = items.map((e) => `
+        <button type="button" onclick="openExercise('${e.slug}')" class="text-right rounded-2xl border border-slate-200 bg-white overflow-hidden hover:border-[#0245ec] transition-colors">
+          <div class="relative aspect-video bg-slate-100">
+            <img src="/media/exercises/${e.slug}.jpg" alt="" class="w-full h-full object-cover" onerror="this.style.display='none'">
+            <span class="absolute inset-0 flex items-center justify-center">
+              <span class="w-9 h-9 rounded-full bg-white/90 shadow flex items-center justify-center">
+                <i data-lucide="play" class="w-4 h-4 text-[#0245ec]"></i>
+              </span>
+            </span>
+            ${e.bundled ? '<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[9px] font-black">أوفلاين</span>' : ''}
+          </div>
+          <div class="p-2.5">
+            <div class="text-[12px] font-black text-slate-900 leading-tight">${e.name}</div>
+            <div class="text-[10px] font-bold text-slate-500 mt-0.5">${e.muscle} · ${e.equipment.join(' + ')}</div>
+          </div>
+        </button>`).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function openExercise(slug) {
+      const e = exerciseLibrary && exerciseLibrary.items.find((x) => x.slug === slug);
+      if (!e) return;
+      document.getElementById('exercise-modal').classList.remove('hidden');
+      document.getElementById('exercise-name').textContent = e.name;
+      document.getElementById('exercise-name-en').textContent = e.nameEn || '';
+      document.getElementById('exercise-level').textContent = e.level;
+      document.getElementById('exercise-muscle').textContent = e.muscle;
+      document.getElementById('exercise-equipment').textContent = e.equipment.join(' + ');
+      document.getElementById('exercise-cues').innerHTML = e.cues.map((c, i) => `
+        <li class="flex items-start gap-2 text-[11.5px] font-bold text-slate-700">
+          <span class="shrink-0 w-4 h-4 rounded-full bg-[#0245ec]/10 text-[#0245ec] text-[9px] font-black flex items-center justify-center mt-0.5">${i + 1}</span>
+          <span>${c}</span></li>`).join('');
+
+      const video = document.getElementById('exercise-video');
+      const loading = document.getElementById('exercise-loading');
+      const loadingText = document.getElementById('exercise-loading-text');
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+
+      if (e.bundled) {
+        loading.classList.add('hidden');
+        video.src = e.video;
+        video.play().catch(() => {});
+      } else {
+        // A downloaded clip is kept in the cache, so the second open is offline.
+        loading.classList.remove('hidden');
+        loading.classList.add('flex');
+        loadingText.textContent = 'بيتحمّل…';
+        try {
+          const cache = await caches.open('tatweer-exercise-videos');
+          const hit = await cache.match(e.video);
+          let blobUrl;
+          if (hit) {
+            blobUrl = URL.createObjectURL(await hit.blob());
+          } else {
+            const resp = await fetch(e.video, { mode: 'cors' });
+            if (!resp.ok) throw new Error('http ' + resp.status);
+            const buf = await resp.clone().arrayBuffer();
+            await cache.put(e.video, new Response(buf, { headers: { 'Content-Type': 'video/mp4' } }));
+            blobUrl = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
+          }
+          video.src = blobUrl;
+          loading.classList.add('hidden');
+          video.play().catch(() => {});
+        } catch (err) {
+          loading.classList.add('hidden');
+          loadingText.textContent = '';
+          document.getElementById('exercise-cues').insertAdjacentHTML('beforeend',
+            '<li class="text-[11px] font-bold text-rose-600">الفيديو محتاج نت أول مرة. جرّب تاني لما يكون فيه اتصال.</li>');
+        }
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeExercise() {
+      const video = document.getElementById('exercise-video');
+      video.pause();
+      video.removeAttribute('src');
+      document.getElementById('exercise-modal').classList.add('hidden');
+    }
+
+    async function loadInbox(badgeOnly) {
+      try {
+        const res = await fetch('/api/member/inbox', { headers: { Authorization: 'Bearer ' + (session.token || localStorage.getItem('tatweer_token') || '') } });
+        const data = await res.json().catch(() => null);
+        const rows = (data && data.data) || [];
+        const badge = document.getElementById('nav-inbox-badge');
+        if (badge) {
+          badge.textContent = rows.length;
+          badge.classList.toggle('hidden', !rows.length);
+        }
+        if (badgeOnly) return;
+        const list = document.getElementById('inbox-list');
+        list.innerHTML = rows.length ? rows.map((m) => `
+          <div class="rounded-2xl border border-slate-200 p-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-black text-slate-900">${m.title || 'رسالة'}</span>
+              <span class="text-[10px] font-bold text-slate-400">${String(m.sentAt || '').slice(0, 10)}</span>
+            </div>
+            <p class="mt-1 text-[11.5px] font-bold text-slate-600 leading-relaxed">${m.body || ''}</p>
+          </div>`).join('')
+          : `<p class="p-6 text-center text-xs font-bold text-slate-400">مفيش رسايل لسه.</p>`;
+        if (window.lucide) lucide.createIcons();
+      } catch (e) { }
+    }
+
+    function openInbox() {
+      document.getElementById('inbox-modal').classList.remove('hidden');
+      loadInbox(false);
+    }
+
     const session = JSON.parse(localStorage.getItem('fp_session') || '{}');
+    // A coach does not belong in the member app: his own screen is the one he opens.
+    if (session && session.role === 'coach') { window.location.replace('/coach.html'); }
     const urlParams = new URLSearchParams(window.location.search);
     const tenantId = urlParams.get('facilityId') || session.facilityId || 'CLI-102';
 
@@ -1323,8 +1525,11 @@
       const daysLeft = m.daysRemaining !== undefined ? m.daysRemaining : 365;
       document.getElementById('member-days-count').textContent = daysLeft;
       
-      const freezeDays = m.freezeDaysLeft !== undefined ? m.freezeDaysLeft : 30;
-      document.getElementById('member-freeze-count').textContent = freezeDays;
+      const freezeDays = m.freezeDaysLeft !== undefined ? m.freezeDaysLeft : null;
+      document.getElementById('member-freeze-count').textContent = freezeDays === null ? 'غير متاح' : freezeDays;
+      const isFrozen = String(m.status || '') === 'frozen';
+      const unfreezeBtn = document.getElementById('member-unfreeze-btn');
+      if (unfreezeBtn) unfreezeBtn.classList.toggle('hidden', !isFrozen);
       document.getElementById('modal-freeze-allowed-display').textContent = freezeDays + ' يوم';
 
       const ptLeft = m.ptSessionsLeft !== undefined ? m.ptSessionsLeft : 4;
@@ -1342,9 +1547,12 @@
         if (cFac) cFac.textContent = 'صالة ' + gym.name;
       }
 
-      const weightVal = m.weight || inbody.weight || 45;
-      const numWeight = Number(weightVal);
-      const formattedWeight = Number.isInteger(numWeight) ? numWeight : numWeight.toFixed(1);
+      // No invented numbers: a member with no measurement sees «غير متاح»,
+      // not a body that belongs to nobody.
+      const weightVal = m.weight || inbody.weight || null;
+      const numWeight = weightVal === null ? null : Number(weightVal);
+      const formattedWeight = numWeight === null ? 'غير متاح'
+        : (Number.isInteger(numWeight) ? numWeight : numWeight.toFixed(1));
       const weightEl = document.getElementById('member-weight-val');
       if (weightEl) weightEl.textContent = formattedWeight;
 
@@ -1353,36 +1561,56 @@
       document.getElementById('member-progress-bar').style.width = pct + '%';
 
       // InBody Biometrics
-      const heightVal = inbody.height || m.height || 160;
-      const ageVal = inbody.age || m.age || 25;
+      const heightVal = inbody.height || m.height || null;
+      const ageVal = inbody.age || m.age || null;
+      const MISSING = 'غير متاح';
 
       const heightEl = document.getElementById('inb-stat-height');
-      if (heightEl) heightEl.innerHTML = `${Number(heightVal)} <span class="text-xs font-bold text-slate-400">سم</span>`;
+      if (heightEl) heightEl.innerHTML = heightVal === null ? MISSING
+        : `${Number(heightVal)} <span class="text-xs font-bold text-slate-400">سم</span>`;
 
       const ageEl = document.getElementById('inb-stat-age');
-      if (ageEl) ageEl.innerHTML = `${Number(ageVal)} <span class="text-xs font-bold text-slate-400">سنة</span>`;
+      if (ageEl) ageEl.innerHTML = ageVal === null ? MISSING
+        : `${Number(ageVal)} <span class="text-xs font-bold text-slate-400">سنة</span>`;
 
-      if (inbody.weight) {
-        document.getElementById('inb-stat-weight').innerHTML = `${Number(inbody.weight).toFixed(1)} <span class="text-xs font-bold text-slate-400">كجم</span>`;
-        document.getElementById('inb-stat-fat').textContent = `${Number(inbody.bodyFatPercent || 18.2).toFixed(1)}%`;
-        document.getElementById('inb-stat-muscle').innerHTML = `${Number(inbody.muscleMass || 24.5).toFixed(1)} <span class="text-xs font-bold text-slate-400">كجم</span>`;
-        document.getElementById('inb-stat-bmr').textContent = Number(inbody.bmr || 1380).toLocaleString('en-US');
-        if (inbody.date) {
-          document.getElementById('inbody-scan-date').textContent = 'تاريخ الفحص: ' + inbody.date;
-        }
+      const stat = (id, value, unit) => {
+        const node = document.getElementById(id);
+        if (!node) return;
+        if (value === null || value === undefined || value === '') { node.textContent = MISSING; return; }
+        node.innerHTML = unit
+          ? `${Number(value).toFixed(1)} <span class="text-xs font-bold text-slate-400">${unit}</span>`
+          : `${Number(value).toFixed(1)}%`;
+      };
+      stat('inb-stat-weight', inbody.weight === undefined ? null : inbody.weight, 'كجم');
+      stat('inb-stat-fat', inbody.bodyFatPercent === undefined ? null : inbody.bodyFatPercent, null);
+      stat('inb-stat-muscle', inbody.muscleMass === undefined ? null : inbody.muscleMass, 'كجم');
+      const bmrEl = document.getElementById('inb-stat-bmr');
+      if (bmrEl) bmrEl.textContent = (inbody.bmr === undefined || inbody.bmr === null) ? MISSING : Number(inbody.bmr).toLocaleString('en-US');
+      // A verdict with no measurement behind it is the same lie as a fake number:
+      // the badge and the summary line only appear when there is a reading.
+      const present = { weight: inbody.weight, height: heightVal, age: ageVal,
+        fat: inbody.bodyFatPercent, muscle: inbody.muscleMass, bmr: inbody.bmr };
+      document.querySelectorAll('.inb-qual').forEach((node) => {
+        const v = present[node.getAttribute('data-for')];
+        node.classList.toggle('hidden', v === null || v === undefined || v === '');
+      });
+      const summary = document.getElementById('inb-summary');
+      if (summary) {
+        const hasAny = Object.values(present).some((v) => v !== null && v !== undefined && v !== '');
+        summary.classList.toggle('hidden', !hasAny);
       }
+      const scanDate = document.getElementById('inbody-scan-date');
+      if (scanDate) scanDate.textContent = inbody.date ? 'تاريخ الفحص: ' + inbody.date : 'مفيش فحص مسجل لسه';
 
       // Update Daily Hydration & Protein based on weight
       const hydrationEl = document.getElementById('workout-hydration-val');
       const proteinEl = document.getElementById('workout-protein-val');
       if (hydrationEl) {
-        const liters = (numWeight * 0.035).toFixed(1);
-        hydrationEl.textContent = `${liters} لتر`;
+        hydrationEl.textContent = numWeight === null ? MISSING : `${(numWeight * 0.035).toFixed(1)} لتر`;
       }
       if (proteinEl) {
-        const minProt = Math.round(numWeight * 1.6);
-        const maxProt = Math.round(numWeight * 2.0);
-        proteinEl.textContent = `${minProt} - ${maxProt} جم`;
+        proteinEl.textContent = numWeight === null ? MISSING
+          : `${Math.round(numWeight * 1.6)} - ${Math.round(numWeight * 2.0)} جم`;
       }
 
       // Render Workouts with assignment metadata
@@ -1522,6 +1750,96 @@
     }
 
     // 4. Tab Switcher (Mobile Bottom Nav + Desktop Header Tabs)
+    // -------------------------------------------------------------
+    // NEAREST BRANCH
+    // -------------------------------------------------------------
+    (function nearestBranch() {
+      const mapBox = document.getElementById('nearest-branch-map');
+      if (!mapBox || typeof L === 'undefined') return;
+      const DEFAULT_CENTER = [30.0444, 31.2357];
+      const map = L.map(mapBox, { scrollWheelZoom: false }).setView(DEFAULT_CENTER, 10);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+      const layer = L.layerGroup().addTo(map);
+      const listBox = document.getElementById('nearest-branch-list');
+      const noteBox = document.getElementById('nearest-branch-note');
+      let myLocation = null;
+
+      function render(gyms) {
+        layer.clearLayers();
+        const placed = (gyms || []).filter((g) => g.lat !== null && g.lat !== undefined && g.lng !== null && g.lng !== undefined);
+        const bounds = [];
+        if (myLocation) {
+          L.circleMarker([myLocation.lat, myLocation.lng], { radius: 7, color: '#0245ec', fillColor: '#0245ec', fillOpacity: 0.9 }).addTo(layer).bindPopup('موقعك');
+          bounds.push([myLocation.lat, myLocation.lng]);
+        }
+        placed.forEach((g) => {
+          L.marker([Number(g.lat), Number(g.lng)]).addTo(layer).bindPopup(`<strong>${g.name || ''}</strong><br>${g.city || ''}`);
+          bounds.push([Number(g.lat), Number(g.lng)]);
+        });
+        if (bounds.length) {
+          map.fitBounds(bounds, { padding: [25, 25], maxZoom: 14 });
+        } else if (!myLocation) {
+          map.setView([26.8206, 30.8025], 6);
+        }
+        if (listBox) {
+          const rows = (gyms || []).slice(0, 5).map((g) => {
+            const hasPin = g.lat !== null && g.lat !== undefined && g.lng !== null && g.lng !== undefined;
+            const dist = g.distanceText || 'المسافة غير متاحة';
+            return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200">
+              <div>
+                <div class="font-bold text-slate-900">${g.name || ''}</div>
+                <div class="text-[11px] text-slate-500">${g.city || ''}</div>
+              </div>
+              <div class="text-left">
+                <div class="text-[11px] font-bold font-mono ${hasPin ? 'text-emerald-700' : 'text-slate-400'}">${hasPin ? dist : 'بدون موقع'}</div>
+                ${hasPin ? `<a href="https://www.google.com/maps?q=${g.lat},${g.lng}" target="_blank" rel="noopener" class="text-[10px] font-bold text-[#0245ec]">الاتجاهات</a>` : ''}
+              </div>
+            </div>`;
+          }).join('');
+          listBox.innerHTML = rows || '<p class="text-slate-400">مفيش فروع مسجلة.</p>';
+        }
+      }
+
+      async function load(lat, lng) {
+        const q = (lat !== undefined && lng !== undefined) ? `?lat=${lat}&lng=${lng}` : '';
+        try {
+          const res = await fetch('/api/gyms/nearby' + q);
+          const data = await res.json();
+          render(data.data || []);
+        } catch (e) { if (listBox) listBox.innerHTML = '<p class="text-rose-600 font-bold">تعذر تحميل الفروع.</p>'; }
+      }
+
+      document.getElementById('nearest-branch-btn').addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          if (noteBox) { noteBox.textContent = 'جهازك مش بيدعم تحديد الموقع.'; noteBox.classList.remove('hidden'); }
+          return;
+        }
+        if (noteBox) { noteBox.textContent = 'بنطلب إذن الموقع…'; noteBox.classList.remove('hidden'); }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            myLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            if (noteBox) noteBox.textContent = 'المسافات محسوبة من موقعك الحالي.';
+            load(myLocation.lat, myLocation.lng);
+            const save = document.getElementById('save-my-location');
+            if (save && save.checked) {
+              fetch('/api/member/location', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lat: myLocation.lat, lng: myLocation.lng })
+              }).then((r) => r.json()).then((j) => {
+                if (noteBox) noteBox.textContent = (j && j.message) || noteBox.textContent;
+              }).catch(() => {});
+            }
+          },
+          () => { if (noteBox) noteBox.textContent = 'من غير إذن الموقع، بنعرض الفروع بدون مسافات.'; },
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+        );
+      });
+
+      window.__nearestBranchMap = map;
+      load();
+      setTimeout(() => map.invalidateSize(), 300);
+    })();
+
     function switchMemberTab(tab) {
       document.querySelectorAll('.member-tab-content').forEach(el => el.classList.add('hidden'));
 
@@ -1545,6 +1863,10 @@
 
       const activeContent = document.getElementById('member-tab-' + tab);
       if (activeContent) activeContent.classList.remove('hidden');
+      // A map drawn inside a hidden tab has no size until the tab shows.
+      setTimeout(() => {
+        if (window.__nearestBranchMap) window.__nearestBranchMap.invalidateSize();
+      }, 60);
 
       if (tab === 'store') {
         loadMemberStoreProducts();
@@ -2276,25 +2598,50 @@
       event.target.className = "freeze-day-pill p-2.5 rounded-xl border border-[#0245ec] bg-blue-50 text-[#0245ec]";
     }
 
+    async function liftFreeze() {
+      if (!confirm('فك التجميد وترجع الأيام اللي اتجمّدت على نهاية اشتراكك؟')) return;
+      try {
+        const res = await fetch('/api/member/freeze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'unfreeze' })
+        });
+        const data = await res.json().catch(() => null);
+        if (!data || !data.success) {
+          alert((data && data.message) || 'مقدرناش نفك التجميد. كلم استقبال الصالة.');
+          return;
+        }
+        playChime(true);
+        alert(data.message);
+        await loadMemberProfile();
+      } catch (e) {
+        alert('مفيش اتصال بالسيرفر، فالتجميد زي ما هو.');
+      }
+    }
+
     async function submitFreezeRequest() {
-      const memberId = currentMember ? currentMember.id : 'MEM-1001';
+      const memberId = currentMember ? currentMember.id : '';
       const reason = document.getElementById('freeze-reason')?.value || 'طلب شخصي';
-      
+      // The screen only says what the server actually did. A freeze that did
+      // not reach the database is not a freeze, and telling the member it is
+      // would leave him thinking his days are safe while his plan runs out.
       try {
         const res = await fetch('/api/member/freeze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ memberId, days: selectedFreezeDays, reason })
         });
-        const data = await res.json();
-        
+        const data = await res.json().catch(() => null);
+        if (!data || !data.success) {
+          alert((data && data.message) || 'مقدرناش نجمّد الاشتراك. جرّب تاني أو كلم استقبال الصالة.');
+          return;
+        }
         playChime(true);
-        alert(`تم تجميد الاشتراك بنجاح لمدة ${selectedFreezeDays} يوماً! رصيد التجميد المتبقي سيُحفظ ولن تضيع أيام اشتراكك.`);
+        alert(data.message);
         closeFreezeModal();
         await loadMemberProfile();
       } catch (e) {
-        alert(`تم رفع طلب التجميد بنجاح.`);
-        closeFreezeModal();
+        alert('مفيش اتصال بالسيرفر، فالاشتراك ما اتجمدش. جرّب تاني.');
       }
     }
 
@@ -2822,8 +3169,61 @@
     document.addEventListener('DOMContentLoaded', () => {
       initCartFromStorage();
       loadMemberProfile();
+      // the bell shows how many messages are waiting before he opens it
+      loadInbox(true);
+      loadExerciseLibrary();
       lucide.createIcons();
     });
   </script>
+
+  <!-- رسايلي: تنبيهات الاشتراك اللي بتيجي من الصالة، ورسايل الإدارة -->
+  <div id="inbox-modal" class="hidden fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+    <div class="mx-auto max-w-lg rounded-3xl bg-white shadow-2xl">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-100 p-4">
+        <div>
+          <h3 class="text-sm font-black text-slate-900">رسايلي</h3>
+          <p class="text-[11px] font-bold text-slate-500 mt-0.5">تنبيهات اشتراكك ورسايل الصالة</p>
+        </div>
+        <button onclick="document.getElementById('inbox-modal').classList.add('hidden')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="inbox-list" class="p-3 space-y-2"></div>
+    </div>
+  </div>
+
+
+  <!-- ورقة التمرين: فيديو بيلف على نفسه + البيانات + النصائح -->
+  <div id="exercise-modal" class="hidden fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+    <div class="mx-auto max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden">
+      <div class="relative bg-slate-900">
+        <video id="exercise-video" class="w-full aspect-video object-cover" muted loop playsinline preload="none"></video>
+        <div id="exercise-loading" class="absolute inset-0 hidden flex-col items-center justify-center gap-2 bg-slate-900/80 text-white">
+          <i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i>
+          <span class="text-[11px] font-bold" id="exercise-loading-text">بيتحمّل…</span>
+        </div>
+        <button onclick="closeExercise()" class="absolute top-2 left-2 p-2 rounded-xl bg-white/90 text-slate-700 hover:bg-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-black text-slate-900" id="exercise-name">—</h3>
+            <p class="text-[11px] font-bold text-slate-400 mt-0.5" id="exercise-name-en"></p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-[#0245ec] border border-blue-200" id="exercise-level">—</span>
+        </div>
+        <div class="mt-2.5 flex flex-wrap gap-1.5">
+          <span class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700" id="exercise-muscle">—</span>
+          <span class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700" id="exercise-equipment">—</span>
+        </div>
+        <h4 class="mt-3.5 text-[12px] font-black text-slate-800">نصائح الحركة</h4>
+        <ol class="mt-1.5 space-y-1.5" id="exercise-cues"></ol>
+        <p class="mt-3 text-[10px] font-bold text-slate-400">الفيديوهات من مكتبة Workout Free Videos — مرخّصة CC0 1.0.</p>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
