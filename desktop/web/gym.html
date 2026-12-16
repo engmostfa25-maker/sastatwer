@@ -24,6 +24,18 @@
       }
       return _fetch(input, init).then((res) => {
         if (res.status === 401 && !url.includes('/api/auth/') && !url.includes('/api/version') && !url.includes('/api/app/version') && !url.includes('/api/gyms/nearby') && !url.includes('/api/store/products')) {
+          // A temporary gym session that ran out goes back to the owner's own
+          // session instead of ending the owner's day at the login screen.
+          try {
+            const plat = localStorage.getItem('fp_platform_session');
+            const cur = JSON.parse(localStorage.getItem('fp_session') || '{}');
+            if (plat && cur && cur.switchedBy) {
+              localStorage.setItem('fp_session', plat);
+              localStorage.removeItem('fp_platform_session');
+              window.location.href = '/gym.html';
+              return res;
+            }
+          } catch (e) { }
           localStorage.removeItem('fp_session');
           localStorage.removeItem('tatweer_token');
           localStorage.removeItem('tatweer_user');
@@ -57,6 +69,10 @@
         if (session && session.role) {
           if (session.role === 'member') {
             window.location.replace('/member-gym.html');
+          }
+          // A coach has his own console: his clients, his classes, his notes.
+          if (session.role === 'coach') {
+            window.location.replace('/coach.html');
           }
         }
       } catch (e) { }
@@ -103,6 +119,8 @@
 
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="/style.css">
@@ -300,7 +318,7 @@
   <!-- TOP APP BAR (HEADER) -->
   <!-- ======================================================== -->
   <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40 shadow-xs">
-    <div class="max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-2.5 sm:gap-4">
+    <div class="max-w-7xl 2xl:max-w-[1600px] mx-auto px-2.5 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-2 sm:gap-4">
 
       <!-- 1. Right Zone: Brand Identity + Stylish 3-Line Hamburger Button -->
       <div class="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
@@ -314,7 +332,7 @@
             <span class="w-3.5 h-[2.5px] bg-white rounded-full transition-all duration-200 group-hover:w-5 group-hover:bg-[#c9f900]"></span>
             <span class="w-5 h-[2.5px] bg-white rounded-full transition-all duration-200 group-hover:w-4.5 group-hover:bg-white"></span>
           </div>
-          <span class="font-black text-xs tracking-tight pointer-events-none">أقسام النظام</span>
+          <span class="font-black text-xs tracking-tight pointer-events-none hidden sm:inline">أقسام النظام</span>
           <span id="header-active-cat-badge" class="hidden xl:inline-flex items-center px-2 py-0.5 rounded-lg bg-white/10 text-[10px] font-bold text-slate-300 border border-white/10 max-w-[130px] truncate pointer-events-none">
             لوحة التحكم
           </span>
@@ -329,21 +347,22 @@
           <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-[#0245ec] to-[#7952ff] flex items-center justify-center text-white shadow-md shadow-[#0245ec]/20 group-hover:scale-105 transition-transform">
             <i data-lucide="dumbbell" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
           </div>
-          <div class="leading-tight">
+          <div class="leading-tight hidden sm:block">
             <div class="flex items-center gap-1.5">
               <span class="text-sm sm:text-base font-black text-slate-900">Tatweer<span class="text-[#84cc16]"> SAS</span></span>
-              <span class="px-1.5 py-0.2 rounded-md text-[9px] font-black bg-[#c9f900] text-slate-950 border border-slate-300">Gym OS</span>
+              <span id="brand-product-badge" class="px-1.5 py-0.2 rounded-md text-[9px] font-black bg-[#c9f900] text-slate-950 border border-slate-300">Gym OS</span>
             </div>
             <div class="flex items-center gap-1 text-[11px] text-slate-500 font-medium">
               <i data-lucide="map-pin" class="w-3 h-3 text-slate-400"></i>
               <span id="header-facility-title" class="truncate max-w-[140px] sm:max-w-[200px]">الفرع الرئيسي • القاهرة الجديدة</span>
+              <span id="header-facility-kind" class="hidden px-1.5 py-0.2 rounded-md text-[9px] font-black bg-amber-100 text-amber-800 border border-amber-300">أكاديمية</span>
             </div>
           </div>
         </div>
       </div>
 
       <!-- 2. Center Zone: Clean Live Metrics Capsule -->
-      <div class="hidden lg:flex items-center gap-3 px-4 py-1.5 rounded-full bg-slate-50/90 border border-slate-200/90 text-xs shadow-2xs">
+      <div id="header-facility-metrics" class="hidden lg:flex items-center gap-3 px-4 py-1.5 rounded-full bg-slate-50/90 border border-slate-200/90 text-xs shadow-2xs">
         <div class="flex items-center gap-2 cursor-pointer hover:text-slate-900 transition-colors"
           onclick="switchTab('gates')" title="الانتقال لنظام البوابات">
           <span class="relative flex h-2 w-2">
@@ -364,51 +383,55 @@
         </div>
       </div>
 
+      <!-- The platform owner's header counts the whole platform, not one gym. -->
+      <div id="header-owner-metrics"
+        class="hidden items-center gap-3 px-4 py-1.5 rounded-full bg-slate-50/90 border border-slate-200/90 text-xs shadow-2xs">
+        <div class="flex items-center gap-1.5 whitespace-nowrap" title="عدد الصالات بحالة نشطة من سجل الصالات">
+          <i data-lucide="building-2" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+          <span class="text-slate-500 font-medium">صالات نشطة:</span>
+          <span class="font-black text-slate-900 font-mono text-xs" id="owner-metric-facilities">غير متاح</span>
+        </div>
+        <span class="text-slate-300 font-light">|</span>
+        <div class="flex items-center gap-1.5 whitespace-nowrap" title="الأعضاء بحالة نشطة في كل الصالات من جدول الأعضاء">
+          <i data-lucide="users" class="w-3.5 h-3.5 text-[#0245ec]"></i>
+          <span class="text-slate-500 font-medium">أعضاء نشطون:</span>
+          <span class="font-black text-slate-900 font-mono text-xs" id="owner-metric-members">غير متاح</span>
+        </div>
+      </div>
+
       <!-- 3. Left Zone: Harmonized Action Controls -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <!-- SaaS Master Management (Visible for Super Admin) -->
         <button type="button" onclick="switchTab('facilities')" id="btn-facilities-tab-header"
-          class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs shadow-md shadow-blue-600/20 border border-blue-400/40 transition-all cursor-pointer group active:scale-95"
+          class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs shadow-md shadow-blue-600/20 border border-blue-400/40 transition-all cursor-pointer group active:scale-95"
           title="إدارة الصالات والمنظومة (Super Admin)">
           <i data-lucide="crown" class="w-4 h-4 text-amber-300 group-hover:scale-110 transition-transform"></i>
           <span class="hidden md:inline">إدارة الصالات</span>
         </button>
 
-        <!-- AI Agents Center Button -->
-        <button type="button" onclick="switchTab('agents')" id="btn-agents-tab-header"
-          class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold text-xs shadow-2xs transition-all cursor-pointer group active:scale-95"
-          title="وكلاء الذكاء الاصطناعي">
-          <i data-lucide="bot" class="w-4 h-4 text-purple-600 group-hover:scale-110 transition-transform"></i>
-          <span class="hidden lg:inline">وكلاء AI</span>
-        </button>
-
-        <!-- Quick Subscription Renewal -->
-        <button type="button" onclick="openQuickRenewalModal()"
-          class="hidden xl:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs shadow-2xs transition-all cursor-pointer group active:scale-95"
-          title="تجديد الاشتراك الفوري للأعضاء">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-600 group-hover:scale-110 transition-transform"></i>
-          <span>تجديد اشتراك</span>
-        </button>
-
-        <!-- WhatsApp Gateway Quick Access -->
-        <button type="button" onclick="openGymWhatsAppModal()"
-          class="hidden 2xl:flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-800 transition-all shadow-2xs cursor-pointer group"
-          title="بوابة WhatsApp وأوتوميشن رسائل الجيم">
-          <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-600"></i>
-          <span>WhatsApp</span>
-          <span class="flex h-1.5 w-1.5 relative">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
-          </span>
-        </button>
-
-        <!-- Member Portal App Link -->
-        <a href="/member-gym.html" target="_blank"
-          class="hidden md:flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-bold text-slate-700 hover:text-[#0245ec] transition-all shadow-2xs group"
-          title="فتح بوابة وتطبيق العضو">
-          <i data-lucide="smartphone" class="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0245ec] transition-colors"></i>
-          <span class="hidden xl:inline">تطبيق العضو</span>
-        </a>
+        <!-- Secondary actions in one menu: sections, platform panel, account -->
+        <div class="relative">
+          <button type="button" onclick="toggleHeaderMenu()" id="header-more-btn"
+            class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-2xs transition-all cursor-pointer"
+            title="إجراءات إضافية" aria-haspopup="true" aria-expanded="false">
+            <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">المزيد</span>
+          </button>
+          <div id="header-more-menu" class="hidden absolute left-0 mt-2 w-56 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-50">
+            <button type="button" onclick="switchTab('agents'); toggleHeaderMenu(false)" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-bold text-xs text-right cursor-pointer">
+              <i data-lucide="bot" class="w-4 h-4 text-purple-600"></i><span>وكلاء الذكاء الاصطناعي</span>
+            </button>
+            <button type="button" id="header-menu-renew" onclick="openQuickRenewalModal(); toggleHeaderMenu(false)" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-bold text-xs text-right cursor-pointer">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-600"></i><span>تجديد اشتراك عضو</span>
+            </button>
+            <button type="button" id="header-menu-wa" onclick="openGymWhatsAppModal(); toggleHeaderMenu(false)" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-bold text-xs text-right cursor-pointer">
+              <i data-lucide="message-circle" class="w-4 h-4 text-emerald-600"></i><span>بوابة WhatsApp</span>
+            </button>
+            <a href="/member-gym.html" target="_blank" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-bold text-xs text-right">
+              <i data-lucide="smartphone" class="w-4 h-4 text-slate-500"></i><span>تطبيق العضو</span>
+            </a>
+          </div>
+        </div>
 
         <!-- Logout Button -->
         <button type="button" onclick="handleLogout()"
@@ -422,6 +445,21 @@
     </div>
   </header>
 
+  <!-- A temporary gym session says so, and offers the way back. -->
+  <div id="switch-session-banner" class="hidden bg-amber-50 border-b border-amber-200">
+    <div class="max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2 text-amber-900 font-bold">
+        <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600"></i>
+        <span id="switch-session-text">جلسة مؤقتة لإدارة صالة</span>
+      </div>
+      <button type="button" onclick="exitFacilitySession()"
+        class="px-3 py-1.5 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-bold text-[11px] flex items-center gap-1.5 cursor-pointer">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+        <span>العودة للإدارة العامة</span>
+      </button>
+    </div>
+  </div>
+
   <!-- ======================================================== -->
   <!-- MAIN OPERATING SYSTEM WORKSPACE -->
   <!-- ======================================================== -->
@@ -433,80 +471,61 @@
     <section id="tab-facilities" class="tab-content hidden space-y-6">
       
       <!-- Section Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-blue-900/20 relative overflow-hidden">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl px-5 py-5 text-white shadow-lg shadow-blue-900/15 relative overflow-hidden">
         <div class="absolute -right-12 -top-12 w-48 h-48 bg-blue-500/20 rounded-full blur-2xl pointer-events-none"></div>
         <div class="relative z-10">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/30 text-blue-200 text-xs font-bold mb-3 border border-blue-400/30">
-            <i data-lucide="crown" class="w-3.5 h-3.5 text-amber-400"></i>
-            <span>لوحة السوبر أدمن المركزية • مالك منصة Tatweer SAS</span>
+          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-blue-500/25 text-blue-100 text-[11px] font-bold mb-2 border border-blue-400/25">
+            <i data-lucide="crown" class="w-3 h-3 text-amber-400"></i>
+            <span>لوحة المالك • Tatweer SAS</span>
           </div>
-          <h2 class="text-2xl sm:text-3xl font-black tracking-tight">إدارة الصالات الرياضية والجيمات المشتركة</h2>
-          <p class="text-xs sm:text-sm text-blue-200/80 mt-1.5 max-w-xl leading-relaxed">
-            من هنا يمكنك تسجيل جيم جديد في المنظومة، وتوليد اسم مستخدم وكلمة مرور للأدمن المسؤول عن كل جيم، ومتابعة حالة واشتراك كل صالة.
+          <h2 class="text-xl sm:text-2xl font-black tracking-tight">إدارة الصالات المشتركة</h2>
+          <p class="text-[11px] sm:text-xs text-blue-200/75 mt-1 max-w-xl leading-relaxed">
+            تسجيل صالة جديدة، حساب إدارتها، ومتابعة حالة كل صالة — من مكان واحد.
           </p>
         </div>
 
         <div class="relative z-10 flex items-center gap-2.5 shrink-0">
           <button onclick="openAddFacilityModal()"
-            class="px-5 py-3 rounded-2xl bg-[#c9f900] hover:bg-[#b5e000] text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-[#c9f900]/25 flex items-center gap-2 transition-all active:scale-95 cursor-pointer">
+            class="px-4 py-2.5 rounded-xl bg-[#c9f900] hover:bg-[#b5e000] text-slate-950 font-black text-xs shadow-md shadow-[#c9f900]/20 flex items-center gap-2 transition-all active:scale-95 cursor-pointer whitespace-nowrap">
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
-            <span>تسجيل جيم جديد وتوليد حساب</span>
+            <span>تسجيل صالة جديدة</span>
           </button>
         </div>
       </div>
 
-      <!-- SaaS KPIs Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-xs flex items-center justify-between">
-          <div>
-            <span class="text-xs font-bold text-slate-500">إجمالي الصالات المشتركة</span>
-            <h3 class="text-2xl font-black text-slate-900 mt-1" id="saas-total-gyms">غير متاح</h3>
-            <span class="inline-flex items-center text-[11px] font-bold text-emerald-600 mt-1">
-              <i data-lucide="check-circle" class="w-3.5 h-3.5 ml-1"></i> جميع الفروع مربوطة سحابياً
-            </span>
+      <!-- Platform KPIs: one shape for all four, every figure read from the rows -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white border border-slate-200 p-4 rounded-2xl shadow-2xs">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-[11px] font-bold text-slate-500">إجمالي الصالات</span>
+            <i data-lucide="building-2" class="w-4 h-4 text-slate-400"></i>
           </div>
-          <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
-            <i data-lucide="building-2" class="w-6 h-6"></i>
-          </div>
+          <h3 class="text-xl font-black text-slate-900 mt-2 font-mono" id="saas-total-gyms">غير متاح</h3>
+          <p class="text-[10px] text-slate-400 mt-1">مسجلة في المنظومة</p>
         </div>
-
-        <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-xs flex items-center justify-between">
-          <div>
-            <span class="text-xs font-bold text-slate-500">الصالات النشطة (Active)</span>
-            <h3 class="text-2xl font-black text-emerald-600 mt-1" id="saas-active-gyms">غير متاح</h3>
-            <span class="inline-flex items-center text-[11px] font-bold text-slate-400 mt-1">
-              نسبة التشغيل غير متاحة
-            </span>
+        <div class="bg-white border border-slate-200 p-4 rounded-2xl shadow-2xs">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-[11px] font-bold text-slate-500">الصالات النشطة</span>
+            <i data-lucide="activity" class="w-4 h-4 text-emerald-500"></i>
           </div>
-          <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <i data-lucide="activity" class="w-6 h-6"></i>
-          </div>
+          <h3 class="text-xl font-black text-emerald-600 mt-2 font-mono" id="saas-active-gyms">غير متاح</h3>
+          <p class="text-[10px] text-slate-400 mt-1">حسابها مفتوح</p>
         </div>
-
-        <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-xs flex items-center justify-between">
-          <div>
-            <span class="text-xs font-bold text-slate-500">اشتراكات SaaS الشهرية</span>
-            <h3 class="text-2xl font-black text-[#0245ec] mt-1" id="saas-monthly-revenue">غير متاح</h3>
-            <span class="inline-flex items-center text-[11px] font-bold text-emerald-600 mt-1">
-              رسوم ترخيص برمجيات دورية
-            </span>
+        <div class="bg-white border border-slate-200 p-4 rounded-2xl shadow-2xs">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-[11px] font-bold text-slate-500">اشتراكات SaaS الشهرية</span>
+            <i data-lucide="wallet" class="w-4 h-4 text-[#0245ec]"></i>
           </div>
-          <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-            <i data-lucide="wallet" class="w-6 h-6"></i>
-          </div>
+          <h3 class="text-xl font-black text-[#0245ec] mt-2 font-mono" id="saas-monthly-revenue">غير متاح</h3>
+          <p class="text-[10px] text-slate-400 mt-1">مجموع رسوم الصالات</p>
         </div>
-
-        <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-xs flex items-center justify-between">
-          <div>
-            <span class="text-xs font-bold text-slate-500">إجمالي أعضاء المنظومة</span>
-            <h3 class="text-2xl font-black text-slate-900 mt-1" id="saas-total-members">غير متاح</h3>
-            <span class="inline-flex items-center text-[11px] font-bold text-slate-400 mt-1">
-              عبر جميع الصالات المسجلة
-            </span>
+        <div class="bg-white border border-slate-200 p-4 rounded-2xl shadow-2xs">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-[11px] font-bold text-slate-500">أعضاء المنظومة</span>
+            <i data-lucide="users" class="w-4 h-4 text-amber-500"></i>
           </div>
-          <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-            <i data-lucide="users" class="w-6 h-6"></i>
-          </div>
+          <h3 class="text-xl font-black text-slate-900 mt-2 font-mono" id="saas-total-members">غير متاح</h3>
+          <p class="text-[10px] text-slate-400 mt-1">نشطون في كل الصالات</p>
         </div>
       </div>
 
@@ -866,10 +885,16 @@
             <i data-lucide="crown" class="w-5 h-5 text-amber-600 group-hover:scale-110 transition-transform"></i>
             <span class="text-amber-900">تجديد الاشتراك</span>
           </button>
+          <button onclick="openRenewalsPanel()"
+            class="px-4 py-2.5 rounded-xl font-bold border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs flex items-center gap-2 cursor-pointer"
+            title="اللي قرب اشتراكهم يخلص، والرسالة الجاهزة لكل واحد">
+            <i data-lucide="bell-ring" class="w-4 h-4"></i>
+            <span>تنبيهات التجديد</span>
+          </button>
           <button onclick="openAddMemberModal()"
             class="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition-all text-center">
             <i data-lucide="user-plus" class="w-5 h-5 text-[#0245ec]"></i>
-            <span>تسجيل عضو جديد</span>
+            <span data-acad-label="تسجيل لاعب جديد">تسجيل عضو جديد</span>
           </button>
           <button onclick="switchTab('gates')"
             class="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition-all text-center">
@@ -891,7 +916,7 @@
             <i data-lucide="send" class="w-5 h-5 text-sky-600"></i>
             <span>إرسال إشعار جماعي</span>
           </button>
-          <button onclick="switchTab('academy')"
+          <button id="qa-academy" onclick="switchTab('academy')"
             class="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition-all text-center">
             <i data-lucide="award" class="w-5 h-5 text-amber-600"></i>
             <span>أكاديمية الفنون القتالية</span>
@@ -990,17 +1015,25 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <div class="flex items-center gap-2.5">
-            <h2 class="text-xl sm:text-2xl font-black text-slate-900">سجل المشتركين وباقات العضوية</h2>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900" data-acad-label="سجل اللاعبين وباقات العضوية">سجل المشتركين وباقات العضوية</h2>
             <span id="badge-members-count" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-[#0245ec] font-mono">0</span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 mt-1">متابعة صلاحية الاشتراك، تجميد الحسابات (Freeze)، وتفاصيل
+          <p class="text-xs sm:text-sm text-slate-500 mt-1" data-acad-label="متابعة اشتراك اللاعب، تجميد الحساب (Freeze)، وتفاصيل الجلسات والقياسات.">متابعة صلاحية الاشتراك، تجميد الحسابات (Freeze)، وتفاصيل
             الجلسات والقياسات.</p>
         </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <button onclick="exportCsv('members')"
+            class="px-4 py-2.5 rounded-xl font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs flex items-center gap-2 cursor-pointer"
+            title="تنزيل قايمة الأعضاء كملف CSV">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>تصدير CSV</span>
+          </button>
         <button onclick="openAddMemberModal()"
           class="px-5 py-2.5 rounded-xl font-bold bg-[#0245ec] text-white hover:bg-[#0034b8] text-xs sm:text-sm shadow-md shadow-[#0245ec]/25 flex items-center gap-2 self-start sm:self-auto cursor-pointer">
           <i data-lucide="user-plus" class="w-4 h-4"></i>
-          <span>تسجيل عضو جديد</span>
+          <span data-acad-label="تسجيل لاعب جديد">تسجيل عضو جديد</span>
         </button>
+        </div>
       </div>
 
       <!-- Members Grid / Table Card -->
@@ -1010,7 +1043,7 @@
             <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold">
               <tr>
                 <th class="p-4">رقم العضوية</th>
-                <th class="p-4">اسم العضو</th>
+                <th class="p-4" data-acad-label="اسم اللاعب">اسم العضو</th>
                 <th class="p-4">الهاتف</th>
                 <th class="p-4">نوع الباقة</th>
                 <th class="p-4">قيمة الاشتراك</th>
@@ -1137,6 +1170,20 @@
         </div>
       </div>
 
+      <!-- The roles this platform hands out, and what each one may do. Read from
+           the server's own catalog and presets; nothing here is typed by hand. -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 mb-6 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm">الأدوار والصلاحيات</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">كل دور بياخد الصلاحيات دي افتراضيًا، والمشرف يقدر يزوّد أو يشيل
+              لكل حساب على حدة من «صلاحيات الحساب».</p>
+          </div>
+          <span class="text-[11px] font-mono text-slate-500" id="roles-total">—</span>
+        </div>
+        <div id="roles-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs"></div>
+      </div>
+
       <!-- Attendance and the drawer shift: the punch belongs to the shift that
            was open at that moment, and member check-ins stay on their own screen. -->
       <div class="bg-white border border-slate-200 rounded-2xl p-5 mb-6 shadow-xs">
@@ -1147,8 +1194,8 @@
           </div>
           <div class="flex items-center gap-2">
             <span id="attendance-shift-label" class="text-[11px] font-bold text-slate-500">جارٍ التحميل…</span>
-            <button onclick="openDrawerShift()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold">فتح وردية درج</button>
-            <button onclick="closeDrawerShift()" class="px-3 py-2 rounded-xl border border-slate-300 text-slate-700 text-[11px] font-bold">تقفيل الوردية</button>
+            <button onclick="openShiftOpenModal()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold">فتح وردية درج</button>
+            <button onclick="openShiftCloseModal()" class="px-3 py-2 rounded-xl border border-slate-300 text-slate-700 text-[11px] font-bold">تقفيل الوردية</button>
             <button onclick="loadAttendance()" class="p-2 rounded-xl border border-slate-200 text-slate-600" title="تحديث"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
           </div>
         </div>
@@ -2066,6 +2113,8 @@
             </div>
             <button onclick="acAddBelt()" class="w-full py-3 rounded-xl bg-slate-900 text-white font-bold">إضافة</button>
           </div>
+          <h3 class="font-bold text-slate-900 text-sm mt-6 mb-3">حصص الأكاديمية</h3>
+          <div id="ac-classes" class="space-y-2 text-xs"></div>
         </div>
         <div class="lg:col-span-8 bg-white border border-slate-200 rounded-3xl p-6">
           <h3 class="font-bold text-slate-900 text-sm mb-4">سلم الأحزمة</h3>
@@ -2218,7 +2267,7 @@
                 class="w-4 h-4"></i></span>
           </div>
           <span class="text-3xl font-black text-slate-900 font-mono" id="analytics-retention-rate">0%</span>
-          <p class="text-xs text-slate-400 mt-2">نسبة المشتركين الذين جددوا اشتراكاتهم بانتظام.</p>
+          <p class="text-xs text-slate-400 mt-2">النسبة اللي اشتراكها لسه ساري من إجمالي المشتركين المسجلين.</p>
         </div>
 
         <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
@@ -2228,7 +2277,7 @@
                 class="w-4 h-4"></i></span>
           </div>
           <span class="text-3xl font-black text-rose-600 font-mono" id="analytics-churn-rate">0%</span>
-          <p class="text-xs text-slate-400 mt-2">معدل انسحاب أو عدم تجديد الاشتراكات.</p>
+          <p class="text-xs text-slate-400 mt-2">المنتهي اشتراكه ÷ إجمالي المشتركين المسجلين.</p>
         </div>
 
         <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
@@ -2237,14 +2286,14 @@
             <span class="p-2 rounded-xl bg-blue-50 text-[#0245ec]"><i data-lucide="credit-card"
                 class="w-4 h-4"></i></span>
           </div>
-          <span class="text-3xl font-black text-[#0245ec] font-mono" id="analytics-arpu">0 ج.م</span>
-          <p class="text-xs text-slate-400 mt-2">يشمل قيمة الاشتراك، جلسات الـ PT، ومشتريات البار والمكملات.</p>
+          <span class="text-3xl font-black text-[#0245ec] font-mono" id="analytics-arpu">غير متاح</span>
+          <p class="text-xs text-slate-400 mt-2">إيراد الشهر الحالي ÷ عدد الأعضاء النشطين.</p>
         </div>
       </div>
 
       <!-- Revenue Breakdown by Stream -->
       <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
-        <h3 class="font-bold text-slate-900 text-sm mb-4">توزيع مصادر الدخل المالي للجيم (Revenue Streams):</h3>
+        <h3 class="font-bold text-slate-900 text-sm mb-4">توزيع مصادر الدخل المالي للجيم (Revenue Streams) — الشهر الحالي:</h3>
         <div class="space-y-4 text-xs font-bold">
           <div>
             <div class="flex justify-between mb-1.5">
@@ -2513,7 +2562,7 @@
             <p class="text-[11px] text-slate-500 mt-0.5">الإيجار وأي مصروف بيتكرر كل شهر: بيتولد سنده لوحده في أول الشهر، مرة واحدة بس، من غير ما حد يفتكر يدخله.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="addRecurringExpense()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold">إضافة مصروف متكرر</button>
+            <button onclick="openRecurringModal()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold">إضافة مصروف متكرر</button>
             <button onclick="loadRecurringExpenses()" class="p-2 rounded-xl border border-slate-200 text-slate-600" title="تحديث"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
           </div>
         </div>
@@ -2651,7 +2700,7 @@
     </section>
 
     <!-- ---------------------------------------------------- -->
-    <!-- TAB 21: جدول الكلاسات والأنشطة الجماعية (CLASSES BOOKING) -->
+    <!-- TAB 21: جدول الحصص والأنشطة الجماعية (CLASSES BOOKING) -->
     <!-- ---------------------------------------------------- -->
     <section id="tab-classes" class="tab-content hidden">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -2660,13 +2709,13 @@
             <span class="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-100 text-amber-800">الحصص الجماعية والأنشطة</span>
             <span class="text-xs font-bold text-slate-400">Classes & Group Scheduling</span>
           </div>
-          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">جدول الكلاسات وحجوزات المشتركين</h2>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">جدول الحصص وحجوزات المشتركين</h2>
           <p class="text-xs sm:text-sm text-slate-500 mt-1">إدارة حصص الكروس فيت، اليوغا، الزومبا، والسبينينج، وتحديد السعة القصوى ومتابعة المشتركين الحاجزين.</p>
         </div>
         <div class="flex items-center gap-2">
           <button onclick="openAddClassModal()" class="px-4 py-2.5 rounded-xl font-bold bg-amber-500 text-white hover:bg-amber-600 text-xs sm:text-sm shadow-md shadow-amber-500/25 flex items-center gap-2 cursor-pointer transition-all">
             <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>إضافة كلاس جديد</span>
+            <span>إضافة حصة جديدة</span>
           </button>
           <button onclick="loadClasses()" class="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer" title="تحديث">
             <i data-lucide="refresh-cw" class="w-4 h-4"></i>
@@ -2987,6 +3036,8 @@
       </form>
     </div>
   </div>
+  </div>
+  </div>
 
   <!-- Modal 0: Add New Gym Facility & Admin Credentials (SaaS Super Admin) -->
   <div id="add-facility-modal"
@@ -3042,6 +3093,23 @@
               <option value="باقة المنظومة المتكاملة (Enterprise)">باقة المنظومة المتكاملة (Enterprise) - 3,500 ج.م/ش</option>
             </select>
           </div>
+        </div>
+
+        <!-- The gym's place on the map. Optional: a gym with no pin is stored
+             with no location, and the map shows only the ones that have one. -->
+        <div class="rounded-2xl border border-slate-200 p-3">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="font-bold text-slate-700 text-[11px]">موقع الصالة على الخريطة</span>
+            <span class="text-[10px] text-slate-400" id="new-fac-loc-label">لسه مش محدد</span>
+          </div>
+          <div id="new-fac-map" class="w-full h-48 rounded-xl border border-slate-200 bg-slate-50"></div>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <input type="text" id="new-fac-lat" placeholder="خط العرض (lat)" dir="ltr"
+              class="px-3 py-2 rounded-xl border border-slate-200 text-[11px] font-mono focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <input type="text" id="new-fac-lng" placeholder="خط الطول (lng)" dir="ltr"
+              class="px-3 py-2 rounded-xl border border-slate-200 text-[11px] font-mono focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1.5">دوس على الخريطة أو اسحب الدبوس، والأرقام بتتعبأ لوحدها.</p>
         </div>
 
         <!-- Generated Admin Credentials Card -->
@@ -3125,6 +3193,18 @@
             <label class="font-bold text-slate-700 block mb-1">قيمة الاشتراك (ج.م):</label>
             <input type="number" id="new-mem-price" value="750"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">مدة الاشتراك (يوم):</label>
+            <input type="number" id="new-mem-days" value="30" min="1" step="1"
+              oninput="document.getElementById('new-mem-end').value = addDaysToToday(Number(this.value) || 0)"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">ينتهي في:</label>
+            <input type="date" id="new-mem-end"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            <p class="text-[10px] text-slate-400 mt-1">بيتحسب من مدة الباقة، وتقدر تعدّله.</p>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -3398,7 +3478,7 @@
         </div>
       </div>
 
-      <form onsubmit="submitEmployeeModal(event)" class="space-y-3.5 text-xs mt-4">
+      <form id="employee-modal-form" novalidate onsubmit="submitEmployeeModal(event)" class="space-y-3.5 text-xs mt-4">
         <input type="hidden" id="emp-modal-id" value="">
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3438,7 +3518,21 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">بداية الشيفت:</label>
+              <input type="time" id="emp-modal-shift-start"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">نهاية الشيفت:</label>
+              <input type="time" id="emp-modal-shift-end"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            </div>
+          </div>
+          <p class="text-[10px] text-slate-400 -mt-1">بدون وقت البداية، التأخير على المسير بيظهر «غير متاح».</p>
+
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="font-bold text-slate-700 block mb-1">الراتب الأساسي (ج.م):</label>
             <input type="number" id="emp-modal-salary" required min="1000" step="100" value="6000"
@@ -3461,6 +3555,67 @@
               <option value="على رأس العمل">على رأس العمل</option>
               <option value="في إجازة">في إجازة</option>
             </select>
+          </div>
+        </div>
+
+        <!-- The three numbers the payslip needs. Without them the payroll says
+             «غير متاح» instead of inventing a deduction, so they are asked for
+             here, with the resulting days shown before anything is saved. -->
+        <div class="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+          <div class="mb-2">
+            <span class="text-[11px] font-black text-slate-700 block">قواعد الخصم في مسير الرواتب</span>
+            <span class="text-[10px] text-slate-400 block mt-0.5">اختياري. من غير الأرقام دي، الخصم على المسير بيظهر «غير متاح» بدل رقم.</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">أيام العمل بالأسبوع:</label>
+              <input type="number" id="emp-modal-workdays" min="1" max="7" step="1" placeholder="مثال: 6"
+                oninput="recalcEmployeeRates()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">خصم يوم الغياب (ج.م):</label>
+              <input type="number" id="emp-modal-absence" min="0" step="0.01" placeholder="مثال: 200"
+                oninput="recalcEmployeeRates()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">خصم ساعة التأخير (ج.م):</label>
+              <input type="number" id="emp-modal-late" min="0" step="0.01" placeholder="مثال: 50"
+                oninput="recalcEmployeeRates()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            </div>
+          </div>
+          <p id="emp-rates-preview" class="text-[11px] font-bold text-slate-500 mt-2">اكتب أيام الأسبوع عشان تشوف الأيام المتوقعة في الشهر.</p>
+          <p id="emp-rates-error" class="text-[11px] font-bold text-rose-600 mt-1 hidden"></p>
+        </div>
+
+        <!-- The account's permissions: the gym owner ticks what this person may
+             do, and the server checks exactly these boxes on every request. -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-3">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <span class="text-[11px] font-black text-slate-700 block">صلاحيات حساب الموظف</span>
+              <span class="text-[10px] text-slate-400 block mt-0.5">اللي تحدده هنا هو اللي الحساب يقدر يعمله. الاختصارات بتعلّم مربعات وانت تعدّل بعدها.</span>
+            </div>
+            <span id="perm-count" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold font-mono whitespace-nowrap">0 صلاحية</span>
+          </div>
+          <div id="perm-presets" class="flex flex-wrap gap-1.5 mb-3"></div>
+          <div id="perm-modules" class="space-y-1.5 max-h-64 overflow-y-auto pl-1">
+            <p class="text-[11px] text-slate-400">بيتحمّل…</p>
+          </div>
+          <div id="emp-account-box" class="hidden mt-3 pt-3 border-t border-slate-100 text-[11px]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-slate-600">حساب الدخول: <span id="emp-account-user" class="font-mono text-slate-900">—</span></span>
+              <span id="emp-account-state" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">نشط</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" onclick="toggleCurrentEmployeeAccount()" id="emp-account-toggle"
+                class="px-3 py-1.5 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">إيقاف الحساب</button>
+              <button type="button" onclick="resetCurrentEmployeePassword()"
+                class="px-3 py-1.5 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">باسورد مؤقت جديد</button>
+            </div>
+            <p id="emp-account-note" class="text-[10px] text-slate-400 mt-2 hidden"></p>
           </div>
         </div>
 
@@ -3803,43 +3958,46 @@
 
       <form onsubmit="submitAddInbody(event)" class="space-y-3.5 text-xs">
         <div>
-          <label class="font-bold text-slate-700 block mb-1">اسم العضو:</label>
-          <input type="text" id="inb-name" required placeholder="مثال: أحمد الشمري"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200">
+          <label class="font-bold text-slate-700 block mb-1">العضو:</label>
+          <select id="inb-member" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold">
+            <option value="">اختر العضو من كشف الصالة</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1">القياس بيتسجل على العضو نفسه، مش على اسم مكتوب.</p>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="font-bold text-slate-700 block mb-1">السن (العمر):</label>
-            <input type="number" id="inb-age" value="25"
+            <input type="number" id="inb-age" placeholder="٢٥"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono">
           </div>
           <div>
             <label class="font-bold text-slate-700 block mb-1">الطول (سم):</label>
-            <input type="number" id="inb-height" value="160"
+            <input type="number" id="inb-height" placeholder="١٧٠"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="font-bold text-slate-700 block mb-1">الوزن الإجمالي (كجم):</label>
-            <input type="number" step="0.1" id="inb-weight" required value="80.5"
+            <input type="number" step="0.1" id="inb-weight" required placeholder="مثال: ٨٠٫٥"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono">
           </div>
           <div>
             <label class="font-bold text-slate-700 block mb-1">نسبة الدهون (%):</label>
-            <input type="number" step="0.1" id="inb-fat" required value="16.5"
+            <input type="number" step="0.1" id="inb-fat" required placeholder="مثال: ١٦٫٥"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="font-bold text-slate-700 block mb-1">الكتلة العضلية (كجم):</label>
-            <input type="number" step="0.1" id="inb-muscle" value="39.2"
+            <input type="number" step="0.1" id="inb-muscle" placeholder="مثال: ٣٩٫٢"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono">
           </div>
           <div>
             <label class="font-bold text-slate-700 block mb-1">معدل الحرق (BMR):</label>
-            <input type="number" id="inb-bmr" value="1820"
+            <input type="number" id="inb-bmr" placeholder="مثال: ١٨٢٠"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono">
           </div>
         </div>
@@ -4138,7 +4296,7 @@
 
         <div class="space-y-2 text-xs">
           <div class="flex items-center justify-between bg-slate-800/80 px-3 py-2 rounded-xl">
-            <span class="text-slate-400">اسم المستخدم / الهاتف:</span>
+            <span class="text-slate-400">الدخول برقم الموبايل:</span>
             <div class="flex items-center gap-1.5">
               <span class="font-mono font-bold text-white text-xs" id="pass-mem-username">01012345678</span>
               <button type="button" onclick="copyText('pass-mem-username')" class="text-slate-400 hover:text-white"
@@ -4149,7 +4307,7 @@
           </div>
 
           <div class="flex items-center justify-between bg-slate-800/80 px-3 py-2 rounded-xl">
-            <span class="text-slate-400">كلمة المرور (Password):</span>
+            <span class="text-slate-400">كلمة المرور (تظهر مرة واحدة):</span>
             <div class="flex items-center gap-1.5">
               <span class="font-mono font-bold text-emerald-400 text-xs" id="pass-mem-password">MEM4892</span>
               <button type="button" onclick="copyText('pass-mem-password')" class="text-slate-400 hover:text-white"
@@ -4160,7 +4318,7 @@
           </div>
 
           <div class="flex items-center justify-between bg-slate-800/80 px-3 py-2 rounded-xl">
-            <span class="text-slate-400">رابط البوابة / التطبيق:</span>
+            <span class="text-slate-400">بوابة العضو (يدخل منها على شاشة العضوية):</span>
             <div class="flex items-center gap-1.5">
               <span class="font-mono text-slate-300 text-[10px]" id="pass-mem-url">/login.html</span>
               <button type="button" onclick="copyText('pass-mem-url')" class="text-slate-400 hover:text-white"
@@ -4180,7 +4338,9 @@
           <div class="p-2.5 bg-white rounded-2xl inline-block shadow-md">
             <div id="pass-mem-qrcode" class="w-32 h-32 mx-auto flex items-center justify-center"></div>
           </div>
-          <div class="text-[10px] text-slate-400 font-mono mt-1.5" id="pass-mem-qr-token">FP-MEM-1001-QR</div>
+          <div class="text-[10px] text-slate-400 font-mono mt-1.5" id="pass-mem-qr-token">—</div>
+          <button type="button" id="pass-mem-mint-qr" onclick="void 0"
+            class="hidden mt-2 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 text-[10px] font-bold">توليد باركود</button>
         </div>
       </div>
 
@@ -4566,7 +4726,7 @@
     <div class="p-4 space-y-4 flex-1 overflow-y-auto text-xs">
 
       <!-- Super Admin Special Section (إدارة الجيمات والصالات) -->
-      <div class="p-3 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200/80 rounded-2xl shadow-2xs">
+      <div id="drawer-sec-super" class="p-3 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200/80 rounded-2xl shadow-2xs">
         <div class="flex items-center justify-between mb-2">
           <span class="text-[10px] font-black text-blue-900 uppercase tracking-wider flex items-center gap-1">
             <i data-lucide="crown" class="w-3.5 h-3.5 text-amber-500"></i>
@@ -4585,7 +4745,7 @@
       </div>
 
       <!-- AI Agents Special Section (وكلاء الذكاء الاصطناعي) -->
-      <div class="p-3 bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 border border-indigo-200/80 rounded-2xl shadow-2xs">
+      <div id="drawer-sec-agents" class="p-3 bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 border border-indigo-200/80 rounded-2xl shadow-2xs">
         <div class="flex items-center justify-between mb-2">
           <span class="text-[10px] font-black text-indigo-900 uppercase tracking-wider flex items-center gap-1">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-600"></i>
@@ -4609,7 +4769,7 @@
       </div>
 
       <!-- Group 1: الرئيسية -->
-      <div>
+      <div id="drawer-group-main">
         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 block mb-1.5">الرئيسية</span>
         <div onclick="selectCategory('dashboard')" id="drawer-item-dashboard"
           class="drawer-cat-item p-3 rounded-xl border border-slate-200 hover:border-[#0245ec] hover:bg-blue-50/50 transition-all cursor-pointer flex items-center justify-between">
@@ -4622,7 +4782,7 @@
       </div>
 
       <!-- Group 2: الأعضاء وفريق العمل -->
-      <div>
+      <div id="drawer-group-people">
         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 block mb-1.5">الأعضاء وفريق
           العمل</span>
         <div class="space-y-1">
@@ -4630,7 +4790,7 @@
             class="drawer-cat-item p-3 rounded-xl border border-slate-200 hover:border-[#0245ec] hover:bg-blue-50/50 transition-all cursor-pointer flex items-center justify-between">
             <div class="flex items-center gap-3">
               <i data-lucide="users" class="w-4 h-4 text-slate-600"></i>
-              <span class="font-bold text-slate-800">الأعضاء والمشتركون</span>
+              <span class="font-bold text-slate-800" data-acad-label="اللاعبون">الأعضاء والمشتركون</span>
             </div>
             <span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-600 font-mono"
               id="drawer-badge-members">0</span>
@@ -4669,7 +4829,7 @@
       </div>
 
       <!-- Group 3: العمليات والتشغيل -->
-      <div>
+      <div id="drawer-group-ops">
         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 block mb-1.5">العمليات
           والتشغيل</span>
         <div class="space-y-1">
@@ -4695,7 +4855,7 @@
       </div>
 
       <!-- Group 4: اللياقة والقياسات -->
-      <div>
+      <div id="drawer-group-fitness">
         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 block mb-1.5">اللياقة
           والقياسات</span>
         <div class="space-y-1">
@@ -4710,8 +4870,11 @@
           </div>
 
 
+      </div>
+      </div>
+
       <!-- Group 5: المبيعات ونقاط البيع -->
-      <div>
+      <div id="drawer-group-sales">
         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 block mb-1.5">المبيعات ونقاط
           البيع</span>
         <div class="space-y-1">
@@ -4753,7 +4916,7 @@
             <div class="flex items-center gap-3">
               <i data-lucide="calendar-check-2" class="w-4 h-4 text-amber-600"></i>
               <div>
-                <span class="font-bold text-slate-800 block">جدول الكلاسات والأنشطة الجماعية</span>
+                <span class="font-bold text-slate-800 block">جدول الحصص والأنشطة الجماعية</span>
                 <span class="text-[10px] text-slate-400 font-medium">CrossFit, Yoga, Spinning وحجز المشتركين</span>
               </div>
             </div>
@@ -4789,7 +4952,7 @@
       </div>
 
       <!-- Group 6: التواصل وبوابة الواتساب -->
-      <div>
+      <div id="drawer-group-comms">
         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 block mb-1.5">التواصل وبوابة
           الواتساب</span>
         <div class="space-y-1">
@@ -4803,8 +4966,11 @@
           </div>
 
 
+      </div>
+      </div>
+
       <!-- Group 7: التحليلات والنمو -->
-      <div>
+      <div id="drawer-group-growth">
         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 block mb-1.5">التحليلات
           والنمو</span>
         <div class="space-y-1">
@@ -4912,6 +5078,7 @@
     function handleLogout() {
       if (confirm('هل أنت متأكد من رغبتك في تسجيل الخروج من نظام الجيم؟')) {
         localStorage.removeItem('fp_session');
+        localStorage.removeItem('fp_platform_session');
         window.location.href = '/login.html';
       }
     }
@@ -4986,16 +5153,61 @@
     });
 
     // Primary Tab Switcher & Dynamic Highlighting
+    // -------------------------------------------------------------------------
+    // THE ACCOUNT'S KIND: A GYM OR AN ACADEMY
+    // -------------------------------------------------------------------------
+    // `facilities.type` decides what this console is. An academy works with
+    // players, belts, promotion tests, weights and tournaments; a gym has none
+    // of that and never sees a control for it. The server refuses the academy
+    // routes for a gym account, so this screen agrees with the rule rather than
+    // being the rule.
+    let FACILITY_TYPE = 'gym';
+
+    async function loadFacilityMode() {
+      const session = JSON.parse(localStorage.getItem('fp_session') || '{}');
+      let type = session.facilityType === 'academy' ? 'academy' : 'gym';
+      try {
+        const res = await apiFetch('/api/session/context').catch(() => null);
+        if (res && res.facilityType) type = res.facilityType === 'academy' ? 'academy' : 'gym';
+      } catch (e) { }
+      FACILITY_TYPE = type;
+      applyFacilityMode();
+      return FACILITY_TYPE;
+    }
+
+    function applyFacilityMode() {
+      const isAcademy = FACILITY_TYPE === 'academy';
+      // The academy button and its tab exist only for an academy account.
+      const academyButton = document.getElementById('qa-academy');
+      if (academyButton) academyButton.classList.toggle('hidden', !isAcademy);
+      const academyTab = document.getElementById('tab-academy');
+      if (academyTab && !isAcademy) academyTab.classList.add('hidden');
+      // The account's own words: an academy registers players, not gym members.
+      document.querySelectorAll('[data-acad-label]').forEach((el) => {
+        if (!el.dataset.gymLabel) el.dataset.gymLabel = el.textContent.trim();
+        el.textContent = isAcademy ? el.dataset.acadLabel : el.dataset.gymLabel;
+      });
+      const productBadge = document.getElementById('brand-product-badge');
+      if (productBadge) productBadge.textContent = isAcademy ? 'Academy OS' : 'Gym OS';
+      const kindBadge = document.getElementById('header-facility-kind');
+      if (kindBadge) kindBadge.classList.toggle('hidden', !isAcademy);
+      document.body.dataset.facilityType = isAcademy ? 'academy' : 'gym';
+    }
+
     function switchTab(tabId) {
+      // A gym has no academy screen, whatever a link or a stored tab asks for.
+      if (tabId === 'academy' && FACILITY_TYPE !== 'academy') tabId = 'dashboard';
       document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
       const targetContent = document.getElementById('tab-' + tabId);
       if (targetContent) targetContent.classList.remove('hidden');
 
+      // An academy account reads its own words in the header too.
+      const memberWord = FACILITY_TYPE === 'academy' ? 'اللاعبون' : null;
       const catNames = {
         'facilities': 'إدارة الصالات والاشتراكات السحابية (SaaS)',
         'agents': 'مركز وكلاء الذكاء الاصطناعي والأتمتة (AI Agents)',
         'dashboard': 'لوحة التحكم التشغيلية',
-        'members': 'الأعضاء والمشتركون',
+        'members': memberWord || 'الأعضاء والمشتركون',
         'trainers': 'المدربون الرياضيون (PT)',
         'employees': 'طاقم العمل والموظفون التشغيليون',
         'staff': 'المدربون الرياضيون (PT)',
@@ -5007,7 +5219,7 @@
         'pos': 'نقطة البيع والكاشير الميداني (POS)',
         'expenses': 'إدارة الخزينة والمصروفات والعهد النثرية',
         'shifts': 'تسوية الخزائن وإغلاق الورديات (Shifts)',
-        'classes': 'جدولة وحجز الكلاسات والأنشطة الجماعية',
+        'classes': 'جدولة وحجز الحصص والأنشطة الجماعية',
         'store': 'إدارة متجر الصالة والمخزون',
         'orders': 'سجل الفواتير والمبيعات',
         'broadcasts': 'إشعارات البث المباشر',
@@ -5028,7 +5240,7 @@
         'facilities': 'إدارة الصالات',
         'agents': 'وكلاء AI',
         'dashboard': 'لوحة التحكم',
-        'members': 'المشتركون',
+        'members': memberWord || 'المشتركون',
         'trainers': 'المدربون',
         'employees': 'الموظفون',
         'staff': 'المدربون',
@@ -5040,7 +5252,7 @@
         'pos': 'نقطة البيع',
         'expenses': 'المصروفات',
         'shifts': 'الورديات',
-        'classes': 'الكلاسات',
+        'classes': 'الحصص',
         'store': 'المتجر',
         'orders': 'المبيعات',
         'broadcasts': 'الإشعارات',
@@ -5092,7 +5304,7 @@
       if (tabId === 'academy') loadAcademy();
       if (tabId === 'camera') loadCameraModule();
       if (tabId === 'payroll') loadPayroll();
-      if (tabId === 'employees') loadAttendance();
+      if (tabId === 'employees') { loadAttendance(); loadRolesMatrix(); }
       if (tabId === 'expenses') loadRecurringExpenses();
       if (tabId === 'analytics') loadDashboard();
       if (tabId === 'leads') loadLeads();
@@ -5446,26 +5658,44 @@
 
       // Analytics Tab Sync
       if (document.getElementById('analytics-retention-rate')) {
-        document.getElementById('analytics-retention-rate').textContent = retention + '%';
-        document.getElementById('analytics-churn-rate').textContent = churn + '%';
-        const breakdown = stats.revenueBreakdown || { subscriptions: 0, ptTraining: 0, posStore: 0 };
-        const totalRev = (breakdown.subscriptions || 0) + (breakdown.ptTraining || 0) + (breakdown.posStore || 0);
-        const subPct = totalRev > 0 ? Math.round((breakdown.subscriptions / totalRev) * 100) : 0;
-        const ptPct = totalRev > 0 ? Math.round((breakdown.ptTraining / totalRev) * 100) : 0;
-        const posPct = totalRev > 0 ? Math.round((breakdown.posStore / totalRev) * 100) : 0;
+        const known = stats.totalMembers !== undefined;
+        document.getElementById('analytics-retention-rate').textContent = known ? retention + '%' : 'غير متاح';
+        document.getElementById('analytics-churn-rate').textContent = known ? churn + '%' : 'غير متاح';
 
-        if (document.getElementById('analytics-subs-revenue')) {
-          document.getElementById('analytics-subs-revenue').textContent = `${subPct}% (${(breakdown.subscriptions || 0).toLocaleString('ar-EG')} ج.م)`;
-          document.getElementById('analytics-subs-bar').style.width = `${subPct}%`;
-          document.getElementById('analytics-pt-revenue').textContent = `${ptPct}% (${(breakdown.ptTraining || 0).toLocaleString('ar-EG')} ج.م)`;
-          document.getElementById('analytics-pt-bar').style.width = `${ptPct}%`;
-          document.getElementById('analytics-pos-revenue').textContent = `${posPct}% (${(breakdown.posStore || 0).toLocaleString('ar-EG')} ج.م)`;
-          document.getElementById('analytics-pos-bar').style.width = `${posPct}%`;
+        // ARPU needs both numbers to mean anything. No active members means no
+        // basis, so the card says غير متاح instead of a zero.
+        const arpuEl = document.getElementById('analytics-arpu');
+        if (arpuEl) {
+          arpuEl.textContent = (stats.arpu === null || stats.arpu === undefined)
+            ? 'غير متاح'
+            : `${Number(stats.arpu).toLocaleString('ar-EG')} ج.م`;
+        }
+
+        const breakdown = stats.revenueBreakdown || null;
+        const subsEl = document.getElementById('analytics-subs-revenue');
+        if (subsEl && breakdown) {
+          const subs = Number(breakdown.subscriptions || 0);
+          const pt = Number(breakdown.ptTraining || 0);
+          const store = Number(breakdown.posStore || 0);
+          const other = Number(breakdown.other || 0);
+          const totalRev = subs + pt + store + other;
+          const pct = (v) => totalRev > 0 ? Math.round((v / totalRev) * 100) : 0;
+          subsEl.textContent = `${pct(subs)}% (${subs.toLocaleString('ar-EG')} ج.م)`;
+          document.getElementById('analytics-subs-bar').style.width = `${pct(subs)}%`;
+          document.getElementById('analytics-pt-revenue').textContent = `${pct(pt)}% (${pt.toLocaleString('ar-EG')} ج.م)`;
+          document.getElementById('analytics-pt-bar').style.width = `${pct(pt)}%`;
+          document.getElementById('analytics-pos-revenue').textContent = `${pct(store)}% (${store.toLocaleString('ar-EG')} ج.م)`;
+          document.getElementById('analytics-pos-bar').style.width = `${pct(store)}%`;
+        } else if (subsEl) {
+          subsEl.textContent = 'غير متاح';
+          document.getElementById('analytics-pt-revenue').textContent = 'غير متاح';
+          document.getElementById('analytics-pos-revenue').textContent = 'غير متاح';
         }
       }
 
-      // Load recent gate logs for dashboard
-      const logsRes = await apiFetch('/api/turnstile/logs');
+      // Load recent gate logs for dashboard. Only a branch has gate logs; the
+      // platform console would get a 400 and paint an error box.
+      const logsRes = isFacilityScope ? await apiFetch('/api/turnstile/logs') : { data: [] };
       const container = document.getElementById('dash-recent-gates');
       if (container) {
         const logs = logsRes.data || [];
@@ -6023,27 +6253,78 @@
       }
     }
 
-    function openAddMemberModal() { document.getElementById('add-member-modal').classList.remove('hidden'); document.getElementById('add-member-modal').classList.add('flex'); }
+    function openAddMemberModal() {
+      document.getElementById('add-member-modal').classList.remove('hidden');
+      document.getElementById('add-member-modal').classList.add('flex');
+      syncAddMemberEndDate();
+    }
     function closeAddMemberModal() { document.getElementById('add-member-modal').classList.add('hidden'); document.getElementById('add-member-modal').classList.remove('flex'); }
+
+    // Copying is a clipboard job. If the clipboard API is blocked (old browser,
+    // insecure origin) the text goes into a hidden field and is copied from
+    // there; the user never has to hand-copy out of a browser prompt.
+    function copyToClipboard(text, okMessage) {
+      const done = () => showNotice(okMessage || 'اتنسخ', false);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(done).catch(() => legacyCopy(text, done));
+      }
+      return legacyCopy(text, done);
+    }
+    function legacyCopy(text, done) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (typeof done === 'function') done();
+      } catch (e) {
+        showNotice('تعذر النسخ — حدد النص وانسخه يدويًا', true);
+      }
+    }
 
     function copyText(elementId) {
       const el = document.getElementById(elementId);
       if (!el) return;
       const text = el.textContent || el.innerText || '';
-      navigator.clipboard.writeText(text).then(() => {
-        alert('تم النسخ إلى الحافظة بنجاح: ' + text);
-      }).catch(() => {
-        prompt('انسخ النص التالي:', text);
-      });
+      copyToClipboard(text, 'اتنسخ: ' + text);
     }
 
     async function openMemberPassModal(data) {
       document.getElementById('pass-mem-name').textContent = data.name || '';
       document.getElementById('pass-mem-plan').textContent = data.plan || '';
-      document.getElementById('pass-mem-username').textContent = data.username || data.phone || '';
-      document.getElementById('pass-mem-password').textContent = data.password || '';
+      // A member signs in with his phone. The member code is the fallback, and
+      // it is shown under the phone rather than in place of it.
+      const loginName = data.phone || data.username || '';
+      const codeName = data.username && data.username !== loginName ? data.username : '';
+      document.getElementById('pass-mem-username').textContent = loginName + (codeName ? ' (أو ' + codeName + ')' : '');
+      // The password is the one that was just set, never the stored hash. A
+      // member registered before this screen was fixed has none to show.
+      document.getElementById('pass-mem-password').textContent =
+        data.password || 'غير متاحة — عيّن كلمة مرور جديدة من شاشة العضو';
       const loginUrl = window.location.origin + '/login.html';
       document.getElementById('pass-mem-url').textContent = loginUrl;
+
+      const qrEl = document.getElementById('pass-mem-qrcode');
+      const tokenEl = document.getElementById('pass-mem-qr-token');
+      const drawQr = (token) => {
+        if (!qrEl) return;
+        qrEl.innerHTML = '';
+        if (typeof QRCode !== 'undefined' && token) {
+          new QRCode(qrEl, {
+            text: token, width: 128, height: 128,
+            colorDark: "#0245ec", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H
+          });
+        }
+      };
+      const showToken = (token, note) => {
+        if (tokenEl) tokenEl.textContent = token || note || '';
+        drawQr(token || '');
+      };
 
       // The member list no longer carries the gate token, so ask for it here.
       let token = data.qrToken || '';
@@ -6053,25 +6334,28 @@
           const res = await fetch('/api/members/' + encodeURIComponent(data.id || data.username) + '/qr');
           const j = await res.json();
           if (j && j.qrToken) token = j.qrToken;
-        } catch (e) { /* fall through to the placeholder below */ }
+          else if (j && j.missing) {
+            showToken(null, 'مفيش باركود مخزّن للعضو ده — دوس «توليد باركود» تحت');
+          }
+        } catch (e) { showToken(null, 'تعذر تحميل الباركود'); }
       }
-      token = token || ('FP-' + (data.id || data.username || 'MEM') + '-QR');
-      const qrEl = document.getElementById('pass-mem-qrcode');
-      const tokenEl = document.getElementById('pass-mem-qr-token');
-      if (tokenEl) tokenEl.textContent = token;
-      if (qrEl) {
-        qrEl.innerHTML = '';
-        if (typeof QRCode !== 'undefined') {
-          new QRCode(qrEl, {
-            text: token,
-            width: 128,
-            height: 128,
-            colorDark: "#0245ec",
-            colorLight: "#ffffff",
-            correctLevel: QRCode.CorrectLevel.H
-          });
-        }
-      }
+      if (token) showToken(token);
+      const mintBtn = document.getElementById('pass-mem-mint-qr');
+      if (mintBtn) mintBtn.classList.toggle('hidden', Boolean(token));
+      const mintHandler = async () => {
+        try {
+          const res = await fetch('/api/members/' + encodeURIComponent(data.id || data.username) + '/qr', { method: 'POST' });
+          const j = await res.json();
+          if (j && j.qrToken) {
+            data.qrToken = j.qrToken;
+            showToken(j.qrToken);
+            if (mintBtn) mintBtn.classList.add('hidden');
+          } else {
+            showToken(null, (j && j.message) || 'تعذر توليد الباركود');
+          }
+        } catch (e) { showToken(null, 'تعذر توليد الباركود'); }
+      };
+      if (mintBtn) mintBtn.onclick = mintHandler;
 
       const waBtn = document.getElementById('pass-whatsapp-btn');
       if (data.waLink) {
@@ -6250,6 +6534,35 @@
       }
     }
 
+    // A gym takes its own records with it: one click, its own rows only.
+    function exportCsv(kind) {
+      const session = JSON.parse(localStorage.getItem('fp_session') || '{}');
+      const token = localStorage.getItem('tatweer_token') || session.token || '';
+      const url = '/api/export/' + kind + '.csv' + (session.facilityId ? '?facilityId=' + encodeURIComponent(session.facilityId) : '');
+      fetch(url, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
+        .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+        .then((blob) => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = kind + '.csv';
+          a.click();
+          URL.revokeObjectURL(a.href);
+          showNotice('اتنزل الملف', false);
+        })
+        .catch(() => showNotice('تعذر التصدير', true));
+    }
+
+    function addDaysToToday(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + Number(days || 0));
+      return d.toISOString().slice(0, 10);
+    }
+    function syncAddMemberEndDate() {
+      const daysEl = document.getElementById('new-mem-days');
+      const endEl = document.getElementById('new-mem-end');
+      if (daysEl && endEl) endEl.value = addDaysToToday(Number(daysEl.value) || 30);
+    }
+
     async function submitAddMember(e) {
       e.preventDefault();
       const customPassword = document.getElementById('new-mem-password')?.value?.trim();
@@ -6263,10 +6576,12 @@
         height: Number(document.getElementById('new-mem-height')?.value || 160),
         age: Number(document.getElementById('new-mem-age')?.value || 25),
         ptSessionsLeft: Number(document.getElementById('new-mem-pt').value),
+        days: Number(document.getElementById('new-mem-days')?.value || 0) || undefined,
+        endDate: document.getElementById('new-mem-end')?.value || undefined,
         password: customPassword || undefined,
         facilityId: session.facilityId || undefined,
         facilityName: session.facilityName || undefined,
-        facilityType: session.facilityType || 'gym'
+        facilityType: FACILITY_TYPE
       };
       const res = await apiFetch('/api/members', {
         method: 'POST',
@@ -6289,7 +6604,7 @@
           name: res.member.name,
           phone: res.member.phone,
           plan: res.member.plan,
-          qrToken: res.member.qrToken || ('FP-' + res.member.id + '-QR'),
+          qrToken: res.member.qrToken || '',
           username: res.credentials.username || res.member.phone,
           password: res.credentials.password,
           waLink: res.waLink
@@ -6567,11 +6882,7 @@
 
       const fullText = `بيانات دخول الكابتن (${name}) - ${gymName}:\nالمسمى: ${role}\nرابط الدخول: ${url}\nاسم المستخدم: ${username}\nكلمة المرور: ${password}`;
 
-      navigator.clipboard.writeText(fullText).then(() => {
-        alert('تم نسخ بيانات الدخول الخاصة بالكابتن إلى الحافظة بنجاح!');
-      }).catch(() => {
-        prompt('انسخ بيانات الدخول التالية:', fullText);
-      });
+      copyToClipboard(fullText, 'اتنسخت بيانات دخول الكابتن');
     }
 
     // Attach to window
@@ -6728,6 +7039,248 @@
       loadEmployees(filter);
     }
 
+    // The payslip needs days a week and the two rates. The screen shows the
+    // resulting month before the numbers are saved, so nobody saves a rate and
+    // discovers on payday that the arithmetic was not what they meant.
+    function monthDaysNow() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    }
+    function recalcEmployeeRates() {
+      const preview = document.getElementById('emp-rates-preview');
+      const errorEl = document.getElementById('emp-rates-error');
+      if (!preview) return;
+      if (errorEl) { errorEl.textContent = ''; errorEl.classList.add('hidden'); }
+      const daysRaw = document.getElementById('emp-modal-workdays').value;
+      const absenceRaw = document.getElementById('emp-modal-absence').value;
+      const lateRaw = document.getElementById('emp-modal-late').value;
+      const days = daysRaw === '' ? null : Number(daysRaw);
+      const total = monthDaysNow();
+      const parts = [];
+      if (days !== null && Number.isFinite(days) && days >= 1 && days <= 7) {
+        const expected = Math.round((days * total) / 7);
+        parts.push(`أيام العمل ${days} من 7 · الشهر ${total} يوم · أيام متوقعة ${expected} يوم`);
+        if (absenceRaw !== '') {
+          const absence = Number(absenceRaw);
+          if (Number.isFinite(absence) && absence >= 0) {
+            parts.push(`لو غاب الشهر كله: خصم ${(expected * absence).toLocaleString('en-US')} ج.م`);
+          }
+        }
+      } else {
+        parts.push('اكتب أيام الأسبوع (1-7) عشان تشوف الأيام المتوقعة');
+      }
+      if (lateRaw !== '') {
+        const late = Number(lateRaw);
+        if (Number.isFinite(late) && late >= 0) {
+          parts.push(`كل ساعة تأخير: خصم ${late.toLocaleString('en-US')} ج.م`);
+        }
+      }
+      if (days === null && absenceRaw === '' && lateRaw === '') {
+        parts.push('من غير الأرقام دي، المسير هيكتب الخصم «غير متاح»');
+      }
+      preview.textContent = parts.join(' · ');
+    }
+
+    // -------------------------------------------------------------
+    // EMPLOYEE ACCOUNT PERMISSIONS
+    // -------------------------------------------------------------
+    let permissionCatalog = null;
+    let permissionPresets = {};
+    let currentEmployeeAccount = null;
+
+    const PERMISSION_ACTION_LABEL = { read: 'عرض', create: 'إضافة', update: 'تعديل', delete: 'حذف', manage: 'إدارة' };
+    const PERMISSION_PRESET_LABEL = { manager: 'مدير الصالة', cashier: 'كاشير', coach: 'مدرب', accountant: 'محاسب', employee: 'موظف تشغيلي' };
+
+    async function ensurePermissionCatalog() {
+      if (permissionCatalog) return permissionCatalog;
+      const res = await apiFetch('/api/permissions/catalog').catch(() => null);
+      // The server already leaves academy out for a gym account; the screen
+      // filters as well so a cached answer cannot put it back on the grid.
+      const showAcademy = FACILITY_TYPE === 'academy';
+      permissionCatalog = ((res && res.catalog) || []).filter((m) => showAcademy || m.key !== 'academy');
+      const presets = (res && res.presets) || {};
+      permissionPresets = {};
+      for (const [name, keys] of Object.entries(presets)) {
+        permissionPresets[name] = showAcademy ? keys : (keys || []).filter((k) => !String(k).startsWith('academy.'));
+      }
+      return permissionCatalog;
+    }
+
+    // The roles screen: every preset the server hands out, what it may do, and
+    // how many of this gym's accounts carry exactly that set.
+    async function loadRolesMatrix() {
+      const grid = document.getElementById('roles-grid');
+      if (!grid) return;
+      await ensurePermissionCatalog();
+      const catalog = permissionCatalog || [];
+      const labelOf = {};
+      catalog.forEach((m) => { labelOf[m.key] = m.label; });
+      const accRes = await apiFetch('/api/staff/accounts').catch(() => null);
+      const accounts = (accRes && accRes.data) || [];
+      const key = (list) => (Array.isArray(list) ? [...list].sort().join('|') : '');
+      const total = document.getElementById('roles-total');
+      if (total) total.textContent = `الأدوار: ${Object.keys(permissionPresets).length} · حسابات الموظفين: ${accounts.length}`;
+
+      grid.innerHTML = Object.keys(permissionPresets).map((name) => {
+        const keys = permissionPresets[name] || [];
+        const byModule = {};
+        keys.forEach((k) => {
+          const [mod, action] = String(k).split('.');
+          (byModule[mod] = byModule[mod] || []).push(action);
+        });
+        const chips = Object.keys(byModule).map((mod) =>
+          `<span class="px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700">${labelOf[mod] || mod}
+            <span class="text-slate-400 font-mono">${byModule[mod].length}/${(catalog.find((m) => m.key === mod) || { actions: [] }).actions.length}</span></span>`
+        ).join(' ');
+        return `
+          <div class="rounded-2xl border border-slate-200 p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-slate-900">${PERMISSION_PRESET_LABEL[name] || name}</span>
+              <span class="font-mono text-[11px] text-slate-500">${keys.length} صلاحية</span>
+            </div>
+            <div class="flex flex-wrap gap-1">${chips || '<span class="text-slate-400">بدون صلاحيات</span>'}</div>
+          </div>`;
+      }).join('') || '<p class="text-slate-400 text-xs">تعذر تحميل الأدوار</p>';
+      lucide.createIcons();
+    }
+
+    function selectedPermissions() {
+      // The per-module "all" box is a shortcut, not a permission of its own.
+      return Array.from(document.querySelectorAll('#perm-modules input[type=checkbox]:checked:not(.perm-all)')).map((i) => i.value);
+    }
+
+    function updatePermissionCount() {
+      const el = document.getElementById('perm-count');
+      if (el) el.textContent = selectedPermissions().length + ' صلاحية';
+    }
+
+    function setPermissions(list) {
+      const wanted = new Set(Array.isArray(list) ? list : []);
+      document.querySelectorAll('#perm-modules input[type=checkbox]').forEach((i) => { i.checked = wanted.has(i.value); });
+      updatePermissionCount();
+    }
+
+    async function renderPermissionGrid(list) {
+      await ensurePermissionCatalog();
+      const box = document.getElementById('perm-modules');
+      const presetsBox = document.getElementById('perm-presets');
+      if (!box) return;
+      if (!permissionCatalog.length) {
+        box.innerHTML = '<p class="text-[11px] text-rose-600 font-bold">تعذر تحميل قايمة الصلاحيات. أعد فتح الشاشة.</p>';
+        return;
+      }
+      box.innerHTML = permissionCatalog.map((mod) => `
+        <div class="rounded-xl border border-slate-200 p-2">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="font-bold text-slate-800 text-[11px]">${mod.label}</span>
+            <label class="flex items-center gap-1 text-[10px] text-slate-500 font-bold cursor-pointer">
+              <input type="checkbox" class="perm-all" data-module="${mod.key}" onchange="toggleModulePermissions('${mod.key}', this.checked)">
+              <span>الكل</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-x-3 gap-y-1">
+            ${mod.actions.map((a) => `
+              <label class="flex items-center gap-1 text-[11px] font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" value="${mod.key}.${a}" data-module="${mod.key}" onchange="updatePermissionCount(); syncModuleAll('${mod.key}')">
+                <span>${PERMISSION_ACTION_LABEL[a] || a}</span>
+              </label>`).join('')}
+          </div>
+        </div>`).join('');
+      if (presetsBox) {
+        presetsBox.innerHTML = Object.keys(permissionPresets).map((k) => `
+          <button type="button" onclick="applyPermissionPreset('${k}')"
+            class="px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+            ${PERMISSION_PRESET_LABEL[k] || k}
+          </button>`).join('');
+      }
+      const initial = Array.isArray(list) && list.length ? list : (permissionPresets.employee || []);
+      setPermissions(initial);
+      document.querySelectorAll('#perm-modules input.perm-all').forEach((i) => syncModuleAll(i.dataset.module));
+    }
+
+    function toggleModulePermissions(moduleKey, on) {
+      document.querySelectorAll(`#perm-modules input[data-module="${moduleKey}"]`).forEach((i) => {
+        if (i.classList.contains('perm-all')) return;
+        i.checked = Boolean(on);
+      });
+      updatePermissionCount();
+    }
+
+    function syncModuleAll(moduleKey) {
+      const all = document.querySelector(`#perm-modules input.perm-all[data-module="${moduleKey}"]`);
+      if (!all) return;
+      const items = Array.from(document.querySelectorAll(`#perm-modules input[data-module="${moduleKey}"]:not(.perm-all)`));
+      all.checked = items.length > 0 && items.every((i) => i.checked);
+    }
+
+    function applyPermissionPreset(name) {
+      setPermissions(permissionPresets[name] || []);
+      document.querySelectorAll('#perm-modules input.perm-all').forEach((i) => syncModuleAll(i.dataset.module));
+    }
+
+    function renderEmployeeAccountBox(account) {
+      currentEmployeeAccount = account || null;
+      const box = document.getElementById('emp-account-box');
+      if (!box) return;
+      if (!account) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      const user = document.getElementById('emp-account-user');
+      const state = document.getElementById('emp-account-state');
+      const toggle = document.getElementById('emp-account-toggle');
+      if (user) user.textContent = account.username || '—';
+      if (state) {
+        state.textContent = account.status === 'active' ? 'نشط' : 'موقوف';
+        state.className = 'px-2 py-0.5 rounded-full font-bold ' + (account.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700');
+      }
+      if (toggle) toggle.textContent = account.status === 'active' ? 'إيقاف الحساب' : 'تفعيل الحساب';
+    }
+
+    async function loadAccountForEmployee(employeeCode) {
+      if (!employeeCode) { renderEmployeeAccountBox(null); return; }
+      const res = await apiFetch('/api/staff/accounts').catch(() => null);
+      const row = ((res && res.data) || []).find((r) => r.employeeCode === employeeCode);
+      renderEmployeeAccountBox(row || null);
+      if (row) setPermissions(row.permissions || []);
+    }
+
+    async function toggleCurrentEmployeeAccount() {
+      if (!currentEmployeeAccount) return;
+      const next = currentEmployeeAccount.status === 'active' ? 'disabled' : 'active';
+      const res = await apiFetch('/api/staff/accounts/' + encodeURIComponent(currentEmployeeAccount.code) + '/status', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next })
+      }).catch(() => null);
+      const note = document.getElementById('emp-account-note');
+      if (res && res.success) {
+        renderEmployeeAccountBox({ ...currentEmployeeAccount, status: next });
+        if (note) { note.textContent = res.message || ''; note.classList.remove('hidden'); }
+      } else if (note) {
+        note.textContent = (res && res.message) || 'تعذر تحديث حالة الحساب';
+        note.classList.remove('hidden');
+      }
+    }
+
+    async function resetCurrentEmployeePassword() {
+      if (!currentEmployeeAccount) return;
+      const res = await apiFetch('/api/staff/accounts/' + encodeURIComponent(currentEmployeeAccount.code) + '/reset-password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+      }).catch(() => null);
+      const note = document.getElementById('emp-account-note');
+      if (res && res.success && res.account) {
+        alert(`باسورد مؤقت جديد للموظف\nاسم المستخدم: ${res.account.username}\nالباسورد المؤقت: ${res.account.tempPassword}\n\nهيتعرض مرة واحدة بس، والموظف لازم يغيّره أول دخول.`);
+        if (note) { note.textContent = 'اتولّد باسورد مؤقت جديد، والموظف لازم يغيّره أول دخول.'; note.classList.remove('hidden'); }
+      } else if (note) {
+        note.textContent = (res && res.message) || 'تعذر توليد باسورد مؤقت';
+        note.classList.remove('hidden');
+      }
+    }
+
+    window.applyPermissionPreset = applyPermissionPreset;
+    window.toggleModulePermissions = toggleModulePermissions;
+    window.syncModuleAll = syncModuleAll;
+    window.updatePermissionCount = updatePermissionCount;
+    window.toggleCurrentEmployeeAccount = toggleCurrentEmployeeAccount;
+    window.resetCurrentEmployeePassword = resetCurrentEmployeePassword;
+
     function openAddEmployeeModal() {
       document.getElementById('emp-modal-id').value = '';
       document.getElementById('emp-modal-title').textContent = 'إضافة موظف تشغيلي جديد';
@@ -6736,18 +7289,28 @@
       document.getElementById('emp-modal-role').value = 'مسؤولة استقبال وخدمة عملاء (Receptionist)';
       document.getElementById('emp-modal-shift').value = 'شفت صباحي (08:00 ص - 04:00 م)';
       document.getElementById('emp-modal-salary').value = '6000';
+      document.getElementById('emp-modal-shift-start').value = '';
+      document.getElementById('emp-modal-shift-end').value = '';
+      document.getElementById('emp-modal-workdays').value = '';
+      document.getElementById('emp-modal-absence').value = '';
+      document.getElementById('emp-modal-late').value = '';
+      recalcEmployeeRates();
       document.getElementById('emp-modal-permission').value = 'تسجيل دخول وبوابات الدخول';
       document.getElementById('emp-modal-status').value = 'على رأس العمل';
       document.getElementById('emp-modal-del-btn').classList.add('hidden');
+      renderEmployeeAccountBox(null);
+      renderPermissionGrid(permissionPresets.employee || []);
 
       const modal = document.getElementById('employee-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
 
-    function openEditEmployeeModal(id) {
+    async function openEditEmployeeModal(id) {
       const emp = cachedEmployees.find(x => x.id === id);
       if (!emp) return;
+      await renderPermissionGrid([]);
+      loadAccountForEmployee(emp.id);
 
       document.getElementById('emp-modal-id').value = emp.id;
       document.getElementById('emp-modal-title').textContent = 'تعديل بيانات الموظف: ' + emp.name;
@@ -6756,6 +7319,12 @@
       document.getElementById('emp-modal-role').value = emp.role;
       document.getElementById('emp-modal-shift').value = emp.shift;
       document.getElementById('emp-modal-salary').value = emp.salary || 6000;
+      document.getElementById('emp-modal-shift-start').value = emp.shiftStart ? String(emp.shiftStart).slice(0, 5) : '';
+      document.getElementById('emp-modal-shift-end').value = emp.shiftEnd ? String(emp.shiftEnd).slice(0, 5) : '';
+      document.getElementById('emp-modal-workdays').value = emp.workDaysPerWeek === null || emp.workDaysPerWeek === undefined ? '' : emp.workDaysPerWeek;
+      document.getElementById('emp-modal-absence').value = emp.absenceDeductionPerDay === null || emp.absenceDeductionPerDay === undefined ? '' : emp.absenceDeductionPerDay;
+      document.getElementById('emp-modal-late').value = emp.lateDeductionPerHour === null || emp.lateDeductionPerHour === undefined ? '' : emp.lateDeductionPerHour;
+      recalcEmployeeRates();
       document.getElementById('emp-modal-permission').value = emp.permission;
       document.getElementById('emp-modal-status').value = emp.status;
       document.getElementById('emp-modal-del-btn').classList.remove('hidden');
@@ -6774,33 +7343,74 @@
     async function submitEmployeeModal(e) {
       e.preventDefault();
       const id = document.getElementById('emp-modal-id').value;
+      const daysRaw = document.getElementById('emp-modal-workdays').value;
+      const absenceRaw = document.getElementById('emp-modal-absence').value;
+      const lateRaw = document.getElementById('emp-modal-late').value;
+      const errorEl = document.getElementById('emp-rates-error');
+      const fail = (message) => {
+        if (errorEl) { errorEl.textContent = message; errorEl.classList.remove('hidden'); }
+      };
+      if (daysRaw !== '') {
+        const days = Number(daysRaw);
+        if (!Number.isInteger(days) || days < 1 || days > 7) { fail('أيام العمل بالأسبوع لازم تكون رقم صحيح من 1 إلى 7'); return; }
+      }
+      for (const [raw, label] of [[absenceRaw, 'خصم يوم الغياب'], [lateRaw, 'خصم ساعة التأخير']]) {
+        if (raw === '') continue;
+        const value = Number(raw);
+        if (!Number.isFinite(value) || value < 0) { fail(label + ' لازم يكون رقم صفر أو أكبر'); return; }
+      }
+      if (errorEl) { errorEl.textContent = ''; errorEl.classList.add('hidden'); }
       const payload = {
+        workDaysPerWeek: daysRaw === '' ? null : Number(daysRaw),
+        absenceDeductionPerDay: absenceRaw === '' ? null : Number(absenceRaw),
+        lateDeductionPerHour: lateRaw === '' ? null : Number(lateRaw),
+        shiftStart: document.getElementById('emp-modal-shift-start').value || null,
+        shiftEnd: document.getElementById('emp-modal-shift-end').value || null,
         name: document.getElementById('emp-modal-name').value,
         phone: document.getElementById('emp-modal-phone').value,
         role: document.getElementById('emp-modal-role').value,
         shift: document.getElementById('emp-modal-shift').value,
         salary: Number(document.getElementById('emp-modal-salary').value),
         permission: document.getElementById('emp-modal-permission').value,
-        status: document.getElementById('emp-modal-status').value
+        status: document.getElementById('emp-modal-status').value,
+        permissions: selectedPermissions()
       };
 
-      if (id) {
-        await apiFetch('/api/employees/' + id, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      } else {
-        await apiFetch('/api/employees', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      }
+      const res = id
+        ? await apiFetch('/api/employees/' + id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }).catch(() => null)
+        : await apiFetch('/api/employees', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }).catch(() => null);
 
+      if (!res || res.success !== true) {
+        if (errorEl) { errorEl.textContent = (res && res.message) || 'تعذر الحفظ'; errorEl.classList.remove('hidden'); }
+        return;
+      }
+      // An account that already exists gets its boxes saved separately: the
+      // employee record and the login are two rows.
+      if (id && currentEmployeeAccount) {
+        await apiFetch('/api/staff/accounts/' + encodeURIComponent(currentEmployeeAccount.code) + '/permissions', {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ permissions: payload.permissions })
+        }).catch(() => null);
+      }
+      // The temporary password is shown once, here, and never returned again.
+      if (!id && res.account && res.account.tempPassword) {
+        alert(`اتفتح حساب للموظف\nاسم المستخدم: ${res.account.username}\nالباسورد المؤقت: ${res.account.tempPassword}\n\nهيتعرض مرة واحدة بس. الموظف لازم يغيّره أول دخول.`);
+      } else if (!id && res.account && res.account.reusedTrainerPassword) {
+        alert(`الموظف عنده حساب مدرب بالفعل، فاتربط بنفس الحساب والباسورد: ${res.account.username}`);
+      } else if (!id && res.accountError) {
+        alert('اتضاف الموظف، لكن الحساب لم يُفتح: ' + res.accountError);
+      }
       closeEmployeeModal();
       loadEmployees();
-      alert(id ? 'تم تعديل بيانات الموظف بنجاح!' : 'تمت إضافة الموظف لطاقم العمل بنجاح!');
+      showNotice(id ? 'اتعدلت بيانات الموظف' : 'اتضاف الموظف لطاقم العمل', false);
     }
 
     async function deleteCurrentEmployee() {
@@ -7214,44 +7824,58 @@
         <tr class="hover:bg-slate-50 transition-colors">
           <td class="p-4 font-bold text-slate-900">${item.memberName}</td>
           <td class="p-4 font-mono text-slate-500">${item.date}</td>
-          <td class="p-4 font-mono font-bold text-slate-800">${item.weight} كجم</td>
-          <td class="p-4 font-mono font-bold text-purple-600">${item.bodyFatPercent}%</td>
-          <td class="p-4 font-mono font-bold text-emerald-600">${item.muscleMass} كجم</td>
-          <td class="p-4 font-mono text-slate-600">${item.tbw}%</td>
-          <td class="p-4 font-mono text-slate-700">${item.visceralFat}</td>
-          <td class="p-4 text-slate-600 font-semibold">${item.coach}</td>
+          <td class="p-4 font-mono font-bold text-slate-800">${item.weight === null ? 'غير متاح' : item.weight + ' كجم'}</td>
+          <td class="p-4 font-mono font-bold text-purple-600">${item.bodyFatPercent === null ? 'غير متاح' : item.bodyFatPercent + '%'}</td>
+          <td class="p-4 font-mono font-bold text-emerald-600">${item.muscleMass === null ? 'غير متاح' : item.muscleMass + ' كجم'}</td>
+          <td class="p-4 font-mono text-slate-600">${item.tbw === null ? 'غير متاح' : item.tbw + '%'}</td>
+          <td class="p-4 font-mono text-slate-700">${item.visceralFat === null ? 'غير متاح' : item.visceralFat}</td>
+          <td class="p-4 text-slate-600 font-semibold">${item.coach || 'غير متاح'}</td>
           <td class="p-4 text-center">
             <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0245ec] border border-blue-200">
-              ${item.status}
+              ${item.status || 'غير متاح'}
             </span>
+            <span class="block text-[10px] text-slate-400 mt-1 font-mono">BMI ${item.bmi === null ? 'غير متاح' : item.bmi}</span>
           </td>
         </tr>
       `).join('');
       lucide.createIcons();
     }
 
-    function openAddInbodyModal() { document.getElementById('add-inbody-modal').classList.remove('hidden'); document.getElementById('add-inbody-modal').classList.add('flex'); }
+    function openAddInbodyModal() {
+      const sel = document.getElementById('inb-member');
+      if (sel) {
+        const list = (typeof cachedMembersList !== 'undefined' && cachedMembersList) ? cachedMembersList : [];
+        sel.innerHTML = '<option value="">اختر العضو من كشف الصالة</option>' + list
+          .map(m => `<option value="${m.id}">${m.name} — ${m.phone || m.username || ''}</option>`).join('');
+        if (!list.length) sel.innerHTML = '<option value="">مفيش أعضاء مسجلين لسه</option>';
+      }
+      document.getElementById('add-inbody-modal').classList.remove('hidden');
+      document.getElementById('add-inbody-modal').classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
     function closeAddInbodyModal() { document.getElementById('add-inbody-modal').classList.add('hidden'); document.getElementById('add-inbody-modal').classList.remove('flex'); }
 
     async function submitAddInbody(e) {
       e.preventDefault();
+      const memberCode = document.getElementById('inb-member').value;
+      if (!memberCode) { showNotice('اختار العضو الأول', true); return; }
       const payload = {
-        memberName: document.getElementById('inb-name').value,
+        memberId: memberCode,
         weight: Number(document.getElementById('inb-weight').value),
-        height: Number(document.getElementById('inb-height')?.value || 160),
-        age: Number(document.getElementById('inb-age')?.value || 25),
-        bodyFatPercent: Number(document.getElementById('inb-fat').value),
-        muscleMass: Number(document.getElementById('inb-muscle').value),
-        bmr: Number(document.getElementById('inb-bmr').value)
+        height: document.getElementById('inb-height').value === '' ? null : Number(document.getElementById('inb-height').value),
+        bodyFatPercent: document.getElementById('inb-fat').value === '' ? null : Number(document.getElementById('inb-fat').value),
+        muscleMass: document.getElementById('inb-muscle').value === '' ? null : Number(document.getElementById('inb-muscle').value),
+        bmr: document.getElementById('inb-bmr').value === '' ? null : Number(document.getElementById('inb-bmr').value)
       };
-      await apiFetch('/api/inbody', {
+      const res = await apiFetch('/api/inbody', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
+      if (!res || res.success !== true) { showNotice((res && res.message) || 'تعذر تسجيل القياس', true); return; }
       closeAddInbodyModal();
       loadInBody();
-      alert('تم تسجيل فحص InBody بنجاح!');
+      showNotice('اتسجل القياس على العضو', false);
     }
 
     // 7. Exercises Logic
@@ -8843,7 +9467,9 @@
           <div class="foot">${spec.footer || 'مستند صادر إلكترونياً من نظام Tatweer SAS'}</div>
         </div>
         <script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>
-        </body></html>`;
+        
+
+</body></html>`;
       const w = window.open('', '_blank', 'width=820,height=900');
       if (!w) { showNotice('المتصفح منع فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة', true); return; }
       w.document.open();
@@ -8911,13 +9537,14 @@
 
     async function loadAcademy() {
       academyTab('belts');
-      const [beltsRes, memberBeltsRes, weightsRes, testsRes, toursRes, membersRes] = await Promise.all([
+      const [beltsRes, memberBeltsRes, weightsRes, testsRes, toursRes, membersRes, classesRes] = await Promise.all([
         apiFetch('/api/academy/belts').catch(() => ({ data: [] })),
         apiFetch('/api/academy/member-belts').catch(() => ({ data: [] })),
         apiFetch('/api/academy/weights').catch(() => ({ data: [] })),
         apiFetch('/api/academy/tests').catch(() => ({ data: [] })),
         apiFetch('/api/academy/tournaments').catch(() => ({ data: [] })),
-        apiFetch('/api/members').catch(() => ({ data: [] }))
+        apiFetch('/api/members').catch(() => ({ data: [] })),
+        apiFetch('/api/classes').catch(() => ({ data: [] }))
       ]);
       acBelts = beltsRes.data || [];
       acMembers = (membersRes.data || []).map((m) => ({ code: m.code || m.username, name: m.name }));
@@ -8932,8 +9559,11 @@
       const beltsBox = document.getElementById('ac-belts-list');
       beltsBox.innerHTML = acBelts.length ? acBelts.map((b) => `
         <div class="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50">
-          <span class="font-bold text-slate-900">${b.sortOrder}. ${b.name}</span>
-          <span class="text-slate-500 font-mono">${b.color}${b.minAge ? ' · أقل سن ' + b.minAge : ''}${b.minMonths ? ' · خبرة ' + b.minMonths + ' شهر' : ''} · ${b.holders} حامل</span>
+          <span class="flex items-center gap-2 font-bold text-slate-900">
+            <span class="inline-block w-3.5 h-3.5 rounded-full border border-slate-300" style="background:${b.color}"></span>
+            ${b.sortOrder}. ${b.name}
+          </span>
+          <span class="text-slate-500 font-mono">${b.minAge ? 'أقل سن ' + b.minAge : ''}${b.minMonths ? ' · خبرة ' + b.minMonths + ' شهر' : ''} · ${b.holders} حامل</span>
         </div>`).join('') : '<p class="text-slate-400">مفيش أحزمة معرّفة لسه</p>';
 
       const mb = memberBeltsRes.data || [];
@@ -8942,6 +9572,16 @@
           <span class="font-bold text-slate-900">${m.memberName}</span>
           <span class="text-slate-600">${m.belt} · ${m.daysHeld} يوم · ${m.source === 'test' ? 'من اختبار' : 'يدوي'}</span>
         </div>`).join('') : '<p class="text-slate-400">مفيش أحزمة مسجلة للأعضاء</p>';
+
+      const acClasses = classesRes.data || [];
+      const acClassesBox = document.getElementById('ac-classes');
+      if (acClassesBox) {
+        acClassesBox.innerHTML = acClasses.length ? acClasses.map((c) => `
+          <div class="flex items-center justify-between p-3 rounded-xl border border-slate-200">
+            <span class="font-bold text-slate-900">${c.title}</span>
+            <span class="text-slate-600">${c.trainerName || 'بدون مدرب'} · ${c.days || '—'} · ${c.time || '—'} · ${c.bookedCount || 0}/${c.capacity || 0}</span>
+          </div>`).join('') : '<p class="text-slate-400">مفيش حصص مسجلة</p>';
+      }
 
       const weights = weightsRes.data || [];
       document.getElementById('ac-weights-list').innerHTML = weights.length ? weights.map((w) => `
@@ -8962,7 +9602,7 @@
             <div class="flex items-center justify-between py-1.5 border-t border-slate-200/70">
               <span class="font-bold text-slate-800">${c.memberName}</span>
               <span class="flex items-center gap-1">
-                <span class="font-mono text-[11px] ${c.result === 'passed' ? 'text-emerald-600' : c.result === 'failed' ? 'text-rose-600' : 'text-slate-500'}">${c.result}</span>
+                <span class="font-mono text-[11px] ${c.result === 'passed' ? 'text-emerald-600' : c.result === 'failed' ? 'text-rose-600' : 'text-slate-500'}">${({ passed: 'نجح', failed: 'رسب', absent: 'غائب', pending: 'معلّق' })[c.result] || 'معلّق'}</span>
                 <button onclick="acSetResult('${t.id}','${c.memberId}','passed')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">نجح</button>
                 <button onclick="acSetResult('${t.id}','${c.memberId}','failed')" class="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">رسب</button>
                 <button onclick="acSetResult('${t.id}','${c.memberId}','absent')" class="px-2 py-1 rounded-lg bg-slate-500 text-white text-[10px] font-bold">غائب</button>
@@ -9336,30 +9976,40 @@
               </div>
             </div>
 
-            <!-- Action Buttons -->
-            <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
-              <button onclick="switchToGym('${f.id}', '${f.name.replace(/'/g, "\\'")}')" class="py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer">
+            <!-- One primary action, everything else behind the menu -->
+            <div class="flex items-center gap-2 pt-1">
+              <button onclick="switchToGym('${f.id}', '${f.name.replace(/'/g, "\\'")}')" class="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer text-xs">
                 <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
                 <span>دخول كمدير</span>
               </button>
-
-              <button onclick="toggleFacility('${f.id}')" class="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-                <i data-lucide="${isActive ? 'pause' : 'play'}" class="w-3.5 h-3.5 ${isActive ? 'text-amber-500' : 'text-emerald-500'}"></i>
-                <span>${isActive ? 'تعليق الجيم' : 'تفعيل الجيم'}</span>
-              </button>
+              <div class="relative">
+                <button onclick="toggleFacilityMenu('${f.id}', event)" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer" title="إجراءات الصالة">
+                  <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                </button>
+                <div id="fac-menu-${f.id}" class="hidden absolute left-0 bottom-full mb-1 w-56 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-50">
+                  <button onclick="openFacilityOverview('${f.id}'); toggleFacilityMenu('${f.id}', null, true)" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-bold text-[11px] text-right cursor-pointer">
+                    <i data-lucide="eye" class="w-3.5 h-3.5 text-slate-500"></i><span>عرض بيانات الصالة</span>
+                  </button>
+                  <button onclick="openFacilityMapModal('${f.id}', '${(f.name || '').replace(/'/g, "\\'")}', ${f.lat === null || f.lat === undefined ? 'null' : Number(f.lat)}, ${f.lng === null || f.lng === undefined ? 'null' : Number(f.lng)}); toggleFacilityMenu('${f.id}', null, true)" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-bold text-[11px] text-right cursor-pointer">
+                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-500"></i><span>تعديل موقع الصالة على الخريطة</span>
+                  </button>
+                  <button onclick="toggleFacility('${f.id}'); toggleFacilityMenu('${f.id}', null, true)" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-bold text-[11px] text-right cursor-pointer">
+                    <i data-lucide="${isActive ? 'pause' : 'play'}" class="w-3.5 h-3.5 ${isActive ? 'text-amber-500' : 'text-emerald-500'}"></i>
+                    <span>${isActive ? 'تعليق الحساب' : 'تفعيل الحساب'}</span>
+                  </button>
+                  <button onclick="openEditFacility('${f.id}', '${(f.name || '').replace(/'/g, "\\'")}', '${(f.managerName || '').replace(/'/g, "\\'")}', '${(f.phone || '')}', '${(f.city || '').replace(/'/g, "\\'")}', '${(f.plan || '').replace(/'/g, "\\'")}'); toggleFacilityMenu('${f.id}', null, true)" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-bold text-[11px] text-right cursor-pointer">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5 text-slate-500"></i><span>تعديل بيانات الصالة</span>
+                  </button>
+                  <button onclick="resetFacilityPassword('${f.id}', '${(f.name || '').replace(/'/g, "\\'")}', '${f.adminUser || ''}', '${(f.phone || '')}'); toggleFacilityMenu('${f.id}', null, true)" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-slate-700 font-bold text-[11px] text-right cursor-pointer">
+                    <i data-lucide="key-round" class="w-3.5 h-3.5 text-slate-500"></i><span>إعادة تعيين كلمة المرور</span>
+                  </button>
+                  ${waLink ? `
+                  <a href="${waLink}" target="_blank" onclick="toggleFacilityMenu('${f.id}', null, true)" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-50 text-emerald-700 font-bold text-[11px] text-right">
+                    <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-600"></i><span>إرسال البيانات واتساب</span>
+                  </a>` : ''}
+                </div>
+              </div>
             </div>
-
-            <button onclick="openEditFacility('${f.id}', '${(f.name || '').replace(/'/g, "\\'")}', '${(f.managerName || '').replace(/'/g, "\\'")}', '${(f.phone || '')}', '${(f.city || '').replace(/'/g, "\\'")}', '${(f.plan || '').replace(/'/g, "\\'")}')" class="w-full py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold flex items-center justify-center gap-1.5 transition-all text-xs cursor-pointer">
-              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-              <span>تعديل بيانات الصالة</span>
-            </button>
-
-            ${waLink ? `
-              <a href="${waLink}" target="_blank" class="w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold flex items-center justify-center gap-1.5 transition-all text-xs">
-                <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-600"></i>
-                <span>إرسال بيانات الحساب واتساب</span>
-              </a>
-            ` : ''}
           </div>
         `;
       }).join('');
@@ -9606,6 +10256,11 @@
       document.getElementById('collect-due-info').textContent = `${due.description || 'اشتراك'} — المتبقي ${Number(due.outstanding).toLocaleString('en-US')} ج.م (متأخر ${Number(due.daysLate || 0)} يوم)`;
       document.getElementById('collect-amount').value = Number(due.outstanding) || '';
       document.getElementById('collect-purpose').value = due.description || 'اشتراك';
+      if (document.getElementById('collect-kind')) {
+        const kindEl = document.getElementById('collect-kind');
+        const dueKind = String(due.kind || '');
+        kindEl.value = ['membership', 'pt', 'product', 'other'].includes(dueKind) ? dueKind : 'membership';
+      }
       const modal = document.getElementById('collect-modal');
       modal.classList.remove('hidden'); modal.classList.add('flex');
       lucide.createIcons();
@@ -9623,6 +10278,7 @@
       const amount = Number(document.getElementById('collect-amount').value);
       const method = document.getElementById('collect-method').value;
       const purpose = document.getElementById('collect-purpose').value.trim();
+      const kind = document.getElementById('collect-kind').value || 'membership';
       if (!amount || amount <= 0) { showNotice('المبلغ لازم يكون أكبر من صفر', true); return; }
       if (amount > Number(collectingDue.outstanding) + 0.001) {
         showNotice('المبلغ أكبر من المتبقي على العضو (' + Number(collectingDue.outstanding).toLocaleString('en-US') + ' ج.م)', true);
@@ -9644,6 +10300,7 @@
           amount,
           method,
           purpose,
+          kind,
           facilityId: collectingDue.facilityCode || ''
         }
       }, function (data) {
@@ -9744,11 +10401,7 @@
           setTimeout(() => { label.textContent = 'نسخ لينك الإيصال للعميل'; }, 2000);
         }
       };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(done).catch(() => window.prompt('انسخ اللينك:', url));
-      } else {
-        window.prompt('انسخ اللينك:', url);
-      }
+      copyToClipboard(url).then(done).catch(done);
     }
 
     async function openLedgerModal(memberCode) {
@@ -9800,13 +10453,130 @@
       renderFacilitiesGrid(filtered);
     }
 
+    // -------------------------------------------------------------
+    // MAPS: picking a gym's place
+    // -------------------------------------------------------------
+    // The picker opens on the whole country, not on a city: a pin dropped in a
+    // default city would be a location the gym never chose.
+    const DEFAULT_MAP_CENTER = [26.8206, 30.8025];
+    const DEFAULT_MAP_ZOOM = 6;
+    let addFacilityMap = null, addFacilityMarker = null;
+    let editFacilityMap = null, editFacilityMarker = null, editingFacilityCode = null;
+
+    function ensureLeaflet() { return typeof L !== 'undefined'; }
+
+    function initAddFacilityMap() {
+      if (!ensureLeaflet()) return;
+      const box = document.getElementById('new-fac-map');
+      if (!box) return;
+      if (addFacilityMap) { addFacilityMap.invalidateSize(); return; }
+      addFacilityMap = L.map(box, { zoomControl: true }).setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(addFacilityMap);
+      addFacilityMap.on('click', (e) => setAddFacilityPin(e.latlng.lat, e.latlng.lng));
+      setTimeout(() => addFacilityMap && addFacilityMap.invalidateSize(), 200);
+    }
+
+    function setAddFacilityPin(lat, lng) {
+      const latEl = document.getElementById('new-fac-lat');
+      const lngEl = document.getElementById('new-fac-lng');
+      if (latEl) latEl.value = Number(lat).toFixed(6);
+      if (lngEl) lngEl.value = Number(lng).toFixed(6);
+      const label = document.getElementById('new-fac-loc-label');
+      if (label) label.textContent = `${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}`;
+      if (!ensureLeaflet() || !addFacilityMap) return;
+      if (!addFacilityMarker) {
+        addFacilityMarker = L.marker([lat, lng], { draggable: true }).addTo(addFacilityMap);
+        addFacilityMarker.on('dragend', () => { const p = addFacilityMarker.getLatLng(); setAddFacilityPin(p.lat, p.lng); });
+      } else {
+        addFacilityMarker.setLatLng([lat, lng]);
+      }
+      addFacilityMap.setView([lat, lng], Math.max(addFacilityMap.getZoom(), 13));
+    }
+
+    function clearAddFacilityPin() {
+      if (addFacilityMarker && addFacilityMap) { addFacilityMap.removeLayer(addFacilityMarker); addFacilityMarker = null; }
+      const label = document.getElementById('new-fac-loc-label');
+      if (label) label.textContent = 'لسه مش محدد';
+    }
+
+    async function openFacilityMapModal(code, name, lat, lng) {
+      editingFacilityCode = code;
+      const modal = document.getElementById('facility-map-modal');
+      const title = document.getElementById('facility-map-title');
+      if (title) title.textContent = 'موقع صالة: ' + (name || code);
+      const err = document.getElementById('facility-map-error');
+      if (err) err.classList.add('hidden');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const hasPin = lat !== null && lat !== undefined && lng !== null && lng !== undefined && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
+      const center = hasPin ? [Number(lat), Number(lng)] : DEFAULT_MAP_CENTER;
+      setTimeout(() => {
+        if (!ensureLeaflet()) return;
+        const canvas = document.getElementById('facility-map-canvas');
+        if (editFacilityMap) { editFacilityMap.remove(); editFacilityMap = null; editFacilityMarker = null; }
+        editFacilityMap = L.map(canvas).setView(center, hasPin ? 14 : DEFAULT_MAP_ZOOM);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(editFacilityMap);
+        editFacilityMap.on('click', (e) => setEditFacilityPin(e.latlng.lat, e.latlng.lng));
+        if (hasPin) setEditFacilityPin(Number(lat), Number(lng));
+        setTimeout(() => editFacilityMap && editFacilityMap.invalidateSize(), 150);
+      }, 120);
+    }
+
+    function setEditFacilityPin(lat, lng) {
+      const latEl = document.getElementById('facility-map-lat');
+      const lngEl = document.getElementById('facility-map-lng');
+      if (latEl) latEl.value = Number(lat).toFixed(6);
+      if (lngEl) lngEl.value = Number(lng).toFixed(6);
+      if (!ensureLeaflet() || !editFacilityMap) return;
+      if (!editFacilityMarker) {
+        editFacilityMarker = L.marker([lat, lng], { draggable: true }).addTo(editFacilityMap);
+        editFacilityMarker.on('dragend', () => { const p = editFacilityMarker.getLatLng(); setEditFacilityPin(p.lat, p.lng); });
+      } else {
+        editFacilityMarker.setLatLng([lat, lng]);
+      }
+    }
+
+    function closeFacilityMapModal() {
+      const modal = document.getElementById('facility-map-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      if (editFacilityMap) { editFacilityMap.remove(); editFacilityMap = null; editFacilityMarker = null; }
+    }
+
+    async function saveFacilityMapLocation() {
+      const lat = document.getElementById('facility-map-lat').value.trim();
+      const lng = document.getElementById('facility-map-lng').value.trim();
+      const err = document.getElementById('facility-map-error');
+      const fail = (m) => { if (err) { err.textContent = m; err.classList.remove('hidden'); } };
+      if (!lat || !lng) return fail('حدد المكان على الخريطة الأول');
+      const res = await apiFetch('/api/facility/location', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ facilityId: editingFacilityCode, lat: Number(lat), lng: Number(lng) })
+      }).catch(() => null);
+      if (!res || res.success !== true) return fail((res && res.message) || 'تعذر حفظ الموقع');
+      closeFacilityMapModal();
+      loadFacilities();
+      showNotice('اتحفظ موقع الصالة على الخريطة', false);
+    }
+
+    window.openFacilityMapModal = openFacilityMapModal;
+    window.closeFacilityMapModal = closeFacilityMapModal;
+    window.saveFacilityMapLocation = saveFacilityMapLocation;
+
     function openAddFacilityModal() {
+      clearAddFacilityPin();
+      const latEl = document.getElementById('new-fac-lat');
+      const lngEl = document.getElementById('new-fac-lng');
+      if (latEl) latEl.value = '';
+      if (lngEl) lngEl.value = '';
       const modal = document.getElementById('add-facility-modal');
       if (modal) {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         lucide.createIcons();
       }
+      // The map is built after the modal is visible: a map drawn inside a
+      // hidden box has no size and takes no clicks.
+      setTimeout(() => initAddFacilityMap(), 60);
     }
 
     function closeAddFacilityModal() {
@@ -9835,7 +10605,10 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name, city, managerName, phone, plan, adminUser, adminPass
+            name, city, managerName, phone, plan, adminUser, adminPass,
+            // No pin, no coordinates: a gym is never silently placed in Cairo.
+            lat: (document.getElementById('new-fac-lat').value || '').trim() || null,
+            lng: (document.getElementById('new-fac-lng').value || '').trim() || null
           })
         });
 
@@ -9864,17 +10637,62 @@
       }
     }
 
-    function switchToGym(facilityId, facilityName) {
-      const session = JSON.parse(localStorage.getItem('fp_session') || '{}');
-      session.facilityId = facilityId;
-      session.facilityName = facilityName;
-      localStorage.setItem('fp_session', JSON.stringify(session));
-      const facTitle = document.getElementById('header-facility-title');
-      if (facTitle) facTitle.textContent = facilityName;
-      alert(`تم التبديل بنجاح لإدارة فرع (${facilityName})! جارِ تحميل لوحة التحكم الخاصة به...`);
-      switchTab('dashboard');
-      loadDashboard();
-      loadMembers();
+    // Entering a gym is a server decision: the platform session stays
+    // aggregate-only, and this asks for a separate short session tied to one gym.
+    async function switchToGym(facilityId, facilityName) {
+      const btnText = facilityName || facilityId;
+      try {
+        const res = await fetch('/api/admin/switch-facility', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ facilityId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.token) {
+          alert(data.message || `تعذر الدخول لإدارة صالة (${btnText}).`);
+          return;
+        }
+        // The platform token is set aside, not replaced, so the way back is a
+        // restore rather than a second sign-in.
+        const platform = JSON.parse(localStorage.getItem('fp_session') || '{}');
+        localStorage.setItem('fp_platform_session', JSON.stringify(platform));
+        const scoped = {
+          token: data.token,
+          role: 'admin',
+          facilityId: data.facilityId,
+          facilityName: data.facilityName,
+          facilityType: data.facilityType || 'gym',
+          name: data.name,
+          username: data.name,
+          switchedBy: data.switchedBy,
+          switchExpiresInMinutes: data.expiresInMinutes
+        };
+        localStorage.setItem('fp_session', JSON.stringify(scoped));
+        localStorage.setItem('tatweer_token', data.token);
+        window.location.href = '/gym.html';
+      } catch (err) {
+        alert('تعذر الاتصال بالسيرفر. جرّب مرة أخرى.');
+      }
+    }
+
+    async function exitFacilitySession() {
+      try {
+        await fetch('/api/admin/switch-facility/exit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
+      } catch (e) { }
+      const platform = JSON.parse(localStorage.getItem('fp_platform_session') || 'null');
+      if (!platform || !platform.token) {
+        localStorage.removeItem('fp_session');
+        window.location.href = '/login.html';
+        return;
+      }
+      localStorage.setItem('fp_session', JSON.stringify(platform));
+      localStorage.setItem('tatweer_token', platform.token);
+      localStorage.removeItem('fp_platform_session');
+      window.location.href = '/gym.html';
     }
 
     window.openAddFacilityModal = openAddFacilityModal;
@@ -9882,6 +10700,8 @@
     window.submitAddFacility = submitAddFacility;
     window.toggleFacility = toggleFacility;
     window.switchToGym = switchToGym;
+    window.exitFacilitySession = exitFacilitySession;
+    window.applyOwnerConsoleMode = applyOwnerConsoleMode;
     window.filterFacilitiesList = filterFacilitiesList;
 
     // -------------------------------------------------------------
@@ -10023,27 +10843,107 @@
       await loadAttendance();
     }
 
-    async function openDrawerShift() {
-      const opening = prompt('النقدية الافتتاحية في الدرج (ج.م):', '0');
-      if (opening === null) return;
-      const res = await apiFetch('/api/cash-shifts/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ facilityId: currentFacilityId(), cashierName: 'كاشير الوردية', openingBalance: Number(opening) }) }).catch(() => null);
-      if (!res || res.success !== true) { showNotice((res && res.message) || 'تعذر فتح الوردية', true); return; }
+    function modalShow(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+    function modalHide(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+    function fieldError(id, message) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = message || '';
+      el.classList.toggle('hidden', !message);
+    }
+
+    function openShiftOpenModal() {
+      fieldError('shift-open-error', '');
+      const form = document.getElementById('shift-open-form');
+      if (form) form.reset();
+      const cashier = document.getElementById('shift-open-cashier');
+      if (cashier) cashier.value = (JSON.parse(localStorage.getItem('fp_session') || '{}').name) || '';
+      modalShow('shift-open-modal');
+    }
+    function closeShiftOpenModal() { modalHide('shift-open-modal'); }
+
+    async function submitOpenShift(e) {
+      e.preventDefault();
+      const cashierName = document.getElementById('shift-open-cashier').value.trim();
+      const shiftType = document.getElementById('shift-open-type').value;
+      const raw = document.getElementById('shift-open-amount').value;
+      const openingBalance = Number(raw);
+      if (!cashierName) { fieldError('shift-open-error', 'اكتب اسم الكاشير المسؤول عن الدرج'); return; }
+      if (raw === '' || !Number.isFinite(openingBalance) || openingBalance < 0) {
+        fieldError('shift-open-error', 'النقدية الافتتاحية لازم تكون رقم صفر أو أكبر'); return;
+      }
+      fieldError('shift-open-error', '');
+      const res = await apiFetch('/api/cash-shifts/open', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ facilityId: currentFacilityId(), cashierName, shiftType, openingBalance })
+      }).catch(() => null);
+      if (!res || res.success !== true) { fieldError('shift-open-error', (res && res.message) || 'تعذر فتح الوردية، جرّب تاني'); return; }
+      closeShiftOpenModal();
       showNotice('اتفتحت الوردية ' + res.shift.id, false);
       await loadAttendance();
     }
 
-    async function closeDrawerShift() {
-      if (!attendanceOpenShift) { showNotice('مفيش وردية مفتوحة', true); return; }
-      const sales = prompt('إجمالي مبيعات الوردية (ج.م):', '0');
-      if (sales === null) return;
-      const expenses = prompt('إجمالي مصروفات الوردية (ج.م):', '0');
-      if (expenses === null) return;
-      const actual = prompt('النقدية المعدودة فعليًا (ج.م):', '0');
-      if (actual === null) return;
-      const res = await apiFetch('/api/cash-shifts/' + attendanceOpenShift.id + '/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ facilityId: currentFacilityId(), totalSales: Number(sales), totalExpenses: Number(expenses), actualCash: Number(actual) }) }).catch(() => null);
-      if (!res || res.success !== true) { showNotice((res && res.message) || 'تعذر تقفيل الوردية', true); return; }
+    function openShiftCloseModal() {
+      if (!attendanceOpenShift) { showNotice('مفيش وردية مفتوحة تقفلها', true); return; }
+      fieldError('shift-close-error', '');
+      const form = document.getElementById('shift-close-form');
+      if (form) form.reset();
+      const sub = document.getElementById('shift-close-subtitle');
+      if (sub) sub.textContent = `الوردية ${attendanceOpenShift.id} · افتتاحي ${Number(attendanceOpenShift.openingBalance).toLocaleString('en-US')} ج.م`;
+      recalcShiftClose();
+      modalShow('shift-close-modal');
+    }
+    function closeShiftCloseModal() { modalHide('shift-close-modal'); }
+
+    function recalcShiftClose() {
+      const opening = Number(attendanceOpenShift ? attendanceOpenShift.openingBalance : 0);
+      const sales = Number(document.getElementById('shift-close-sales').value || 0);
+      const expenses = Number(document.getElementById('shift-close-expenses').value || 0);
+      const actualRaw = document.getElementById('shift-close-actual').value;
+      const expected = opening + sales - expenses;
+      const expectedEl = document.getElementById('shift-close-expected');
+      const diffEl = document.getElementById('shift-close-difference');
+      if (expectedEl) expectedEl.textContent = expected.toLocaleString('en-US') + ' ج.م';
+      if (diffEl) {
+        if (actualRaw === '') { diffEl.textContent = '—'; diffEl.className = 'font-mono font-bold text-slate-900'; return; }
+        const diff = Number(actualRaw) - expected;
+        diffEl.textContent = diff.toLocaleString('en-US') + ' ج.م';
+        diffEl.className = 'font-mono font-bold ' + (diff === 0 ? 'text-emerald-700' : diff > 0 ? 'text-[#0245ec]' : 'text-rose-600');
+      }
+    }
+
+    async function submitCloseShift(e) {
+      e.preventDefault();
+      const salesRaw = document.getElementById('shift-close-sales').value;
+      const expensesRaw = document.getElementById('shift-close-expenses').value;
+      const actualRaw = document.getElementById('shift-close-actual').value;
+      const totalSales = Number(salesRaw);
+      const totalExpenses = Number(expensesRaw);
+      const actualCash = Number(actualRaw);
+      if (salesRaw === '' || !Number.isFinite(totalSales) || totalSales < 0) { fieldError('shift-close-error', 'مبيعات الوردية لازم تكون رقم صفر أو أكبر'); return; }
+      if (expensesRaw === '' || !Number.isFinite(totalExpenses) || totalExpenses < 0) { fieldError('shift-close-error', 'مصروفات الوردية لازم تكون رقم صفر أو أكبر'); return; }
+      if (actualRaw === '' || !Number.isFinite(actualCash) || actualCash < 0) { fieldError('shift-close-error', 'النقدية المعدودة لازم تكون رقم صفر أو أكبر'); return; }
+      fieldError('shift-close-error', '');
+      const res = await apiFetch('/api/cash-shifts/' + attendanceOpenShift.id + '/close', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ facilityId: currentFacilityId(), totalSales, totalExpenses, actualCash })
+      }).catch(() => null);
+      if (!res || res.success !== true) { fieldError('shift-close-error', (res && res.message) || 'تعذر تقفيل الوردية، جرّب تاني'); return; }
+      closeShiftCloseModal();
       showNotice(`اتقفلت الوردية · متوقع ${res.shift.expectedCash} · فرق ${res.shift.difference}`, false);
       await loadAttendance();
+      await loadExpenses();
     }
 
     // ------------------------------------------------------------------
@@ -10068,22 +10968,43 @@
           <div class="flex items-center gap-3">
             <span class="font-mono font-black text-slate-900">${Number(r.amount).toLocaleString('en-US')} ج.م</span>
             <span class="text-[11px] ${r.active ? 'text-emerald-700' : 'text-slate-400'}">${r.active ? 'شغال' : 'موقوف'}</span>
-            <span class="text-[11px] text-slate-400">آخر توليد: ${r.lastGeneratedMonth || 'لسه'}</span>
+            <span class="text-[11px] text-slate-400">آخر توليد: ${r.lastGeneratedMonth ? new Date(r.lastGeneratedMonth).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }) : 'لسه'}</span>
             <button onclick="toggleRecurring('${r.id}', ${r.active ? 'false' : 'true'})" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-[10px] font-bold">${r.active ? 'إيقاف' : 'تشغيل'}</button>
           </div>
         </div>`).join('') + (generated.length ? `<p class="text-[11px] font-bold text-emerald-700 mt-2">اتولد الشهر ده: ${generated.map((g) => g.code + ' (' + g.amount + ' ج.م)').join('، ')}</p>` : '');
     }
 
-    async function addRecurringExpense() {
-      const title = prompt('اسم المصروف المتكرر (مثال: إيجار الصالة):', 'إيجار الصالة');
-      if (!title) return;
-      const amount = prompt('القيمة الشهرية (ج.م):', '0');
-      if (amount === null) return;
-      const day = prompt('يوم الشهر اللي يتسجل فيه (1-28):', '1');
-      if (day === null) return;
-      const res = await apiFetch('/api/recurring-expenses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ facilityId: currentFacilityId(), title, amount: Number(amount), dayOfMonth: Number(day), category: 'إيجار' }) }).catch(() => null);
-      if (!res || res.success !== true) { showNotice((res && res.message) || 'تعذر الحفظ', true); return; }
-      showNotice('اتحفظ المصروف المتكرر', false);
+    function openRecurringModal() {
+      fieldError('rec-error', '');
+      const form = document.getElementById('recurring-expense-form');
+      if (form) form.reset();
+      const day = document.getElementById('rec-day');
+      if (day) day.value = '1';
+      modalShow('recurring-expense-modal');
+    }
+    function closeRecurringModal() { modalHide('recurring-expense-modal'); }
+
+    async function submitRecurringExpense(e) {
+      e.preventDefault();
+      const title = document.getElementById('rec-title').value.trim();
+      const amountRaw = document.getElementById('rec-amount').value;
+      const amount = Number(amountRaw);
+      const dayRaw = document.getElementById('rec-day').value;
+      const dayOfMonth = Number(dayRaw);
+      const category = document.getElementById('rec-cat').value;
+      const paidBy = document.getElementById('rec-paidby').value.trim();
+      if (!title) { fieldError('rec-error', 'اكتب اسم المصروف'); return; }
+      if (amountRaw === '' || !Number.isFinite(amount) || amount <= 0) { fieldError('rec-error', 'القيمة الشهرية لازم تكون أكبر من صفر'); return; }
+      if (!Number.isInteger(dayOfMonth) || dayOfMonth < 1 || dayOfMonth > 28) { fieldError('rec-error', 'يوم الشهر لازم يكون بين 1 و28'); return; }
+      fieldError('rec-error', '');
+      const res = await apiFetch('/api/recurring-expenses', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ facilityId: currentFacilityId(), title, amount, dayOfMonth, category, paidBy })
+      }).catch(() => null);
+      if (!res || res.success !== true) { fieldError('rec-error', (res && res.message) || 'تعذر الحفظ، جرّب تاني'); return; }
+      closeRecurringModal();
+      const generated = (res.generated || [])[0];
+      showNotice(generated ? `اتحفظ · واتولد سند الشهر ${generated.code} بقيمة ${generated.amount} ج.م` : 'اتحفظ المصروف المتكرر', false);
       await loadRecurringExpenses();
       await loadExpenses();
     }
@@ -10281,7 +11202,7 @@
           const container = document.getElementById('classes-grid-container');
           if (!container) return;
           if (!cachedClassesList.length) {
-            container.innerHTML = `<div class="col-span-3 p-12 text-center text-slate-400 font-bold text-sm bg-white rounded-2xl border border-slate-200">لا توجد كلاسات مسجلة حالياً</div>`;
+            container.innerHTML = `<div class="col-span-3 p-12 text-center text-slate-400 font-bold text-sm bg-white rounded-2xl border border-slate-200">لا توجد حصص مسجلة حالياً</div>`;
             return;
           }
           container.innerHTML = cachedClassesList.map(c => {
@@ -10307,14 +11228,14 @@
                 <div class="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
                   <div>
                     <span class="text-[10px] text-slate-400 block font-bold">الحجوزات</span>
-                    <span class="font-mono font-black text-slate-900 text-sm">${c.bookedCount || 0} / ${c.capacity}</span>
+                    <span class="font-mono font-black text-slate-900 text-sm">${c.bookedCount || 0} من ${c.capacity}</span>
                   </div>
                   <div class="flex items-center gap-2">
                     <button onclick="bookClassSeat('${c.id}')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition-all">
                       <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
                       <span>حجز لمشترك</span>
                     </button>
-                    <button onclick="deleteClassItem('${c.id}')" class="p-1.5 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer" title="حذف الكلاس">
+                    <button onclick="deleteClassItem('${c.id}')" class="p-1.5 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer" title="حذف الحصة">
                       <i data-lucide="trash-2" class="w-4 h-4"></i>
                     </button>
                   </div>
@@ -10364,32 +11285,48 @@
         closeAddClassModal();
         document.getElementById('add-class-form')?.reset();
         await loadClasses();
-        alert('تمت إضافة الكلاس وتفعيله في جدول الأنشطة بنجاح!');
+        showNotice('اتضافت الحصة لجدول الأنشطة', false);
       }
     }
 
-    async function bookClassSeat(classId) {
-      const memName = prompt('أدخل اسم العضو أو رقم هاتفه لحجز المقعد:');
-      if (!memName) return;
-      try {
-        const res = await apiFetch('/api/classes/book', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ classId, memberName: memName })
-        });
-        if (res && res.success) {
-          alert(res.message);
-          await loadClasses();
-        } else {
-          alert(res?.message || 'تعذر إتمام الحجز');
-        }
-      } catch (err) {
-        alert(err.message);
+    let pendingClassBooking = null;
+    function openClassBookModal(classId) {
+      pendingClassBooking = classId;
+      fieldError('class-book-error', '');
+      const form = document.getElementById('class-book-form');
+      if (form) form.reset();
+      const sub = document.getElementById('class-book-subtitle');
+      if (sub) sub.textContent = 'اختار العضو من كشف الصالة، والمقعد بيتحجز باسمه';
+      const sel = document.getElementById('class-book-member');
+      if (sel) {
+        const list = (typeof cachedMembersList !== 'undefined' && cachedMembersList) ? cachedMembersList : [];
+        sel.innerHTML = '<option value="">اختر العضو من كشف الصالة</option>' + list
+          .map(m => `<option value="${m.id}">${m.name} — ${m.phone || m.username || ''}</option>`).join('');
+        if (!list.length) sel.innerHTML = '<option value="">مفيش أعضاء مسجلين لسه</option>';
       }
+      modalShow('class-book-modal');
     }
+    function closeClassBookModal() { modalHide('class-book-modal'); pendingClassBooking = null; }
+
+    async function submitClassBooking(e) {
+      e.preventDefault();
+      const memberCode = document.getElementById('class-book-member').value;
+      if (!memberCode) { fieldError('class-book-error', 'اختار العضو الأول'); return; }
+      fieldError('class-book-error', '');
+      const res = await apiFetch('/api/classes/book', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId: pendingClassBooking, memberId: memberCode })
+      }).catch(() => null);
+      if (!res || res.success !== true) { fieldError('class-book-error', (res && res.message) || 'تعذر إتمام الحجز'); return; }
+      closeClassBookModal();
+      showNotice((res && res.message) || 'اتحجز المقعد', false);
+      await loadClasses();
+    }
+
+    async function bookClassSeat(classId) { openClassBookModal(classId); }
 
     async function deleteClassItem(id) {
-      if (!confirm('هل أنت متأكد من حذف هذا الكلاس؟')) return;
+      if (!confirm('هل أنت متأكد من حذف هذه الحصة؟')) return;
       await apiFetch(`/api/classes/${id}`, { method: 'DELETE' });
       await loadClasses();
     }
@@ -10409,22 +11346,244 @@
     window.loadClasses = loadClasses;
     window.openAddClassModal = openAddClassModal;
     window.closeAddClassModal = closeAddClassModal;
+
+    // ---------------------------------------------------------------
+    // Read-only view of one facility, for the platform owner. Nothing on this
+    // panel writes: one GET and a set of tables.
+    // ---------------------------------------------------------------
+    async function openFacilityOverview(code) {
+      const modal = document.getElementById('facility-overview-modal');
+      const body = document.getElementById('fo-body');
+      document.getElementById('fo-name').textContent = 'بيتحمّل…';
+      document.getElementById('fo-code').textContent = code || '';
+      document.getElementById('fo-meta').textContent = '';
+      body.innerHTML = '<div class="text-center text-slate-400 font-bold text-sm py-10">بيتحمّل…</div>';
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+      try {
+        const res = await apiFetch('/api/admin/facility-overview?code=' + encodeURIComponent(code));
+        if (!res || res.success !== true) {
+          body.innerHTML = '<div class="text-center text-rose-600 font-bold text-sm py-10">' + ((res && res.message) || 'تعذر تحميل البيانات') + '</div>';
+          return;
+        }
+        renderFacilityOverview(res);
+      } catch (err) {
+        body.innerHTML = '<div class="text-center text-rose-600 font-bold text-sm py-10">تعذر تحميل البيانات</div>';
+      }
+    }
+
+    function closeFacilityOverview() {
+      const modal = document.getElementById('facility-overview-modal');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+
+    function renderFacilityOverview(d) {
+      const f = d.facility || {};
+      const st = d.stats || {};
+      const money = (n) => Number(n || 0).toLocaleString('en-US') + ' ج.م';
+      const num = (n) => Number(n || 0).toLocaleString('en-US');
+      const statusLabel = (s) => ({ active: 'نشط', expired: 'منتهي', frozen: 'موقوف', pending: 'معلق' })[s] || s || '—';
+
+      document.getElementById('fo-name').textContent = f.name || '—';
+      document.getElementById('fo-code').textContent = f.code || '';
+      document.getElementById('fo-meta').textContent = [f.city, f.phone, f.plan, f.adminUser ? ('حساب الإدارة: ' + f.adminUser) : '']
+        .filter(Boolean).join(' · ');
+
+      const tile = (label, value, note) => `
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">${label}</div>
+          <div class="text-xl font-black text-slate-900 mt-1 font-mono">${value}</div>
+          ${note ? `<div class="text-[10px] text-slate-400 mt-1">${note}</div>` : ''}
+        </div>`;
+      const section = (title, inner, note) => `
+        <div>
+          <h4 class="font-black text-slate-900 text-sm mb-1">${title}</h4>
+          ${note ? `<p class="text-[11px] text-slate-400 mb-2">${note}</p>` : ''}
+          ${inner}
+        </div>`;
+      const table = (heads, rows, empty) => rows.length ? `
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-50 text-slate-500 font-bold"><tr>${heads.map(h => `<th class="p-2.5 whitespace-nowrap">${h}</th>`).join('')}</tr></thead>
+            <tbody class="divide-y divide-slate-100">${rows.join('')}</tbody>
+          </table>
+        </div>` : `<div class="p-6 rounded-2xl border border-slate-200 text-center text-slate-400 text-xs font-bold">${empty}</div>`;
+
+      const memberRows = (d.members || []).map(m => `<tr>
+          <td class="p-2.5 font-bold text-slate-900">${m.name}</td>
+          <td class="p-2.5 font-mono text-slate-500">${m.phone || '—'}</td>
+          <td class="p-2.5">${m.plan || '—'}</td>
+          <td class="p-2.5 font-mono">${m.endDate || '—'}</td>
+          <td class="p-2.5">${statusLabel(m.status)}</td></tr>`);
+      const receiptRows = (d.receipts || []).map(r => `<tr>
+          <td class="p-2.5 font-mono text-slate-500">${r.number}</td>
+          <td class="p-2.5 font-bold text-slate-900">${r.memberName || '—'}</td>
+          <td class="p-2.5 font-mono">${money(r.amount)}</td>
+          <td class="p-2.5">${r.purpose || '—'}</td></tr>`);
+      const orderRows = (d.orders || []).map(o => `<tr>
+          <td class="p-2.5 font-mono text-slate-500">${o.code}</td>
+          <td class="p-2.5 font-mono">${money(o.amount)}</td>
+          <td class="p-2.5">${o.status || '—'}</td></tr>`);
+      const checkinRows = (d.checkins || []).map(c => `<tr>
+          <td class="p-2.5 font-bold text-slate-900">${c.name || '—'}</td>
+          <td class="p-2.5">${c.status || '—'}</td>
+          <td class="p-2.5 font-mono text-slate-500">${c.at ? new Date(c.at).toLocaleString('ar-EG') : '—'}</td></tr>`);
+      const employeeRows = (d.employees || []).map(e => `<tr>
+          <td class="p-2.5 font-bold text-slate-900">${e.name}</td>
+          <td class="p-2.5">${e.role || '—'}</td>
+          <td class="p-2.5 font-mono">${money(e.salary)}</td></tr>`);
+
+      document.getElementById('fo-body').innerHTML = [
+        `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          ${tile('إجمالي المشتركين', num(st.totalMembers), 'من جدول المشتركين')}
+          ${tile('المشتركون النشطون', num(st.activeMembers), 'اشتراكهم ساري')}
+          ${tile('إيراد اليوم', money(st.todayRevenue), 'إيصالات + طلبات النهاردة')}
+          ${tile('إيراد الشهر', money(st.monthRevenue), 'إيصالات + طلبات الشهر')}
+        </div>`,
+        `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          ${tile('منتهي', num(st.expiredMembers))}
+          ${tile('موقوف', num(st.frozenMembers))}
+          ${tile('متأخرات', money(st.overdueAmount), num(st.overdueDues) + ' عضو متأخر')}
+          ${tile('حضور الأسبوع', num(st.weekCheckins), 'زيارات البوابة')}
+        </div>`,
+        section('المشتركون', table(['الاسم', 'الهاتف', 'الباقة', 'نهاية الاشتراك', 'الحالة'], memberRows, 'لا يوجد مشتركون'), 'آخر ٢٠ مشترك'),
+        section('الإيصالات', table(['رقم الإيصال', 'العضو', 'المبلغ', 'البيان'], receiptRows, 'لا توجد إيصالات'), 'آخر ١٠ إيصالات'),
+        section('الطلبات', table(['الكود', 'الإجمالي', 'الحالة'], orderRows, 'لا توجد طلبات'), 'آخر ١٠ طلبات'),
+        section('الحضور', table(['العضو', 'الحالة', 'الوقت'], checkinRows, 'لا يوجد حضور'), 'آخر ١٠ زيارات بوابة'),
+        section('الموظفون', table(['الاسم', 'الدور', 'الراتب'], employeeRows, 'لا يوجد موظفون')),
+        `<p class="text-[11px] text-slate-400 border-t border-slate-100 pt-3">الشاشة دي للعرض بس. مفيش فيها أي إجراء بيعدّل على بيانات الصالة، وكل الأرقام بتتقرا من جداولها وقت الفتح.</p>`
+      ].join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function toggleHeaderMenu(force) {
+      const m = document.getElementById('header-more-menu');
+      const b = document.getElementById('header-more-btn');
+      if (!m) return;
+      const open = force === false ? false : m.classList.contains('hidden');
+      m.classList.toggle('hidden', !open);
+      if (b) b.setAttribute('aria-expanded', String(open));
+    }
+
+    function toggleFacilityMenu(id, ev, close) {
+      if (ev) ev.stopPropagation();
+      const m = document.getElementById('fac-menu-' + id);
+      if (!m) return;
+      if (close === true) { m.classList.add('hidden'); return; }
+      const wasHidden = m.classList.contains('hidden');
+      document.querySelectorAll('[id^="fac-menu-"]').forEach((el) => el.classList.add('hidden'));
+      const hm = document.getElementById('header-more-menu');
+      if (hm) hm.classList.add('hidden');
+      m.classList.toggle('hidden', !wasHidden);
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#header-more-menu') && !e.target.closest('#header-more-btn')) {
+        const hm = document.getElementById('header-more-menu');
+        if (hm) hm.classList.add('hidden');
+      }
+      if (!e.target.closest('[id^="fac-menu-"]') && !e.target.closest('button[title="إجراءات الصالة"]')) {
+        document.querySelectorAll('[id^="fac-menu-"]').forEach((el) => el.classList.add('hidden'));
+      }
+    });
+
+    window.openFacilityOverview = openFacilityOverview;
+    window.closeFacilityOverview = closeFacilityOverview;
+    window.toggleHeaderMenu = toggleHeaderMenu;
+    window.toggleFacilityMenu = toggleFacilityMenu;
+
     window.submitAddClass = submitAddClass;
     window.bookClassSeat = bookClassSeat;
     window.deleteClassItem = deleteClassItem;
 
+    // -------------------------------------------------------------
+    // PLATFORM OWNER CONSOLE
+    // -------------------------------------------------------------
+    // The owner's own session has no branch. It reads the platform summary and
+    // the three platform screens, and it reaches one gym's records only by
+    // entering that gym through a temporary session.
+    function isPlatformOwnerSession(s) {
+      return Boolean(s && s.role === 'superadmin' && (!s.facilityId || s.facilityId === 'ALL'));
+    }
+
+    function applyOwnerConsoleMode() {
+      const session = JSON.parse(localStorage.getItem('fp_session') || '{}');
+      const owner = isPlatformOwnerSession(session);
+      const show = (id, on) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('hidden', !on);
+      };
+      // Header: the platform counts, not one gym's door and till.
+      const facMetrics = document.getElementById('header-facility-metrics');
+      const ownMetrics = document.getElementById('header-owner-metrics');
+      if (owner) {
+        if (facMetrics) { facMetrics.classList.add('hidden'); facMetrics.classList.remove('lg:flex'); }
+        if (ownMetrics) { ownMetrics.classList.remove('hidden'); ownMetrics.classList.add('flex'); }
+      }
+      // Drawer: three entries for the owner, and no platform console for a gym.
+      ['drawer-group-main', 'drawer-group-people', 'drawer-group-ops', 'drawer-group-fitness', 'drawer-group-sales', 'drawer-group-comms']
+        .forEach((id) => show(id, !owner));
+      show('drawer-sec-super', owner);
+      show('drawer-item-dues', !owner);
+      show('header-menu-renew', !owner);
+      show('header-menu-wa', !owner);
+      // A temporary gym session says so.
+      const banner = document.getElementById('switch-session-banner');
+      if (banner && session.switchedBy) {
+        const txt = document.getElementById('switch-session-text');
+        if (txt) {
+          txt.textContent = `أنت داخل صالة (${session.facilityName || session.facilityId}) بجلسة مؤقتة`
+            + (session.switchExpiresInMinutes ? ` تنتهي بعد ${session.switchExpiresInMinutes} دقيقة` : '');
+        }
+        banner.classList.remove('hidden');
+      }
+    }
+
+    async function renderOwnerMetrics() {
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      const unknown = () => { set('owner-metric-facilities', 'غير متاح'); set('owner-metric-members', 'غير متاح'); };
+      try {
+        // The header reads the same two figures the KPI cards read, so one screen
+        // never shows two different member totals.
+        const [statsRes, facRes] = await Promise.all([apiFetch('/api/stats'), apiFetch('/api/facilities')]);
+        const st = (statsRes && statsRes.stats) || {};
+        const list = Array.isArray(facRes && facRes.data) ? facRes.data : [];
+        const activeFacilities = list.filter((f) => String(f.status || '') === 'active').length;
+        if (!list.length || !statsRes || statsRes.scope !== 'platform') { unknown(); return; }
+        set('owner-metric-facilities', activeFacilities.toLocaleString('en-US'));
+        set('owner-metric-members', Number.isFinite(Number(st.activeMembers)) ? Number(st.activeMembers).toLocaleString('en-US') : 'غير متاح');
+      } catch (e) {
+        unknown();
+      }
+    }
+
     // Initial Startup
     document.addEventListener('DOMContentLoaded', () => {
       const session = JSON.parse(localStorage.getItem('fp_session') || '{}');
-      loadFacilities();
+      const ownerSession = isPlatformOwnerSession(session);
+      applyOwnerConsoleMode();
+      if (ownerSession) renderOwnerMetrics();
+      // The facility list is the platform owner's screen. A facility admin was
+      // loading it on every visit and getting a 403 in the console, so it is
+      // asked for only where it can be answered.
+      if (session.role === 'superadmin') {
+        loadFacilities();
+        const facTab = document.getElementById('btn-facilities-tab-header');
+        if (facTab) { facTab.classList.remove('hidden'); facTab.classList.add('flex'); }
+      }
       loadDashboard();
-      loadMembers();
-      loadTrainers();
-      loadEmployees();
-      loadStoreInventory();
-      loadExpenses();
-      loadCashShifts();
-      loadClasses();
+      // Everything below answers for one branch. The platform owner has no
+      // branch: those screens come from entering a gym, not from this session.
+      if (!ownerSession) {
+        loadMembers();
+        loadTrainers();
+        loadEmployees();
+        loadStoreInventory();
+        loadExpenses();
+        loadCashShifts();
+        loadClasses();
+      }
 
       // Set active branch / facility name in header if available
       if (session.facilityName) {
@@ -10439,6 +11598,16 @@
         switchTab('facilities');
       }
 
+      // Which product this account is. The answer comes from the row, so a
+      // session issued before the split still lands on the right screens.
+      loadFacilityMode().then((accountType) => {
+        const wanted = new URLSearchParams(window.location.search).get('tab');
+        if (wanted) { switchTab(wanted); return; }
+        // An academy opens on its own screen: belts, promotion tests, weights
+        // and tournaments, not a gym dashboard.
+        if (accountType === 'academy' && session.role !== 'superadmin') switchTab('academy');
+      });
+
       // The camera module is offered once at first entry; a refusal is stored on
       // the server, so it does not come back on the next login.
       if (session.role !== 'superadmin') setTimeout(() => { maybeShowCameraOffer(); }, 1200);
@@ -10447,7 +11616,205 @@
     });
   </script>
 
+  <!-- MODAL: تحريك دبوس صالة على الخريطة -->
+  <div id="facility-map-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="relative w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+      <button onclick="closeFacilityMapModal()" class="absolute top-4 left-4 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <h3 class="font-black text-slate-900 text-base mb-1 pl-10" id="facility-map-title">موقع الصالة على الخريطة</h3>
+      <p class="text-[11px] text-slate-500 mb-3">اسحب الدبوس أو دوس على المكان الصح. الموقع ده اللي بيظهر للعضو في «أقرب فرع».</p>
+      <div id="facility-map-canvas" class="w-full h-64 rounded-xl border border-slate-200 bg-slate-50"></div>
+      <div class="grid grid-cols-2 gap-2 mt-2">
+        <input type="text" id="facility-map-lat" dir="ltr" class="px-3 py-2 rounded-xl border border-slate-200 text-[11px] font-mono">
+        <input type="text" id="facility-map-lng" dir="ltr" class="px-3 py-2 rounded-xl border border-slate-200 text-[11px] font-mono">
+      </div>
+      <p id="facility-map-error" class="hidden text-[11px] font-bold text-rose-600 mt-2"></p>
+      <div class="flex items-center gap-2 mt-3">
+        <button type="button" onclick="saveFacilityMapLocation()" class="flex-1 py-2.5 rounded-xl bg-[#0245ec] hover:bg-[#0034b8] text-white font-bold text-xs cursor-pointer">
+          حفظ الموقع
+        </button>
+        <button type="button" onclick="closeFacilityMapModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 cursor-pointer">
+          إلغاء
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: عرض بيانات صالة (للمشرف العام، قراءة فقط) -->
+  <div id="facility-overview-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-3xl w-full max-w-5xl max-h-[92vh] overflow-hidden border border-slate-200 shadow-2xl flex flex-col">
+      <div class="flex items-start justify-between gap-3 p-5 border-b border-slate-100">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-black">عرض فقط</span>
+            <span class="text-[11px] font-bold text-slate-400 font-mono" id="fo-code"></span>
+          </div>
+          <h3 class="font-black text-slate-900 text-lg mt-1" id="fo-name">—</h3>
+          <p class="text-xs text-slate-500 mt-0.5" id="fo-meta">—</p>
+        </div>
+        <button onclick="closeFacilityOverview()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-50 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-6" id="fo-body">
+        <div class="text-center text-slate-400 font-bold text-sm py-10">بيتحمّل…</div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: تسجيل سند صرف جديد -->
+  <!-- Opening the drawer: a real form, with validation and a clear message. -->
+  <div id="shift-open-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full border border-slate-200 shadow-2xl p-6 relative">
+      <button onclick="closeShiftOpenModal()" class="absolute top-5 left-5 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center"><i data-lucide="lock-open" class="w-5 h-5"></i></div>
+        <div>
+          <h3 class="font-black text-slate-900 text-base">فتح وردية درج</h3>
+          <p class="text-xs text-slate-400">النقدية اللي في الدرج أول الوردية، وكل حضور موظف بعد كده بيتسجل عليها</p>
+        </div>
+      </div>
+      <form id="shift-open-form" novalidate onsubmit="submitOpenShift(event)" class="space-y-3.5 text-xs">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">اسم الكاشير: *</label>
+          <input type="text" id="shift-open-cashier" required placeholder="مثال: محمد عبد الله" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold focus:outline-none focus:ring-2 focus:ring-slate-800">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">نوع الوردية: *</label>
+            <select id="shift-open-type" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold bg-white focus:outline-none focus:ring-2 focus:ring-slate-800">
+              <option value="صباحية" selected>صباحية</option>
+              <option value="مسائية">مسائية</option>
+              <option value="ليلة">ليلة</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">النقدية الافتتاحية (ج.م): *</label>
+            <input type="number" id="shift-open-amount" required min="0" step="0.01" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold font-mono focus:outline-none focus:ring-2 focus:ring-slate-800">
+          </div>
+        </div>
+        <p id="shift-open-error" class="text-[11px] font-bold text-rose-600 hidden"></p>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs">فتح الوردية</button>
+          <button type="button" onclick="closeShiftOpenModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-xs text-slate-600">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Closing the drawer: the expected cash is computed live from the numbers
+       typed, so the difference is visible before the shift is closed. -->
+  <div id="shift-close-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full border border-slate-200 shadow-2xl p-6 relative">
+      <button onclick="closeShiftCloseModal()" class="absolute top-5 left-5 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center"><i data-lucide="lock" class="w-5 h-5"></i></div>
+        <div>
+          <h3 class="font-black text-slate-900 text-base">تقفيل الوردية وتسليم الخزينة</h3>
+          <p class="text-xs text-slate-400" id="shift-close-subtitle">—</p>
+        </div>
+      </div>
+      <form id="shift-close-form" novalidate onsubmit="submitCloseShift(event)" class="space-y-3.5 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">مبيعات الوردية (ج.م): *</label>
+            <input type="number" id="shift-close-sales" required min="0" step="0.01" placeholder="0.00" oninput="recalcShiftClose()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">مصروفات الوردية (ج.م): *</label>
+            <input type="number" id="shift-close-expenses" required min="0" step="0.01" placeholder="0.00" oninput="recalcShiftClose()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">النقدية المعدودة فعليًا (ج.م): *</label>
+          <input type="number" id="shift-close-actual" required min="0" step="0.01" placeholder="0.00" oninput="recalcShiftClose()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+          <div class="flex justify-between"><span class="text-slate-500">المتوقع في الدرج</span><span id="shift-close-expected" class="font-mono font-bold text-slate-900">—</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">الفرق (زيادة / عجز)</span><span id="shift-close-difference" class="font-mono font-bold text-slate-900">—</span></div>
+        </div>
+        <p id="shift-close-error" class="text-[11px] font-bold text-rose-600 hidden"></p>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs">تقفيل الوردية</button>
+          <button type="button" onclick="closeShiftCloseModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-xs text-slate-600">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- A voucher that repeats: rent, licence, anything monthly. -->
+  <div id="recurring-expense-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full border border-slate-200 shadow-2xl p-6 relative">
+      <button onclick="closeRecurringModal()" class="absolute top-5 left-5 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="repeat" class="w-5 h-5"></i></div>
+        <div>
+          <h3 class="font-black text-slate-900 text-base">مصروف متكرر</h3>
+          <p class="text-xs text-slate-400">سنده بيتولد لوحده كل شهر في اليوم اللي تحدده</p>
+        </div>
+      </div>
+      <form id="recurring-expense-form" novalidate onsubmit="submitRecurringExpense(event)" class="space-y-3.5 text-xs">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">اسم المصروف: *</label>
+          <input type="text" id="rec-title" required placeholder="مثال: إيجار الصالة" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold focus:outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">القيمة الشهرية (ج.م): *</label>
+            <input type="number" id="rec-amount" required min="0.01" step="0.01" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">يوم الشهر (1-28): *</label>
+            <input type="number" id="rec-day" required min="1" max="28" step="1" value="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">التصنيف:</label>
+            <select id="rec-cat" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="إيجار" selected>إيجار</option>
+              <option value="فواتير وكهرباء ومياه">فواتير وكهرباء ومياه</option>
+              <option value="صيانة وأجهزة">صيانة وأجهزة</option>
+              <option value="اشتراكات وبرامج">اشتراكات وبرامج</option>
+              <option value="نثريات وتشغيل">نثريات وتشغيل</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">صرف بواسطة:</label>
+            <input type="text" id="rec-paidby" placeholder="إدارة الصالة" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+        <p id="rec-error" class="text-[11px] font-bold text-rose-600 hidden"></p>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs">حفظ المصروف المتكرر</button>
+          <button type="button" onclick="closeRecurringModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-xs text-slate-600">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Booking a class seat for a member: a field, not a browser prompt. -->
+  <div id="class-book-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full border border-slate-200 shadow-2xl p-6 relative">
+      <button onclick="closeClassBookModal()" class="absolute top-5 left-5 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <h3 class="font-black text-slate-900 text-base mb-1">حجز مقعد في الحصة</h3>
+      <p class="text-xs text-slate-400 mb-3" id="class-book-subtitle">—</p>
+      <form id="class-book-form" novalidate onsubmit="submitClassBooking(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">اسم العضو أو رقم هاتفه: *</label>
+          <select id="class-book-member" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold focus:outline-none focus:ring-2 focus:ring-[#0245ec]">
+            <option value="">اختر العضو من كشف الصالة</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1">المقعد بيتحجز على عضو مسجل، مش على اسم مكتوب.</p>
+        </div>
+        <p id="class-book-error" class="text-[11px] font-bold text-rose-600 hidden"></p>
+        <div class="flex items-center gap-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#0245ec] text-white font-bold text-xs">تأكيد الحجز</button>
+          <button type="button" onclick="closeClassBookModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-xs text-slate-600">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="add-expense-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full border border-slate-200 shadow-2xl p-6 relative">
       <button onclick="closeAddExpenseModal()" class="absolute top-5 left-5 text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -10567,7 +11934,7 @@
     </div>
   </div>
 
-  <!-- MODAL: إضافة كلاس أو نشاط تدريبي جديد -->
+  <!-- MODAL: إضافة حصة أو نشاط تدريبي جديد -->
   <div id="add-class-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full border border-slate-200 shadow-2xl p-6 relative">
       <button onclick="closeAddClassModal()" class="absolute top-5 left-5 text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -10578,13 +11945,13 @@
           <i data-lucide="calendar-plus" class="w-5 h-5"></i>
         </div>
         <div>
-          <h3 class="font-black text-slate-900 text-base">إضافة كلاس تدريبي جماعي</h3>
+          <h3 class="font-black text-slate-900 text-base">إضافة حصة تدريبية جماعية</h3>
           <p class="text-xs text-slate-400">جدولة مواعيد الحصص الجماعية وإتاحة حجز المقاعد</p>
         </div>
       </div>
       <form id="add-class-form" onsubmit="submitAddClass(event)" class="space-y-3.5 text-xs">
         <div>
-          <label class="font-bold text-slate-700 block mb-1">اسم الكلاس / النشاط: *</label>
+          <label class="font-bold text-slate-700 block mb-1">اسم الحصة / النشاط: *</label>
           <input type="text" id="new-class-title" required placeholder="مثال: حرق دهون HIIT / كروس فيت / سبينينج" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold focus:outline-none focus:ring-2 focus:ring-amber-500">
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -10613,7 +11980,7 @@
         </div>
         <div class="flex items-center justify-end gap-2 pt-2">
           <button type="button" onclick="closeAddClassModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">إلغاء</button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer shadow-md shadow-amber-500/25">إضافة الكلاس للجدول</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer shadow-md shadow-amber-500/25">إضافة الحصة للجدول</button>
         </div>
       </form>
     </div>
@@ -10737,6 +12104,16 @@
             <input id="collect-purpose" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
           </div>
         </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-500 block mb-1">نوع التحصيل</label>
+          <select id="collect-kind" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="membership">اشتراك عضوية</option>
+            <option value="pt">حصص تدريب شخصي (PT)</option>
+            <option value="product">مبيعات (بار / مكملات)</option>
+            <option value="other">أخرى</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1">النوع ده هو اللي بيقسّم الإيراد في شاشة التحليلات.</p>
+        </div>
         <div class="flex items-center justify-end gap-2 pt-1">
           <button onclick="closeCollectModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer text-xs">إلغاء</button>
           <button onclick="submitCollection()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer text-xs">تحصيل وإصدار إيصال</button>
@@ -10848,6 +12225,64 @@
     </div>
   </div>
   <script>
+    async function openRenewalsPanel() {
+      document.getElementById('renewals-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+      await queueRenewals();
+    }
+
+    async function queueRenewals() {
+      const days = document.getElementById('renewals-days').value;
+      const box = document.getElementById('renewals-list');
+      const count = document.getElementById('renewals-count');
+      count.textContent = '...';
+      box.innerHTML = '';
+      try {
+        const res = await fetch('/api/renewals/queue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (JSON.parse(localStorage.getItem('fp_session') || '{}').token || '') },
+          body: JSON.stringify({ days: Number(days) })
+        });
+        const data = await res.json().catch(() => null);
+        if (!data || !data.success) {
+          count.textContent = '';
+          box.innerHTML = `<p class="text-xs font-bold text-rose-600 p-3 rounded-xl bg-rose-50 border border-rose-200">${(data && data.message) || 'تعذر تجهيز الرسايل'}</p>`;
+          return;
+        }
+        // Opening the panel twice must still show the people, not an empty box:
+        // the second run finds today's reminders already written and skips them.
+        let rows = data.data || [];
+        if (!rows.length && data.skipped) {
+          const logRes = await fetch('/api/renewals/log', { headers: { Authorization: 'Bearer ' + (JSON.parse(localStorage.getItem('fp_session') || '{}').token || '') } });
+          const log = await logRes.json().catch(() => null);
+          rows = ((log && log.data) || []).slice(0, 50).map((r) => ({
+            name: r.name, phone: r.phone, body: r.body, endDate: '', daysLeft: '',
+            waLink: r.phone ? `https://wa.me/2${String(r.phone).replace(/[^0-9]/g, '').replace(/^0+/, '')}?text=${encodeURIComponent(r.body || '')}` : null
+          }));
+        }
+        count.textContent = data.queued
+          ? `${data.queued} رسالة اتسجلت` + (data.skipped ? ` · ${data.skipped} كانوا متسجلين النهاردة` : '')
+          : (rows.length ? `مفيش رسايل جديدة · ${rows.length} رسالة متسجلة قبل كده` : 'مفيش حد قرب ينتهي في المدة دي');
+        box.innerHTML = rows.map((m) => `
+          <div class="rounded-2xl border border-slate-200 p-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-black text-slate-900 truncate">${m.name}</div>
+                <div class="text-[10px] font-bold text-slate-500">${m.endDate ? `ينتهي ${m.endDate} · باقي ${m.daysLeft} يوم` : 'رسالة متسجلة'}</div>
+              </div>
+              ${m.waLink
+                ? `<a href="${m.waLink}" target="_blank" class="shrink-0 px-3 py-2 rounded-xl bg-emerald-600 text-white text-[11px] font-bold flex items-center gap-1.5"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> واتساب</a>`
+                : `<span class="shrink-0 text-[10px] font-bold text-slate-400">مفيش رقم</span>`}
+            </div>
+            <p class="mt-2 text-[11px] font-bold text-slate-600 bg-slate-50 rounded-xl p-2">${m.body}</p>
+          </div>`).join('');
+        if (window.lucide) lucide.createIcons();
+      } catch (e) {
+        count.textContent = '';
+        box.innerHTML = `<p class="text-xs font-bold text-rose-600">مفيش اتصال بالسيرفر</p>`;
+      }
+    }
+
     (function () {
       function fmt(iso) {
         if (!iso) return '—';
@@ -10871,6 +12306,14 @@
         btnText.textContent = (!n && online) ? 'متزامن — مفيش حاجة مستنية' : st.failed
           ? n + ' عملية محتاجة مراجعة (' + st.failed + ' مرفوضة)'
           : (online ? n + ' عملية لسه متسجلتش على السيرفر' : 'غير متصل — ' + n + ' عملية محفوظة على الجهاز');
+        // The sync chip is an internal status readout, not something a gym owner
+        // needs on screen: it only appears for a developer, behind a flag.
+        var devMode = /[?&]dev=1\b/.test(location.search) || localStorage.getItem('tatweer_dev_sync') === '1';
+        if (!devMode) {
+          btn.classList.add('hidden');
+          btn.classList.remove('flex');
+          return;
+        }
         btn.classList.remove('hidden'); btn.classList.add('flex');
         btn.classList.remove('bg-amber-500','bg-rose-600','bg-emerald-600');
         btn.classList.add(!n && online ? 'bg-emerald-600' : (st.failed ? 'bg-rose-600' : 'bg-amber-500'));
@@ -10917,6 +12360,36 @@
       </div>
     </div>
   </div>
+  <!-- Renewal reminders: who is close to running out, and the words to send -->
+  <div id="renewals-modal" class="hidden fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+    <div class="mx-auto max-w-2xl rounded-3xl bg-white shadow-2xl">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-100 p-4">
+        <div>
+          <h3 class="text-sm font-black text-slate-900">تنبيهات التجديد</h3>
+          <p class="text-[11px] font-bold text-slate-500 mt-0.5">الرسالة بتتسجل في صندوق العضو جوه التطبيق، والموظف بيبعتها واتساب بضغطة.</p>
+        </div>
+        <button onclick="document.getElementById('renewals-modal').classList.add('hidden')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4">
+        <div class="flex items-center gap-2">
+          <select id="renewals-days" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-bold">
+            <option value="7">خلال ٧ أيام</option>
+            <option value="3">خلال ٣ أيام</option>
+            <option value="14">خلال ١٤ يوم</option>
+            <option value="30">خلال ٣٠ يوم</option>
+          </select>
+          <button onclick="queueRenewals()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i><span>جهّز الرسايل</span>
+          </button>
+          <span id="renewals-count" class="text-[11px] font-bold text-slate-500"></span>
+        </div>
+        <div id="renewals-list" class="mt-3 space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
 </body>
 
 </html>

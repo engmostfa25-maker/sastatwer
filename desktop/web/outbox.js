@@ -18,8 +18,7 @@
   /* Storage: the web view's localStorage in a browser, SQLite in the Windows
    * app. OutboxStore (outbox-storage.js) keeps localStorage as the synchronous
    * cache and mirrors every write into SQLite, so nothing below has to care
-   * which one is under it. Falls back to plain localStorage when the store is
-   * not loaded, so the browser keeps working exactly as before. */
+   * which one is under it. */
   function storeGet(key) {
     try {
       if (window.OutboxStore) return window.OutboxStore.get(key);

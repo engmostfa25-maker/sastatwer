@@ -34,7 +34,14 @@
       }
     };
     window.__TAURI__.sql = {
-      load: function () { return Promise.resolve(db); }
+      /* The database has to be opened through the plugin before any query runs:
+       * execute and select look the handle up by its path, and answer with an
+       * error when nothing opened it. This was the bug the first Windows build
+       * found: the queue table existed, and every write failed silently. */
+      load: function (path) {
+        var name = path || 'sqlite:tatweer.db';
+        return sqlInvoke('plugin:sql|load', { db: name }).then(function () { return db; });
+      }
     };
   }
 

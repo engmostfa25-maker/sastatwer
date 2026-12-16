@@ -72,7 +72,7 @@
     remove: function (key) {
       try { localStorage.removeItem(key); } catch (e) {}
       if (tauriSql()) {
-        open().then(function (d) { return d.execute('delete from ' + TABLE + ' where k = ?', [key]); }).catch(function (e) { fail('delete ' + (e && e.message)); });
+        open().then(function (d) { return d.execute('delete from ' + TABLE + ' where k = $1', [key]); }).catch(function (e) { fail('write ' + (e && e.message)); });
       }
     },
 
