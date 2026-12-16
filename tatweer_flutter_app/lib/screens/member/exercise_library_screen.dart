@@ -219,7 +219,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 0.88,
+                    childAspectRatio: 0.95,
                   ),
                   itemCount: visible.length,
                   itemBuilder: (context, index) {
@@ -401,7 +401,7 @@ class _ExerciseCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              height: 70,
+              height: 64,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [AppTheme.primary, AppTheme.primaryDark],
@@ -843,15 +843,6 @@ class _OfflineCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (sizeLabel.isNotEmpty && !cached && !downloading)
-                Text(
-                  sizeLabel,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.textMuted,
-                  ),
-                ),
             ],
           ),
           if (downloading) ...[
@@ -889,9 +880,11 @@ class _OfflineCard extends StatelessWidget {
                   elevation: 0,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text(
-                  'احفظ الفيديو للاستخدام بدون نت',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
+                child: Text(
+                  sizeLabel.isEmpty
+                      ? 'احفظ الفيديو للاستخدام بدون نت'
+                      : 'احفظ الفيديو ($sizeLabel) للاستخدام بدون نت',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
                 ),
               ),
             ),

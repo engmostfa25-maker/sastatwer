@@ -36,7 +36,10 @@ Future<void> _loadFonts() async {
     if (name.contains('materialicons')) {
       await load('MaterialIcons', file);
     } else if (name.contains('lucide')) {
+      // IconData carries fontPackage, so the engine looks the family up under
+      // the package-prefixed name; register both.
       await load(lucideFamily, file);
+      await load('packages/lucide_icons_flutter/$lucideFamily', file);
     } else if (name.contains('cairo')) {
       await load('Cairo', file);
     }
