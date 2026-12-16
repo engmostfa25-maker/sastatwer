@@ -100,6 +100,14 @@
 
   window.addEventListener('online', function () { if (!netOk) probe().then(setNet); });
 
+  /* One explicit line about the database, with the plugin's own words when it
+   * refuses: without it a failing load only shows up as an anonymous error. */
+  sqlInvoke('plugin:sql|load', { db: 'sqlite:tatweer.db' })
+    .then(function () { log('sql-load ok'); })
+    .catch(function (e) {
+      log('sql-load failed: ' + (typeof e === 'string' ? e : (e && e.message) || JSON.stringify(e)));
+    });
+
   probe().then(function (ok) {
     netOk = ok;
     if (!ok) window.dispatchEvent(new Event('offline'));

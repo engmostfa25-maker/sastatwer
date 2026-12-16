@@ -2,7 +2,7 @@
 # installs the previous published version, starts it, and waits for the app to
 # find the release this run just published, install it and restart on it.
 param(
-  [string]$PreviousMsiUrl = 'https://github.com/engmostfa25-maker/sastatwer/releases/download/desktop-v1.0.1/Tatweer%20SAS_1.0.1_x64_en-US.msi',
+  [string]$PreviousMsiUrl = 'https://github.com/engmostfa25-maker/sastatwer/releases/download/desktop-v1.0.1/Tatweer.SAS_1.0.1_x64_en-US.msi',
   [string]$ExpectVersion = '1.0.2'
 )
 $ErrorActionPreference = 'Stop'
