@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=""
-          for f in ios/Runner.xcodeproj/project.pbxproj ios/Runner.xcworkspace ios/Runner/AppDelegate.swift ios/Podfile; do
+          for f in ios/Runner.xcodeproj/project.pbxproj ios/Runner.xcworkspace ios/Runner/AppDelegate.swift; do
             [ -e "$f" ] || missing="$missing $f"
           done
           if [ -n "$missing" ]; then

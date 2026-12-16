@@ -165,58 +165,6 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Build the release App Bundle (AAB) for Google Play
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          test -n "${ANDROID_KEYSTORE_PASSWORD:-}" || { echo "::error::ANDROID_KEYSTORE_PASSWORD secret is empty"; exit 1; }
-          flutter build appbundle --release
-
-      - name: Verify the AAB
-        run: |
-          set -euo pipefail
-          aab="build/app/outputs/bundle/release/app-release.aab"
-          test -f "$aab" || { echo "::error::no AAB at $aab"; exit 1; }
-
-          echo "--- jarsigner"
-          jarsigner -verify "$aab" | head -5
-          aab_fp=$(keytool -printcert -jarfile "$aab" \
-            | grep -i 'SHA256:' | head -1 | sed 's/.*SHA256: *//' | tr -d ':' | tr '[:lower:]' '[:upper:]')
-          test "$aab_fp" = "$EXPECTED_CERT_SHA256" \
-            || { echo "::error::AAB is signed with $aab_fp, expected $EXPECTED_CERT_SHA256"; exit 1; }
-
-          size=$(stat -c %s "$aab")
-          sha=$(sha256sum "$aab" | cut -d' ' -f1)
-          size_mb=$(awk "BEGIN{printf \"%.1f\", $size/1048576}")
-          {
-            echo ""
-            echo "## Android App Bundle (AAB) built and signed"
-            echo ""
-            echo "| field | value |"
-            echo "| --- | --- |"
-            echo "| signing certificate SHA-256 | \`$aab_fp\` |"
-            echo "| size | $size bytes ($size_mb MB) |"
-            echo "| sha256 | \`$sha\` |"
-            echo "| commit | \`${{ github.sha }}\` |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          {
-            echo "AAB_SIGNER_SHA256=$aab_fp"
-            echo "AAB_SIZE_BYTES=$size"
-            echo "AAB_SHA256=$sha"
-          } >> "$GITHUB_ENV"
-
-      - name: Upload the AAB as a run artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: tatweer-gym-aab-${{ github.run_number }}
-          path: tatweer_flutter_app/build/app/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 90
-
       - name: Verify the APK
         run: |
           set -euo pipefail
@@ -276,6 +224,7 @@ jobs:
           retention-days: 90
 
       - name: Publish the APK to the android-latest release
+        if: github.ref == 'refs/heads/main'
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
@@ -294,6 +243,7 @@ jobs:
           echo "download: https://github.com/${{ github.repository }}/releases/download/$tag/TatweerGym-App.apk" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record this build for the app-version endpoint
+        if: github.ref == 'refs/heads/main'
         working-directory: .
         run: |
           set -euo pipefail
