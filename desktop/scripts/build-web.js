@@ -50,6 +50,7 @@ for (const d of DIRS) {
 }
 
 copyFileSync(join(here, '..', 'web-src', 'desktop-shim.js'), join(out, 'desktop-shim.js'));
+copyFileSync(join(here, '..', 'web-src', 'selftest.html'), join(out, 'selftest.html'));
 
 // The shim has to run before anything else on the page: it installs the SQLite
 // store and the API origin that every later script uses.

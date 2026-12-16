@@ -126,6 +126,12 @@
       localStorage.setItem('fp_session', JSON.stringify({ facilityId: 'SELFTEST', role: 'admin', name: 'selftest' }));
     } catch (e) {}
   }
+  function showStatus(text) {
+    try {
+      var el = document.getElementById('status');
+      if (el) el.textContent = text;
+    } catch (e) {}
+  }
 
   /* One explicit line about the database, with the plugin's own words when it
    * refuses: without it a failing load only shows up as an anonymous error. */
@@ -183,6 +189,7 @@
         var ops = 0;
         try { ops = rows && rows[0] ? JSON.parse(rows[0].v).length : 0; } catch (e) {}
         log('selftest-done pending=' + window.Outbox.pending() + ' rows_in_sqlite=' + ops);
+        showStatus('selftest-done pending=' + window.Outbox.pending() + ' rows_in_sqlite=' + ops);
       });
     }).catch(function (e) {
       log('selftest-failed ' + (typeof e === 'string' ? e : (e && e.message) || JSON.stringify(e)));

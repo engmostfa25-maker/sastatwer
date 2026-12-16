@@ -65,9 +65,16 @@ pub fn run() {
             /* --selftest: open the console with the flag the shim looks for, so
              * a Windows runner can drive the storage proof by itself. */
             if std::env::args().any(|a| a == "--selftest") {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.eval("location.replace('/gym.html?selftest=1')");
-                }
+                /* A page of its own, with the queue and the storage layer but no
+                 * console app that can navigate away mid-test. */
+                let _ = tauri::WebviewWindowBuilder::new(
+                    app,
+                    "selftest",
+                    tauri::WebviewUrl::App("selftest.html?selftest=1".into()),
+                )
+                .title("Tatweer SAS self test")
+                .inner_size(900.0, 600.0)
+                .build();
             }
             check_updates(handle);
             Ok(())

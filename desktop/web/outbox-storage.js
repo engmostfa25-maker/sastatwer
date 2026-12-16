@@ -34,6 +34,15 @@
 
   /* A failing SQLite write must not disappear: it would leave the queue in the
    * web view only, which is the thing this file exists to prevent. */
+  /* Tauri rejects with a plain string, so e.message is undefined and the real
+   * reason never reached the log. Keep whatever we were given. */
+  function describe(e) {
+    if (e === null || e === undefined) return String(e);
+    if (typeof e === 'string') return e;
+    if (e.message) return e.message;
+    try { return JSON.stringify(e); } catch (err) { return String(e); }
+  }
+
   function fail(message) {
     try {
       if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
@@ -65,14 +74,14 @@
             'on conflict(k) do update set v = excluded.v, updated_at = excluded.updated_at',
             [key, value, new Date().toISOString()]
           );
-        }).catch(function (e) { fail('write ' + (e && e.message)); });
+        }).catch(function (e) { fail('write ' + describe(e)); });
       }
     },
 
     remove: function (key) {
       try { localStorage.removeItem(key); } catch (e) {}
       if (tauriSql()) {
-        open().then(function (d) { return d.execute('delete from ' + TABLE + ' where k = $1', [key]); }).catch(function (e) { fail('write ' + (e && e.message)); });
+        open().then(function (d) { return d.execute('delete from ' + TABLE + ' where k = $1', [key]); }).catch(function (e) { fail('write ' + describe(e)); });
       }
     },
 
