@@ -171,7 +171,10 @@
       label: 'selftest'
     });
     log('selftest-queued key=' + op.idempotencyKey);
-    return new Promise(function (resolve) { setTimeout(resolve, 1800); }).then(function () {
+    /* Read it straight back: the console's own session check sends the page to
+     * the login screen a second or two in, and that takes the script context
+     * with it. */
+    return new Promise(function (resolve) { setTimeout(resolve, 400); }).then(function () {
       return sqlInvoke('plugin:sql|select', {
         db: 'sqlite:tatweer.db',
         query: 'select v from kv where k = ?',
