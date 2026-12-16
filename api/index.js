@@ -224,7 +224,10 @@ export default async function handler(req, res) {
   // A device at the desk reads its module state with its own key, no session.
   const isPublicDeviceStatus = req.method === 'GET' && pathname === '/api/modules/status/device';
 
-  if (!isPublicPath && !isPublicGet && !isPublicLead && !isPublicReceipt && !isPublicDeviceStatus) {
+  // A cron invocation carries no session: it proves itself with CRON_SECRET
+  // inside its own handler, and is refused there when the secret is missing.
+  const isCronPath = pathname.startsWith('/api/cron/');
+  if (!isPublicPath && !isPublicGet && !isPublicLead && !isPublicReceipt && !isPublicDeviceStatus && !isCronPath) {
     if (!session) {
       return res.status(401).json({ success: false, code: 'AUTH_REQUIRED', message: 'يرجى تسجيل الدخول أولاً' });
     }
@@ -3920,7 +3923,10 @@ export default async function handler(req, res) {
   // Cron entry point: the same generator, for a schedule instead of a page load.
   if (pathname === '/api/cron/recurring-expenses') {
     const secret = process.env.CRON_SECRET;
-    if (secret && req.headers['x-cron-secret'] !== secret && searchParams.get('secret') !== secret) {
+    const cronAuth = String(req.headers['authorization'] || '').replace(/^Bearer\s+/i, '');
+    const cronProvided = req.headers['x-cron-secret'] || searchParams.get('secret') || cronAuth;
+    // Fail closed: no secret in the environment means no cron run at all.
+    if (!secret || cronProvided !== secret) {
       return res.status(401).json({ success: false, message: 'unauthorized' });
     }
     try {
@@ -3969,10 +3975,12 @@ export default async function handler(req, res) {
   if (pathname === '/api/cron/renewal-reminders') {
     const secret = process.env.CRON_SECRET;
     const auth = String(req.headers['authorization'] || '');
-    const authorized = !secret
-      || req.headers['x-cron-secret'] === secret
+    // Fail closed: with no CRON_SECRET in the environment nothing runs.
+    const authorized = Boolean(secret) && (
+      req.headers['x-cron-secret'] === secret
       || searchParams.get('secret') === secret
-      || auth === `Bearer ${secret}`;
+      || auth === `Bearer ${secret}`
+    );
     if (!authorized) return res.status(401).json({ success: false, message: 'unauthorized' });
     try {
       const days = Number(searchParams.get('days')) || 7;
