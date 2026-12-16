@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:tatweer_flutter_app/models/exercise.dart';
 import 'package:tatweer_flutter_app/screens/member/exercise_library_screen.dart';
 import 'package:tatweer_flutter_app/theme/app_theme.dart';
@@ -60,7 +61,12 @@ Future<void> _sizeSurface(WidgetTester tester) async {
 }
 
 void main() {
-  setUpAll(_loadArabicFont);
+  setUpAll(() async {
+    // The app asks Google Fonts for Cairo at runtime; in a test there is no
+    // network, so the family is loaded from disk instead of fetched.
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await _loadArabicFont();
+  });
 
   testWidgets('exercise library: the full grid', (tester) async {
     await _sizeSurface(tester);
