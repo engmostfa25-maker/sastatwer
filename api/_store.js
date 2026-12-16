@@ -775,7 +775,10 @@ export async function registerAccount({ name, phone, username, password, role, f
   const cleanPhone = (phone || '').trim();
   const cleanName = (name || '').trim();
   const cleanUser = (username || cleanPhone || `user_${Date.now().toString().slice(-4)}`).toLowerCase().trim();
-  const cleanPass = (password || '123456').trim();
+  const cleanPass = (password || '').trim();
+  if (!cleanPass) {
+    return { success: false, code: 'PASSWORD_REQUIRED', message: 'كلمة المرور مطلوبة.' };
+  }
 
   if (role === 'admin' || role === 'gym') {
     const gymName = facilityName || `${cleanName} Gym`;

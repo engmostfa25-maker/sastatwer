@@ -996,9 +996,20 @@ export default async function handler(req, res) {
   // -------------------------------------------------------------
   // 1.5. AUTH: REGISTER NEW ACCOUNT
   // -------------------------------------------------------------
+  // A password someone types at sign-up is the first door of the account, so
+  // it has to be more than a placeholder. One rule, used here and nowhere else.
+  const signupPasswordProblem = (value) => {
+    const pw = String(value || '');
+    if (pw.length < 8) return 'كلمة المرور لازم تكون ٨ خانات على الأقل.';
+    if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return 'كلمة المرور لازم فيها حروف وأرقام.';
+    const weak = ['12345678', '123456789', '1234567890', 'password', 'password1', 'qwerty123', '11111111', 'abcdef12', 'admin123', 'tatweer123'];
+    if (weak.includes(pw.toLowerCase())) return 'كلمة المرور دي شائعة جدًا وسهلة التخمين. اختار واحدة تانية.';
+    return null;
+  };
+
   if (pathname === '/api/auth/register') {
     if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
-    const { name, phone, username, password, role, facilityName, city } = body;
+    const { name, phone, username, password, role, facilityName, city, inviteCode } = body;
     const cleanName = (name || '').trim();
     const cleanPhone = (phone || '').trim();
 
@@ -1006,15 +1017,48 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, message: 'يرجى إدخال الاسم ورقم الهاتف للمتابعة' });
     }
 
+    const cleanSignupPass = String(password || '').trim();
+    const passProblem = signupPasswordProblem(cleanSignupPass);
+    if (passProblem) {
+      return res.status(400).json({ success: false, code: 'WEAK_PASSWORD', message: passProblem });
+    }
+
+    // A gym account is not something the internet can make for itself: it needs
+    // the invite code the platform owner set, and without that code in the
+    // environment nobody can open a gym this way at all.
+    const wantsGym = role === 'admin' || role === 'gym';
+    if (wantsGym) {
+      const expectedInvite = String(process.env.GYM_INVITE_CODE || '').trim();
+      if (!expectedInvite) {
+        return res.status(403).json({
+          success: false,
+          code: 'GYM_SIGNUP_CLOSED',
+          message: 'فتح حساب صالة بيتم من إدارة المنظومة. كلّم فريق تطوير وهما يفتحولك الصالة بحسابها.'
+        });
+      }
+      const givenInvite = String(inviteCode || '').trim();
+      if (!givenInvite || !safeCompare(givenInvite, expectedInvite)) {
+        return res.status(403).json({
+          success: false,
+          code: 'INVITE_REQUIRED',
+          message: 'كود الدعوة مطلوب لفتح حساب صالة، والكود اللي اتكتب مش صح.'
+        });
+      }
+    }
+
     const regResult = await registerAccount({
       name: cleanName,
       phone: cleanPhone,
       username: username || cleanPhone,
-      password: password || '123456',
+      password: cleanSignupPass,
       role: role || 'member',
       facilityName: facilityName || '',
       city: city || 'القاهرة'
     });
+
+    if (!regResult || regResult.success === false) {
+      return res.status(400).json(regResult || { success: false, message: 'تعذر إنشاء الحساب' });
+    }
 
     return res.status(200).json({
       ...regResult,
