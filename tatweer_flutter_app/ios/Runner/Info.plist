@@ -9,7 +9,7 @@
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.tatweersas.app</string>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -40,5 +40,15 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>يحتاج التطبيق إذن الكاميرا لمسح باركود البوابات الذكية وتأكيد الدخول.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>بيستخدم التطبيق موقعك لعرض الصالات الرياضية القريبة منك فقط.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>بيستخدم التطبيق الميكروفون عشان تتكلم مع الكوتش الصوتي وإنت بتمرن.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>بيستخدم التطبيق التعرف على الكلام عشان يحوّل كلامك لنص للكوتش الصوتي.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>بيستخدم التطبيق صورك عشان تختار صورة ورقة فحص InBody من جهازك.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
