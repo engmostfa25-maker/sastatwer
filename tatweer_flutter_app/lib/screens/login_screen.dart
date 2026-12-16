@@ -330,63 +330,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
 
                         const SizedBox(height: 20),
-
-                        // Social Login Divider
-                        Row(
-                          children: [
-                            const Expanded(child: Divider(color: AppTheme.border)),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              child: Text(
-                                'أو المتابعة من خلال',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.textMuted,
-                                ),
-                              ),
-                            ),
-                            const Expanded(child: Divider(color: AppTheme.border)),
-                          ],
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Social Buttons Row
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            // Google
-                            _buildSocialIconButton(
-                              provider: 'google',
-                              icon: _buildGoogleLogo(),
-                              bgColor: Colors.white,
-                              borderColor: AppTheme.border,
-                              onPressed: () => _startSocialLogin('google', 'Google'),
-                            ),
-                            const SizedBox(width: 14),
-
-                            // Apple
-                            _buildSocialIconButton(
-                              provider: 'apple',
-                              icon: const Icon(Icons.apple, color: Colors.white, size: 24),
-                              bgColor: Colors.black,
-                              borderColor: Colors.black,
-                              onPressed: () => _startSocialLogin('apple', 'Apple ID'),
-                            ),
-                            const SizedBox(width: 14),
-
-                            // Facebook
-                            _buildSocialIconButton(
-                              provider: 'facebook',
-                              icon: const Icon(Icons.facebook, color: Color(0xFF1877F2), size: 24),
-                              bgColor: const Color(0xFFF0F6FF),
-                              borderColor: const Color(0xFF1877F2).withValues(alpha: 0.25),
-                              onPressed: () => _startSocialLogin('facebook', 'Facebook'),
-                            ),
-                          ],
-                        ),
-
                       ],
                     ),
                   ),
