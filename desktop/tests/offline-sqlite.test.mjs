@@ -13,13 +13,14 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..', '..');
-const DB = '/tmp/tatweer-offline-test.db';
+const DB = join(tmpdir(), 'tatweer-offline-test.db');
 rmSync(DB, { force: true });
 rmSync(DB + '-wal', { force: true });
 rmSync(DB + '-shm', { force: true });
