@@ -2257,6 +2257,41 @@
           ومصادر دخل الصالة الرياضية.</p>
       </div>
 
+      <!-- Net profit: revenue - expenses - payroll, each part shown, for the month -->
+      <div class="mb-8">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="font-black text-slate-900 text-sm">صافي الربح هذا الشهر</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5" id="np-basis">إيراد − مصروفات − رواتب، كله من الجداول</p>
+          </div>
+          <button onclick="loadNetProfit()" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-bold flex items-center gap-1.5 shadow-xs cursor-pointer">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>تحديث</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            <p class="text-[11px] font-bold text-slate-500">الإيراد المحصّل</p>
+            <h3 class="text-xl font-black text-slate-900 mt-1 font-mono" id="np-revenue">—</h3>
+            <p class="text-[10px] text-slate-400 mt-1">إيصالات غير ملغاة + طلبات المتجر</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            <p class="text-[11px] font-bold text-slate-500">المصروفات</p>
+            <h3 class="text-xl font-black text-amber-600 mt-1 font-mono" id="np-expenses">—</h3>
+            <p class="text-[10px] text-slate-400 mt-1">سندات المصروفات، ومنها الإيجار المتكرر</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            <p class="text-[11px] font-bold text-slate-500">الرواتب</p>
+            <h3 class="text-xl font-black text-purple-600 mt-1 font-mono" id="np-payroll">—</h3>
+            <p class="text-[10px] text-slate-400 mt-1">مسيرات معتمدة أو مدفوعة فقط، مش المسودات</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            <p class="text-[11px] font-bold text-slate-500">صافي الربح</p>
+            <h3 class="text-xl font-black text-emerald-600 mt-1 font-mono" id="np-net">—</h3>
+            <p class="text-[10px] text-slate-400 mt-1">خسارة بتظهر بالسالب، مش صفر</p>
+          </div>
+        </div>
+      </div>
+
       <!-- Growth & Churn Metrics Cards -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
@@ -5305,7 +5340,7 @@
       if (tabId === 'payroll') loadPayroll();
       if (tabId === 'employees') { loadAttendance(); loadRolesMatrix(); }
       if (tabId === 'expenses') loadRecurringExpenses();
-      if (tabId === 'analytics') loadDashboard();
+      if (tabId === 'analytics') { loadDashboard(); loadNetProfit(); }
       if (tabId === 'leads') loadLeads();
       if (tabId === 'dues') loadDues();
       if (tabId === 'chats') loadAdminChats();
@@ -10751,6 +10786,33 @@
       } catch (err) {
         console.error('loadExpenses error:', err);
       }
+    }
+
+    // Net profit for the reports tab: the same server number the dashboard
+    // shows, with its three parts, so nobody has to take one figure on trust.
+    async function loadNetProfit() {
+      const money = (v) => `${Number(v || 0).toLocaleString('en-US')} ج.م`;
+      const from = cairoDay().slice(0, 8) + '01';
+      const to = cairoDay();
+      const res = await apiFetch(`/api/reports/net-profit?from=${from}&to=${to}`).catch(() => null);
+      const set = (id, text, loss) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = text;
+        if (loss !== undefined) el.className = 'text-xl font-black mt-1 font-mono ' + (loss ? 'text-rose-600' : 'text-emerald-600');
+      };
+      if (!res || res.success === false) {
+        ['np-revenue', 'np-expenses', 'np-payroll', 'np-net'].forEach((id) => set(id, 'غير متاح'));
+        const basis = document.getElementById('np-basis');
+        if (basis) basis.textContent = (res && res.message) || 'تعذر قراءة تقرير الربح';
+        return;
+      }
+      set('np-revenue', money(res.revenue && res.revenue.total));
+      set('np-expenses', money(res.expenses));
+      set('np-payroll', money(res.payroll));
+      set('np-net', money(res.net), Number(res.net) < 0);
+      const basis = document.getElementById('np-basis');
+      if (basis) basis.textContent = `${from} إلى ${to} · إيراد ${money(res.revenue && res.revenue.total)} − مصروفات ${money(res.expenses)} − رواتب ${money(res.payroll)} = ${money(res.net)}`;
     }
 
     // ------------------------------------------------------------------

@@ -321,10 +321,19 @@ export async function updateRecurringExpense(facilityCode, id, data = {}) {
 export async function runRecurringExpenses(facilityCode, asOf = new Date()) {
   const facilityId = await facilityIdFor(facilityCode);
   if (!facilityId) throw new Error('الفرع مطلوب');
-  const today = new Date(asOf);
-  const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
-  const monthKey = monthStart.toISOString().slice(0, 10);
-  const dueDay = today.getUTCDate();
+  // Which month and which day of it: the gym's own calendar day in Cairo, not
+  // the UTC one. Rent due on the 1st was being posted on the last day of the
+  // previous month whenever the generator ran between midnight and 02:00.
+  const clock = (await sql(
+    `select to_char(d, 'YYYY-MM-DD') as day,
+            extract(day from d)::int as dom,
+            to_char(date_trunc('month', d), 'YYYY-MM-DD') as month
+     from (select ($1::timestamptz at time zone 'Africa/Cairo')::date as d) t`,
+    [asOf instanceof Date ? asOf.toISOString() : String(asOf)]
+  ))[0] || {};
+  const monthKey = clock.month;
+  const dueDay = Number(clock.dom || 1);
+  if (!monthKey) throw new Error('تعذر تحديد شهر المصروف المتكرر');
   const templates = await sql(
     `select * from recurring_expenses where facility_id = $1 and active = true and day_of_month <= $2`,
     [facilityId, dueDay]

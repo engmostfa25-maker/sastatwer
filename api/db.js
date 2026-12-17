@@ -7,8 +7,25 @@ import { neon } from '@neondatabase/serverless';
 
 let sqlClient = null;
 
+// A local Postgres for the proofs that must not touch production. PGlite is a
+// real Postgres compiled to WebAssembly, started in-process by scripts/*-proof.mjs
+// with PGLITE_DIR set; production still goes through Neon over HTTP below.
+let pgLite = null;
+
+async function pgLiteClient() {
+  if (!pgLite) {
+    pgLite = (async () => {
+      const { PGlite } = await import('@electric-sql/pglite');
+      const db = new PGlite(process.env.PGLITE_DIR || 'memory://');
+      await db.waitReady;
+      return db;
+    })();
+  }
+  return pgLite;
+}
+
 export function dbConfigured() {
-  return Boolean(process.env.DATABASE_URL);
+  return Boolean(process.env.DATABASE_URL) || Boolean(process.env.PGLITE_DIR);
 }
 
 function client() {
@@ -20,10 +37,27 @@ function client() {
 }
 
 // Parameterised query: await sql('select * from members where code = $1', [code])
-export function sql(text, params = []) {
+export async function sql(text, params = []) {
+  if (process.env.PGLITE_DIR) {
+    const db = await pgLiteClient();
+    const result = await db.query(text, params);
+    return result.rows;
+  }
   // The Neon HTTP driver only accepts tagged templates for sql`` itself;
   // a conventional ($1, $2) call has to go through .query().
   return client().query(text, params);
+}
+
+// A whole .sql file, statements and all. The Neon driver takes one statement per
+// call; a local PGlite database can run a script, which is what applying a
+// migration to a fresh database needs.
+export async function sqlScript(text) {
+  if (process.env.PGLITE_DIR) {
+    const db = await pgLiteClient();
+    await db.exec(text);
+    return [];
+  }
+  return sql(text);
 }
 
 // For the migration script and anything that needs a real transaction.
